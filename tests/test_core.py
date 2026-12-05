@@ -927,7 +927,10 @@ class LocationTests(unittest.TestCase):
         webui._LOC["phoneA"] = {"lat": 34.05, "lon": -118.24, "acc": 10, "place": "Los Angeles", "t": time.time()}
         self.assertIn("Midtown", webui.location_context(None, False))
         self.assertIn("Los Angeles", webui.location_context("phoneA", True))
-        self.assertNotIn("Los Angeles", webui.location_context("phoneB", True))   # another device never borrows it
+        unknown = webui.location_context("phoneB", True)
+        self.assertNotIn("Los Angeles", unknown)                                 # another device never borrows it
+        self.assertNotIn("Midtown", unknown)                                     # ...and a phone never inherits the Mac's position
+        self.assertIn("Do NOT assume", unknown)
         webui._LOC["mac"]["t"] -= 3 * 3600
         self.assertEqual(webui.location_context(None, False), "")
         webui._LOC.clear()

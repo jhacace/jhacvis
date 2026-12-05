@@ -530,7 +530,7 @@ const CID=Math.random().toString(36).slice(2,12);
 let lastPos=null,placeName='';
 function locPing(){if(window.__DEMO||!navigator.geolocation)return;
   navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude,t:Date.now()};
-    post('/api/location',{cid:CID,lat:lastPos.lat,lon:lastPos.lon,acc:p.coords.accuracy}).then(r=>{if(r.ok){placeName=r.place||'';showPlace()}}).catch(()=>{})},
+    post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:lastPos.lat,lon:lastPos.lon,acc:p.coords.accuracy}).then(r=>{if(r.ok){placeName=r.place||'';showPlace()}}).catch(()=>{})},
     ()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:120000})}
 function showPlace(){const s=$('#navsm');if(s&&!rt)s.textContent=placeName?'\u{1F4CD} '+placeName.split(',').slice(0,2).join(','):'turn by turn'}
 setInterval(locPing,240000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)locPing()});

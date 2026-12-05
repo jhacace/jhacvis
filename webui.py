@@ -886,21 +886,33 @@ async def location_endpoint(request):
             place = await asyncio.to_thread(routing.reverse, lat, lon)
         except Exception:  # noqa: BLE001 - the coordinates are still useful without a name
             place = place or ""
-    _LOC[key] = {"lat": lat, "lon": lon, "acc": acc, "place": place, "t": time.time()}
+    tz = str(b.get("tz") or "")[:60]
+    _LOC[key] = {"lat": lat, "lon": lon, "acc": acc, "place": place, "t": time.time(), "tz": tz}
     while len(_LOC) > 20:
         _LOC.pop(next(iter(_LOC)))
     return JSONResponse({"ok": True, "place": place})
 
 
 def location_context(cid: str | None, remote: bool) -> str:
-    """One line for the AI about where the person asking is (empty if unknown or stale)."""
-    rec = _LOC.get(cid or "") if remote and cid else _LOC.get("mac")
+    """One line for the AI about where the DEVICE the person is using is (never the Mac's position for a phone or iPad)."""
+    rec = _LOC.get(cid or "") if remote else _LOC.get("mac")
     if not rec or time.time() - rec["t"] > 45 * 60:
+        if remote:
+            return ("[Context, do not repeat it back: this request comes from the user's phone or iPad, whose location is not shared. "
+                    "Do NOT assume it is where the Mac is; if a place matters, ask or use what the user said.]\n")
         return ""
     where = f"{rec['place']} " if rec.get("place") else ""
-    return (f"[Context, do not repeat it back: the user is currently at {where}(coordinates {rec['lat']:.4f},{rec['lon']:.4f}, "
-            f"about {int(rec['acc'])} m accuracy, updated {time.strftime('%H:%M', time.localtime(rec['t']))}). Use it for \"near me\", "
-            f"local weather and time, and directions: pass \"{rec['lat']:.4f},{rec['lon']:.4f}\" as from_place. Only mention it if relevant.]\n")
+    now = time.strftime("%H:%M %A", time.localtime())
+    if rec.get("tz"):
+        try:
+            from datetime import datetime
+            from zoneinfo import ZoneInfo
+            now = datetime.now(ZoneInfo(rec["tz"])).strftime("%H:%M %A") + f" ({rec['tz']})"
+        except Exception:  # noqa: BLE001
+            pass
+    return (f"[Context, do not repeat it back: the user is using this device right now at {where}(coordinates {rec['lat']:.4f},{rec['lon']:.4f}, "
+            f"about {int(rec['acc'])} m accuracy). Their local time there is {now}. Use it for \"near me\", local weather and time, and "
+            f"directions: pass \"{rec['lat']:.4f},{rec['lon']:.4f}\" as from_place. This is the device's position, not the Mac's. Only mention it if relevant.]\n")
 
 
 _mic_ok: list = [None]  # None = not checked yet; True/False once probed
