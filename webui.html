@@ -457,6 +457,16 @@ $('#stop2').onclick=()=>{vStop();post('/api/stop')};
    On the Mac itself the Talk button and speaker switch still use the Mac's microphone and speakers. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 const CID=Math.random().toString(36).slice(2,12);
+
+/* ---- where am I: the page tells Jhacvis its device position (kept in memory on the Mac only) so "near me", weather and
+   directions just work. The browser asks permission once. ---- */
+let lastPos=null,placeName='';
+function locPing(){if(window.__DEMO||!navigator.geolocation)return;
+  navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude,t:Date.now()};
+    post('/api/location',{cid:CID,lat:lastPos.lat,lon:lastPos.lon,acc:p.coords.accuracy}).then(r=>{if(r.ok){placeName=r.place||'';showPlace()}}).catch(()=>{})},
+    ()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:120000})}
+function showPlace(){const s=$('#navsm');if(s&&!rt)s.textContent=placeName?'\u{1F4CD} '+placeName.split(',').slice(0,2).join(','):'turn by turn'}
+setInterval(locPing,240000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)locPing()});
 let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
 const wantVoice=()=>meRemote&&(forced||$('#speak').checked);   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
@@ -665,13 +675,13 @@ function turnIcon(t){t=(t||'').toLowerCase();const d=document.createElement('div
   d.innerHTML=ARR;const sv=d.firstChild;let deg=0;const side=/left/.test(t)?-1:/right/.test(t)?1:0;
   if(/u-turn|around/.test(t))deg=180;else if(side)deg=side*(/sharp/.test(t)?135:/slight|keep/.test(t)?45:90);sv.style.transform='rotate('+deg+'deg)';return d}
 function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
-function navShow(on){$('#wzchips').style.display=on?'none':'flex';$('#navsm').textContent=on?'driving':'turn by turn'}
+function navShow(on){$('#wzchips').style.display=on?'none':'flex';if(on)$('#navsm').textContent='driving';else showPlace()}
 async function getRoute(to,opt){
   to=(to||'').trim().slice(0,120);const k=to.toLowerCase();if((k==='home'||k==='work')&&!(opt&&opt.nearby)){const a=savedPlace(k);if(!a){askAddr(k);return}to=a}
   if(!to)return;stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
   const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
   if(from)qs.set('from',from);
-  else{try{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());qs.set('lat',p.coords.latitude.toFixed(5));qs.set('lon',p.coords.longitude.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
+  else{try{let la,lo;if(lastPos&&Date.now()-lastPos.t<180000){la=lastPos.lat;lo=lastPos.lon}else{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());la=p.coords.latitude;lo=p.coords.longitude}qs.set('lat',la.toFixed(5));qs.set('lon',lo.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
     catch(e){dMsg('Location is off for this page. Allow location for Jhacvis in your browser settings, then try again.','smsg');return}}
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
   if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
@@ -799,7 +809,7 @@ fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.lo
   meRemote=!!m.remote;const so=$('#signout');so.hidden=false;so.onclick=signOut;
   const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
   const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
-  serverVoice=!!m.voice_server;serverMic=m.mic_ok!==false;
+  serverVoice=!!m.voice_server;serverMic=m.mic_ok!==false;if(m.role==='admin')locPing();
   if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
 spLoad();setInterval(spLoad,5000);
 renderNeeds();renderOps();sync();connect();loadState();loadDevices();setInterval(loadDevices,30000);loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();

@@ -912,6 +912,27 @@ class SpotifyEndpointTests(unittest.TestCase):
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
+class LocationTests(unittest.TestCase):
+    def test_coordinates_are_accepted_as_a_place_without_a_lookup(self):
+        import routing
+        g = routing.geocode("40.7580,-73.9855")
+        self.assertAlmostEqual(g["lat"], 40.758)
+        self.assertAlmostEqual(g["lon"], -73.9855)
+
+    def test_location_context_is_per_device_and_expires(self):
+        import time
+        import webui
+        webui._LOC.clear()
+        webui._LOC["mac"] = {"lat": 40.75, "lon": -73.98, "acc": 30, "place": "Midtown, New York", "t": time.time()}
+        webui._LOC["phoneA"] = {"lat": 34.05, "lon": -118.24, "acc": 10, "place": "Los Angeles", "t": time.time()}
+        self.assertIn("Midtown", webui.location_context(None, False))
+        self.assertIn("Los Angeles", webui.location_context("phoneA", True))
+        self.assertNotIn("Los Angeles", webui.location_context("phoneB", True))   # another device never borrows it
+        webui._LOC["mac"]["t"] -= 3 * 3600
+        self.assertEqual(webui.location_context(None, False), "")
+        webui._LOC.clear()
+
+
 class RecordedMicTests(unittest.TestCase):
     def test_page_records_and_posts_audio_for_transcription(self):
         import webui

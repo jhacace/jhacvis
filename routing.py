@@ -49,12 +49,40 @@ def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
     return 12742 * asin(sqrt(sin(dl / 2) ** 2 + cos(radians(a[0])) * cos(radians(b[0])) * sin(dn / 2) ** 2))
 
 
+_COORD = __import__("re").compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
+_rev_cache: "OrderedDict[str, str]" = OrderedDict()
+
+
+def reverse(lat: float, lon: float) -> str:
+    """Coordinates -> a short place name ("Midtown, New York"). Cached by ~100 m; never faster than the geocoder allows."""
+    key = f"{lat:.3f},{lon:.3f}"
+    if key in _rev_cache:
+        return _rev_cache[key]
+    with _lock:
+        wait = MIN_GAP - (time.time() - _last_call[0])
+        if wait > 0:
+            time.sleep(wait)
+        _last_call[0] = time.time()
+        data = _get("https://nominatim.openstreetmap.org/reverse", {"lat": f"{lat:.5f}", "lon": f"{lon:.5f}", "format": "jsonv2", "zoom": 14})
+    a = (data.get("address") or {}) if isinstance(data, dict) else {}
+    parts = [a.get(k) for k in ("suburb", "neighbourhood", "city_district")][:1] + [a.get(k) for k in ("city", "town", "village", "county")][:4]
+    place = ", ".join(dict.fromkeys(x for x in parts if x)) + (f", {a['state']}" if a.get("state") else "") or str(data.get("display_name", ""))[:80]
+    _rev_cache[key] = place
+    while len(_rev_cache) > 100:
+        _rev_cache.popitem(last=False)
+    return place
+
+
 def geocode(query: str, near: tuple[float, float] | None = None) -> dict:
     """Place text -> {'name','lat','lon'}. Cached, and never faster than the geocoder allows.
     With `near`, only places in a box of about 15 km around that point count, and the closest one wins ("gas station near me")."""
     q = " ".join(str(query).split())[:120]
     if not q:
         raise RouteError("where to?")
+    if (m := _COORD.match(q)):  # "40.7580,-73.9855": the user's own position, no lookup needed
+        la, lo = float(m.group(1)), float(m.group(2))
+        if -90 <= la <= 90 and -180 <= lo <= 180:
+            return {"name": f"{la:.4f}, {lo:.4f}", "lat": la, "lon": lo}
     key = q.lower() + (f"@{near[0]:.2f},{near[1]:.2f}" if near else "")
     if key in _cache:
         _cache.move_to_end(key)

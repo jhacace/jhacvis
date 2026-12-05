@@ -362,7 +362,7 @@ class Hub:
                     client = jhacvis.ClaudeSDKClient(
                         options=jhacvis.make_options(None, gate=self.gate, extra_prompt=EXTRA_PROMPT, partial=True))
                     await client.connect()
-                await client.query(text)
+                await client.query(location_context(self.cid, self.origin == "remote") + text)
                 async for msg in client.receive_response():
                     if isinstance(msg, jhacvis.StreamEvent):
                         ev = msg.event or {}
@@ -862,6 +862,47 @@ async def route_endpoint(request):
     return JSONResponse(res, status_code=200 if res["ok"] else 400)
 
 
+_LOC: dict[str, dict] = {}  # where each device is right now: in memory only, never written to disk
+
+
+async def location_endpoint(request):
+    """A page tells Jhacvis where its device is, so "near me", weather, directions etc. just work. Admin only; kept in
+    memory only. The place name comes from OpenStreetMap (the coordinates are sent there once per ~100 m)."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    b = await request.json()
+    try:
+        lat, lon = float(b["lat"]), float(b["lon"])
+        acc = float(b.get("acc") or 0)
+    except (KeyError, ValueError, TypeError):
+        return JSONResponse({"ok": False, "error": "bad location"}, status_code=400)
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return JSONResponse({"ok": False, "error": "bad location"}, status_code=400)
+    key = str(b.get("cid") or "")[:24] if request.state.ident["remote"] else "mac"
+    prev = _LOC.get(key) or {}
+    place = prev.get("place", "")
+    if not place or abs(prev.get("lat", 0) - lat) > 0.002 or abs(prev.get("lon", 0) - lon) > 0.002:
+        try:
+            place = await asyncio.to_thread(routing.reverse, lat, lon)
+        except Exception:  # noqa: BLE001 - the coordinates are still useful without a name
+            place = place or ""
+    _LOC[key] = {"lat": lat, "lon": lon, "acc": acc, "place": place, "t": time.time()}
+    while len(_LOC) > 20:
+        _LOC.pop(next(iter(_LOC)))
+    return JSONResponse({"ok": True, "place": place})
+
+
+def location_context(cid: str | None, remote: bool) -> str:
+    """One line for the AI about where the person asking is (empty if unknown or stale)."""
+    rec = _LOC.get(cid or "") if remote and cid else _LOC.get("mac")
+    if not rec or time.time() - rec["t"] > 45 * 60:
+        return ""
+    where = f"{rec['place']} " if rec.get("place") else ""
+    return (f"[Context, do not repeat it back: the user is currently at {where}(coordinates {rec['lat']:.4f},{rec['lon']:.4f}, "
+            f"about {int(rec['acc'])} m accuracy, updated {time.strftime('%H:%M', time.localtime(rec['t']))}). Use it for \"near me\", "
+            f"local weather and time, and directions: pass \"{rec['lat']:.4f},{rec['lon']:.4f}\" as from_place. Only mention it if relevant.]\n")
+
+
 _mic_ok: list = [None]  # None = not checked yet; True/False once probed
 
 
@@ -1079,7 +1120,7 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),
