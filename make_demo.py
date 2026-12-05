@@ -61,8 +61,9 @@ window.EventSource=class{constructor(){subs.add(this);setTimeout(()=>{this.onope
     this._send({type:'history',items:[{type:'assistant',text:'Welcome to the **Jhacvis demo**. Everything here is sample data and nothing is connected to a real account.'}],pending:[]})},60)}
   _send(ev){this.onmessage&&this.onmessage({data:JSON.stringify(ev)})}close(){subs.delete(this)}};
 document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='DEMO · SAMPLE DATA · NOT CONNECTED';
-  b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:50;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.16em;background:#ffb13d;color:#1a1000;padding:2px 12px;border-radius:0 0 8px 8px;pointer-events:none';
-  document.body.append(b);document.title='Jhacvis (demo)'});
+  b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:50;white-space:nowrap;max-width:100vw;overflow:hidden;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.14em;background:#ffb13d;color:#1a1000;padding:2px 12px;border-radius:0 0 8px 8px;pointer-events:none';
+  document.body.append(b);document.title='Jhacvis (demo)';
+  const st=document.createElement('style');st.textContent='@media(max-width:950px){#app{padding-top:max(24px,calc(env(safe-area-inset-top) + 16px))!important}}';document.head.append(st)});
 })();
 </script>
 """

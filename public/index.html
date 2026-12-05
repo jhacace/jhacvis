@@ -1,5 +1,10 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#010610">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Jhacvis">
 <title>Jhacvis</title>
 <style>
 :root{
@@ -7,12 +12,13 @@
   --b:rgba(48,150,255,.5);--b2:rgba(80,190,255,.85);--line:rgba(60,160,255,.2);
   --cy:#37c8ff;--cy2:#a4ecff;--bl:#2f8dff;--text:#dcecff;--mute:#6f8db3;--ok:#38e8a0;--bad:#ff4d5e;--warn:#ffb13d;--vio:#a66bff;
   --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;--sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",sans-serif}
-*{box-sizing:border-box}html,body{height:100%;margin:0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{height:100%;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+button,textarea,label,input{touch-action:manipulation}
 body{background:var(--bg);color:var(--text);font:13px/1.5 var(--sans);overflow:hidden}
 body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:radial-gradient(900px 600px at 50% 38%,rgba(25,95,200,.34),transparent 62%),radial-gradient(500px 400px at 8% 0%,rgba(20,70,160,.25),transparent),radial-gradient(500px 400px at 100% 100%,rgba(20,70,160,.25),transparent),
   linear-gradient(rgba(60,160,255,.04) 1px,transparent 1px) 0 0/26px 26px,linear-gradient(90deg,rgba(60,160,255,.04) 1px,transparent 1px) 0 0/26px 26px}
-#app{position:relative;z-index:1;height:100%;display:grid;gap:10px;padding:10px 12px;
+#app{position:relative;z-index:1;height:100%;height:100dvh;display:grid;gap:10px;padding:max(10px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
   grid-template-columns:272px minmax(0,1fr) 380px 232px;grid-template-rows:auto minmax(0,1fr) auto;
   grid-template-areas:"top top top top" "left center mid right" "bot bot bot bot"}
 /* panels: neon-edged glass */
@@ -119,7 +125,8 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .tag.user-deny,.tag.deny,.tag.user-stop{color:#ffb4bb;border-color:var(--bad)}.tag.user-allow,.tag.auto-allow,.tag.session-allow{color:#8af0c8;border-color:var(--ok)}
 .li{padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px;color:#c3d8f0}.li:last-child{border:0}
 /* alt views */
-.view{display:none;grid-area:left/left/mid/right;min-height:0}.view.on{display:flex}
+.view{display:none;grid-area:left/left/mid/right;min-height:0}
+#app[data-t=mem] .col,#app[data-t=aud] .col{display:none}#app[data-t=mem] #v-mem,#app[data-t=aud] #v-aud{display:flex}
 /* approval veil */
 #veil{position:fixed;inset:0;z-index:30;background:rgba(1,5,12,.78);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:20px}#veil.on{display:flex}
 .card{width:min(520px,100%);border-radius:14px;padding:22px;background:rgba(8,18,38,.96);border:1px solid var(--warn);box-shadow:0 0 60px rgba(255,177,61,.3);animation:in .25s}
@@ -127,15 +134,45 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .card h3{margin:6px 0 4px;font:500 20px var(--sans)}.card .sub{color:var(--mute);font-size:12.5px}
 .card pre{margin:14px 0;max-height:170px;overflow:auto;font:12px/1.5 var(--mono);color:#a9c4de;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:9px;padding:10px;white-space:pre-wrap;word-break:break-all}
 .card .btns .btn{padding:10px}
-@media(max-width:1300px){#app{grid-template-columns:260px minmax(0,1fr) 360px;grid-template-areas:"top top top" "left center mid" "bot bot bot"}#right{display:none}.view{grid-area:left/left/mid/mid}}
-@media(max-width:950px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto;grid-template-areas:"top" "center" "mid" "bot"}#left{display:none}body{overflow:auto}}
+#tabs,#stop2{display:none}
+.stop2{border:1px solid #ff7a88;background:linear-gradient(180deg,#e0243a,#a8101f);color:#fff;font:800 11px var(--mono);letter-spacing:.12em;border-radius:9px;padding:9px 14px;cursor:pointer;text-transform:uppercase;box-shadow:0 0 14px rgba(255,60,80,.5)}
+.card{max-height:90vh;max-height:90dvh;overflow:auto}
+/* iPad landscape / small laptops: tighten columns, move Emergency stop into the top bar */
+@media(max-width:1300px){#app{grid-template-columns:260px minmax(0,1fr) 360px;grid-template-areas:"top top top" "left center mid" "bot bot bot"}#right{display:none}.view{grid-area:left/left/mid/mid}#stop2{display:block}}
+@media(max-width:1100px){#app{grid-template-columns:225px minmax(0,1fr) 320px}.logo span{display:none}.date{display:none}nav button{padding:8px 12px}}
+/* phones and iPad portrait: one screen at a time + bottom tab bar */
+@media(max-width:950px){
+  body{overflow:hidden}
+  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "main" "bot" "tabs";gap:8px;
+       padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+  #left,#center,#mid,#right,.view{grid-area:main;display:none}
+  #app[data-t=chat] #mid,#app[data-t=core] #center,#app[data-t=status] #left,#app[data-t=actions] #right{display:flex}
+  #app[data-t=mem] #v-mem,#app[data-t=aud] #v-aud{display:flex}
+  #top{padding:6px 10px;gap:8px}.date,nav,.logo span{display:none}.logo b{font-size:14px;letter-spacing:.2em}.logo .mk{width:30px;height:30px}
+  #stop2{display:block;margin-left:auto}.sysok{padding:4px 9px}.sysok small{display:none}
+  #left,#right{overflow-y:auto;-webkit-overflow-scrolling:touch}#left .panel,#right .panel{flex:none!important}#left .pb,#right .pb{overflow:visible}
+  #mid .panel:not(:first-child){flex:0 0 auto!important;max-height:24%}
+  #mid .panel:first-child{flex:1 1 auto!important}
+  #stage{min-height:0}#cs{left:8px;top:36px;max-width:150px}.cs{padding:4px 7px;font-size:10.5px}#cs h3{font-size:15px}
+  #core{height:auto;padding:8px 12px}.mk2,#states{display:none}#wave{height:44px}#core h2{font-size:13px}
+  #q{font-size:16px;padding:9px 11px}
+  #bot{padding:6px 10px;gap:8px;flex-wrap:nowrap}#bot .os,.tg[title]{display:none}#talk{height:44px;font-size:12.5px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}.tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
+  #tabs{grid-area:tabs;display:flex;margin:0;width:100%;gap:4px;padding:5px;border:1px solid var(--b);border-radius:11px;background:var(--glass);box-shadow:0 0 14px rgba(40,140,255,.28)}
+  #tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border:0;border-radius:8px;background:none;color:var(--mute);font:700 9px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+  #tabs button i{font-style:normal;font-size:16px;line-height:1.1}
+  #tabs button.on{color:#fff;background:linear-gradient(180deg,rgba(40,130,255,.5),rgba(20,70,160,.4));box-shadow:0 0 12px rgba(55,150,255,.5)}
+}
+@media(max-width:480px){.logo b{letter-spacing:.12em}.sysok #sysst{font-size:9px}#tabs button{font-size:8.5px}}
+/* touch devices: comfortable targets, no hover-only affordances */
+@media(pointer:coarse){.act{padding:14px 12px}.btn{min-height:44px}#send{width:44px;height:44px}.vc{padding:11px 0}nav button{min-height:40px}.stop{padding:16px}.stop2{padding:11px 14px}.tg{min-height:44px}#q{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
-<div id="app">
+<div id="app" data-t="chat">
   <header id="top">
     <div class="logo"><div class="mk">J</div><div><b>J.H.A.C.V.I.S</b><span>Command center</span></div></div>
     <div class="date"><span id="d1"></span><b id="d2"></b></div>
-    <nav><button data-v="cmd" class="on">Command center</button><button data-v="mem">Memory</button><button data-v="aud">Activity</button></nav>
+    <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
+    <button class="stop2" id="stop2" type="button" title="Emergency stop">⏻ Stop</button>
     <div class="sysok" id="sysok"><span class="led"></span><div><span id="sysst">All systems operational</span><small id="syssub">connecting</small></div></div>
   </header>
 
@@ -189,6 +226,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
     <label class="tg"><input type="checkbox" id="speak"><i></i>Speak responses</label>
     <div class="tg" title="Outward-facing actions always ask. This is not switchable."><i style="opacity:.5"></i>Auto-approve: OFF</div>
   </footer>
+<nav id="tabs" aria-label="Sections"><button data-t="chat" class="on"><i>›_</i>Chat</button><button data-t="core"><i>◉</i>Core</button><button data-t="status"><i>◈</i>Status</button><button data-t="actions"><i>»</i>Actions</button><button data-t="mem"><i>▤</i>Memory</button><button data-t="aud"><i>⚑</i>Activity</button></nav>
 </div>
 <div id="veil"></div>
 
@@ -245,8 +283,9 @@ window.EventSource=class{constructor(){subs.add(this);setTimeout(()=>{this.onope
     this._send({type:'history',items:[{type:'assistant',text:'Welcome to the **Jhacvis demo**. Everything here is sample data and nothing is connected to a real account.'}],pending:[]})},60)}
   _send(ev){this.onmessage&&this.onmessage({data:JSON.stringify(ev)})}close(){subs.delete(this)}};
 document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement('div');b.textContent='DEMO · SAMPLE DATA · NOT CONNECTED';
-  b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:50;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.16em;background:#ffb13d;color:#1a1000;padding:2px 12px;border-radius:0 0 8px 8px;pointer-events:none';
-  document.body.append(b);document.title='Jhacvis (demo)'});
+  b.style.cssText='position:fixed;top:0;left:50%;transform:translateX(-50%);z-index:50;white-space:nowrap;max-width:100vw;overflow:hidden;font:700 9px ui-monospace,Menlo,monospace;letter-spacing:.14em;background:#ffb13d;color:#1a1000;padding:2px 12px;border-radius:0 0 8px 8px;pointer-events:none';
+  document.body.append(b);document.title='Jhacvis (demo)';
+  const st=document.createElement('style');st.textContent='@media(max-width:950px){#app{padding-top:max(24px,calc(env(safe-area-inset-top) + 16px))!important}}';document.head.append(st)});
 })();
 </script>
 <script>
@@ -332,9 +371,12 @@ $('#stop').onclick=()=>post('/api/stop');
   const b=el('button','act');b.append(el('i','',i),document.createTextNode(l));b.onclick=()=>send(p);$('#qa').append(b)});
 ['What is on my calendar today?','Summarize my unread Slack messages','What did I ask you to remember?','Draft a reply to my latest email'].forEach(t=>{
   const v=el('div','vc');v.append(el('i'),document.createTextNode('“'+t+'”'));v.onclick=()=>send(t);$('#vcs').append(v)});
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  const v=b.dataset.v;['left','center','mid','right'].forEach(id=>$('#'+id).style.display=v==='cmd'?'':'none');
-  $('#v-mem').classList.toggle('on',v==='mem');$('#v-aud').classList.toggle('on',v==='aud')});
+function go(t){$('#app').dataset.t=t;
+  document.querySelectorAll('[data-t]').forEach(b=>{if(b.tagName!=='BUTTON')return;
+    b.classList.toggle('on',b.dataset.t===t||(b.dataset.t==='chat'&&!!b.closest('header')&&['core','status','actions'].includes(t)))});
+  if(t==='chat')setTimeout(()=>{log.scrollTop=log.scrollHeight},0)}
+document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
+$('#stop2').onclick=()=>post('/api/stop');
 
 /* ---- data ---- */
 const pct=n=>n==null?'–':Math.round(n)+'%';
