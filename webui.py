@@ -413,7 +413,7 @@ class Hub:
         if self.listening:
             return
         self.listening = True
-        self.emit({"type": "listening", "on": True})
+        self.emit({"type": "caption", "text": "Starting the mic…"})  # the mic takes about half a second to open (more the first time)
         try:
             import voice
             stop = threading.Event()
@@ -422,7 +422,8 @@ class Hub:
             loop = asyncio.get_running_loop()
             caption = lambda t: loop.call_soon_threadsafe(self.emit, {"type": "caption", "text": t})  # noqa: E731
             try:
-                wav = await asyncio.to_thread(voice.listen_utterance, stop, caption)
+                ready = lambda: loop.call_soon_threadsafe(lambda: (self.emit({"type": "caption", "text": ""}), self.emit({"type": "listening", "on": True})))  # noqa: E731
+                wav = await asyncio.to_thread(voice.listen_utterance, stop, caption, ready)
             finally:
                 timer.cancel()
             if wav is None:

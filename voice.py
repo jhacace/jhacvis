@@ -299,7 +299,7 @@ def _partial_caption(pcm, on_partial, state: dict) -> None:
         state["inflight"] = False
 
 
-def listen_utterance(stop: threading.Event | None = None, on_partial=None) -> Path | None:
+def listen_utterance(stop: threading.Event | None = None, on_partial=None, on_ready=None) -> Path | None:
     """Block until one spoken utterance is captured (auto start/stop); returns wav path.
     on_partial(text): live captions while you are still talking (local Whisper, ~every second).
     While Jhacvis speaks the mic is deaf, unless JHACVIS_BARGE_IN=1 (headphones): then talking over it
@@ -315,6 +315,8 @@ def listen_utterance(stop: threading.Event | None = None, on_partial=None) -> Pa
             raw = proc.stdout.read(FRAME * 2)
             if len(raw) < FRAME * 2:
                 return None
+            if on_ready:  # the mic is really open now (the first audio arrived): safe to say "listening"
+                on_ready(); on_ready = None
             frame = np.frombuffer(raw, dtype=np.int16)
             talking = _speaking()
             if talking and not BARGE_IN:  # drop audio while we talk
