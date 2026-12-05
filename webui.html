@@ -437,7 +437,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
-function send(t){t=t.trim();if(!t||busy)return;post('/api/ask',{text:t,speak:$('#speak').checked}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+function send(t){t=t.trim();if(!t||busy)return;post('/api/ask',{text:t,speak:$('#speak').checked||(forced&&!meRemote)}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
@@ -449,7 +449,7 @@ $('#stop2').onclick=()=>{vStop();post('/api/stop')};
    On the Mac itself the Talk button and speaker switch still use the Mac's microphone and speakers. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
 let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
-const wantVoice=()=>forced||(meRemote&&$('#speak').checked);
+const wantVoice=()=>meRemote&&(forced||$('#speak').checked);   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
 function cleanSpeech(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted. ').replace(/\(?https?:\/\/\S+/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/[*_`#>|]/g,'').replace(/\s+/g,' ').trim()}
 function pickVoice(){try{const v=speechSynthesis.getVoices()||[];return v.find(x=>/Daniel/i.test(x.name)&&/^en/i.test(x.lang))||v.find(x=>/^en-GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}catch(e){return null}}
