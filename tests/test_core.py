@@ -704,5 +704,40 @@ class StreamingAndBackupHubTests(unittest.TestCase):
                          ["Hello there. This is the second sentence. Last"])
         self.assertEqual(said, ["Hello there. ", "This is the second sentence. ", "Last"])  # spoken as it streamed, once each
 
+
+class NavigationTests(unittest.TestCase):
+    def test_waze_links_are_encoded_and_cannot_be_injected(self):
+        import media_tools as m
+        self.assertEqual(m.waze_link("66 Acacia Avenue"), "https://waze.com/ul?q=66%20Acacia%20Avenue&navigate=yes")
+        evil = m.waze_link("x&navigate=no#frag&ll=1,2 javascript:alert(1)")
+        self.assertEqual(evil.count("&"), 1)                              # only our own &navigate=yes survives
+        self.assertTrue(evil.startswith("https://waze.com/ul?q=") and evil.endswith("&navigate=yes"))
+        self.assertNotIn("#", evil)
+        self.assertLessEqual(len(m.waze_link("a" * 5000)), 300)           # destination is capped
+        with self.assertRaises(ValueError):
+            m.waze_link("   ")
+
+    def test_favorite_links_only_allow_home_and_work(self):
+        import media_tools as m
+        self.assertEqual(m.waze_favorite_link(" Home "), "https://waze.com/ul?favorite=home&navigate=yes")
+        self.assertEqual(m.waze_favorite_link("work"), "https://waze.com/ul?favorite=work&navigate=yes")
+        with self.assertRaises(ValueError):
+            m.waze_favorite_link("home&avoid_tolls=true")
+
+    def test_navigation_tools_need_no_approval_and_nothing_else_is_exposed(self):
+        self.check("READ", "mcp__media__get_waze_link", "mcp__media__get_waze_favorite_link")
+        self.assertEqual(policy.classify("mcp__media__start_navigation"), "UNKNOWN")  # anything new asks / fails closed
+
+    def check(self, tier, *names):
+        for n in names:
+            self.assertEqual(policy.classify(n), tier, n)
+
+    def test_page_allows_only_the_waze_frame(self):
+        import webui
+        csp = webui.PAGE_HEADERS["Content-Security-Policy"]
+        self.assertIn("frame-src https://embed.waze.com", csp)
+        self.assertNotIn("frame-src *", csp)
+        self.assertIn('href="https://waze.com/ul?favorite=home&navigate=yes"', webui.PAGE)
+
 if __name__ == "__main__":
     unittest.main()

@@ -33,6 +33,12 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .acct{display:flex;align-items:center;gap:10px;padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:6px;font-size:13px}.acct b{color:var(--cy2)}.acct .btn{flex:none;padding:6px 12px;min-height:40px}
 .via{font:700 9px var(--mono);letter-spacing:.14em;color:var(--warn);margin-bottom:4px}.m.live{opacity:.92}
 .caption{display:none;padding:2px 14px 0;font:italic 12.5px var(--sans);color:var(--cy2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.wzmap{height:150px;border:1px solid var(--line);border-radius:9px;overflow:hidden;display:grid;place-items:center;text-align:center;padding:0;font-size:12px;color:var(--mute);flex:1;min-height:120px}
+.wzmap iframe{width:100%;height:100%;border:0;display:block}.wzmap span{padding:8px}
+.wzrow{display:flex;gap:6px}.wzrow .btn,.wzrow input{min-width:0}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
+#wzq{flex:1;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:7px 8px;font:16px var(--sans);outline:0}
+.md a{color:var(--cy2);text-decoration:underline;font-weight:600}
 .sec2{font:700 9.5px var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin:8px 0 6px}
 .pb{flex:1;overflow:auto;padding:8px 12px 10px;min-height:0}
 .pb::-webkit-scrollbar,#log::-webkit-scrollbar{width:5px}.pb::-webkit-scrollbar-thumb,#log::-webkit-scrollbar-thumb{background:var(--b);border-radius:3px}
@@ -149,6 +155,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 @media(max-width:1100px){#app{grid-template-columns:225px minmax(0,1fr) 320px}.logo span{display:none}.date{display:none}nav button{padding:8px 12px}}
 /* phones and iPad portrait: one screen at a time + bottom tab bar */
 @media(max-width:950px){
+  .wzmap{height:260px;flex:none}
   body{overflow:hidden}
   #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "main" "bot" "tabs";gap:8px;
        padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
@@ -223,6 +230,11 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 
   <div class="col" id="right">
     <div class="panel"><div class="ph"><i>»</i>Quick actions</div><div class="pb" id="qa"></div></div>
+    <div class="panel" style="flex:1.5"><div class="ph"><i>◎</i>Traffic · Waze<small>live map</small></div><div class="pb" style="display:flex;flex-direction:column;gap:7px">
+      <div class="wzmap" id="wzmap"><span>Tap "My location" to see live traffic around you.</span></div>
+      <div class="wzrow"><button class="btn" id="wzloc" type="button">My location</button></div>
+      <div class="wzrow"><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=home&navigate=yes">Home</a><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=work&navigate=yes">Work</a></div>
+      <form class="wzrow" id="wzform"><input id="wzq" maxlength="200" placeholder="Navigate to…" aria-label="Destination"><button class="btn" type="submit" style="flex:none">Go</button></form></div></div>
     <div class="panel" style="flex:1"><div class="ph"><i>◐</i>Voice commands<small>tap to run</small></div><div class="pb" id="vcs"></div></div>
     <div class="panel emg"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop">⏻ Emergency stop</button>
       <div class="mute" style="font-size:11px;margin-top:8px">Cancels the running task, denies every pending approval and silences the voice.</div></div></div>
@@ -308,7 +320,9 @@ const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/js
 const hhmm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
 /* ---- safe markdown (DOM nodes only) ---- */
-function inline(p,s){s.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).forEach(x=>{if(!x)return;
+const WZ=/^\[([^\]]{1,80})\]\((https:\/\/(?:www\.)?waze\.com\/ul\?[^)\s]{1,600})\)$/;
+function inline(p,s){s.split(/(\[[^\]]{1,80}\]\(https:\/\/(?:www\.)?waze\.com\/ul\?[^)\s]{1,600}\)|\*\*[^*]+\*\*|`[^`]+`)/g).forEach(x=>{if(!x)return;
+  const wm=x.match(WZ);if(wm){const a=el('a','',wm[1]);a.href=wm[2];a.target='_blank';a.rel='noopener noreferrer';p.append(a);return}
   if(x.startsWith('**')&&x.endsWith('**')&&x.length>4)p.append(el('strong','',x.slice(2,-2)));
   else if(x.startsWith('`')&&x.endsWith('`')&&x.length>2)p.append(el('code','',x.slice(1,-1)));else p.append(document.createTextNode(x))})}
 function md(text){const root=el('div','md');let list=null,para=null;const flush=()=>{list=null;para=null};
@@ -503,6 +517,18 @@ function layout(){size();wsize()}
 addEventListener('resize',layout);
 requestAnimationFrame(()=>{layout();frame();wave()});
 
+/* ---- Waze: live traffic map (official embed) + tap-to-navigate into the Waze app on THIS device ---- */
+const WZKEY='jhacvis_wz_center';
+function wzShow(lat,lon){const m=$('#wzmap');m.replaceChildren();const f=document.createElement('iframe');
+  f.src='https://embed.waze.com/iframe?zoom=13&pin=1&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon);
+  f.title='Waze live traffic map';f.loading='lazy';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');m.append(f)}
+try{const c=JSON.parse(localStorage.getItem(WZKEY)||'null');if(c&&isFinite(c.lat)&&isFinite(c.lon))wzShow(c.lat,c.lon)}catch(e){}
+$('#wzloc').onclick=()=>{if(!navigator.geolocation){$('#wzmap').firstChild.textContent='This browser cannot share a location.';return}
+  navigator.geolocation.getCurrentPosition(p=>{const lat=+p.coords.latitude.toFixed(3),lon=+p.coords.longitude.toFixed(3); // ~100 m precision is plenty for a traffic map
+    try{localStorage.setItem(WZKEY,JSON.stringify({lat,lon}))}catch(e){}wzShow(lat,lon)},
+    ()=>{const m=$('#wzmap');m.replaceChildren(el('span','','Location is off for this page. Allow it in your browser settings to see traffic near you.'))},{timeout:12000,maximumAge:600000})};
+$('#wzform').onsubmit=e=>{e.preventDefault();const q=$('#wzq').value.trim().slice(0,200);if(!q)return;
+  window.open('https://waze.com/ul?q='+encodeURIComponent(q)+'&navigate=yes','_blank','noopener');$('#wzq').value=''};
 function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>location.reload())}
 fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
   const so=$('#signout');so.hidden=false;so.onclick=signOut;

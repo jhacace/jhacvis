@@ -518,7 +518,7 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 
 # ---------------------------------------------------------------- routes
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"}
+                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https://embed.waze.com"}
 
 
 async def index(request):

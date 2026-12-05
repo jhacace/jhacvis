@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (63 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (67 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -94,6 +94,16 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - Setup: `GEMINI_API_KEY` in `~/.zshenv` (set). `JHACVIS_FALLBACK=off` disables it; `JHACVIS_GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
 - **Privacy note:** on Google's free tier, content may be used to improve their products. A paid key avoids that.
 - Uses Google's newer Interactions API (`/v1beta/interactions`); Google changes this API often, so if the backup starts failing check `fallback.py` first.
+
+### Waze (built; free, no accounts)
+- **What exists:** a "Traffic · Waze" panel with Waze's official live-traffic map (embedded; centered on your location only after you tap "My location", rounded to ~100 m, remembered in your browser only), Home / Work buttons, and a "Navigate to…" box. They open the **Waze app installed on whichever device you are using** (phone/iPad). In chat, Jhacvis answers direction requests with a tap-to-navigate link (`media_tools.py`, read-only, no approval needed). Only Waze links are made clickable; everything else stays plain text.
+- **What is not possible (checked in Waze's docs, Dec 2026):** no public API for traffic, ETAs or navigation state (the partner SDK is closed and past end of support), nothing can control the Waze app, and its screen can't be mirrored into a web page (iOS Safari can't capture screens either). Jhacvis cannot answer "how long is my drive" from Waze.
+- Sends your rounded location to embed.waze.com when you use "My location". Waze asks that its map not be mixed with other maps' branding; it is shown alone.
+
+### Spotify (decision pending)
+- Everything via Spotify's Web API needs the **app owner to have Premium** and a free developer app (Client ID); development-mode apps allow up to 5 users. Redirect URIs may use `http://127.0.0.1:PORT` (not `localhost`) or https.
+- Plan if you have Premium: a Now Playing card that remote-controls the Spotify app on whichever device is playing (iPhone, iPad, Mac, speaker) via Spotify Connect, plus search-and-play by voice or chat. Optional in-page player (Web Playback SDK; Spotify's docs list iOS Safari as supported, with a tap required to start audio; not tested by us).
+- Without Premium: only links that open the Spotify app on the device. Not verified: whether Spotify's embedded players give full songs, and whether volume can be set on iPhones.
 
 ### Improvements
 - Better TTS than `say` (Daniel Enhanced/Premium via System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or a neural TTS service); a larger local Whisper model.
