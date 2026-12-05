@@ -88,6 +88,9 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .dsteps{margin:8px 0 0;padding-left:22px;font-size:12.5px}.dsteps li{padding:6px 4px;border-bottom:1px solid var(--line)}.dsteps li:last-child{border:0}.dsteps li em{display:block;font-style:normal;color:var(--mute);font-size:11px}.dsteps li.on{color:#fff;background:rgba(55,150,255,.16);border-radius:6px}
 .dattr{font-size:10.5px;color:var(--mute);margin-top:8px}
 
+button,a.btn,.btn,summary,input[type=range],.qa *{touch-action:manipulation}
+button:active,a.btn:active{transform:scale(.96);filter:brightness(1.25)}
+
 /* Navigation view: the next turn, big. No form, no from/to text while driving */
 .nav{display:flex;flex-direction:column;gap:10px}
 .nturn{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;background:linear-gradient(180deg,rgba(40,140,255,.3),rgba(10,50,130,.3));border:1px solid var(--b2);box-shadow:0 0 24px rgba(55,150,255,.25)}
@@ -188,7 +191,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .btns{display:flex;gap:7px}.btn{flex:1;border-radius:7px;padding:6px 8px;font:700 10.5px var(--mono);letter-spacing:.08em;cursor:pointer;border:1px solid var(--b);background:rgba(30,100,200,.3);color:#fff;text-transform:uppercase}
 .btn.go{background:linear-gradient(135deg,#1fb98a,#38e8a0);color:#021510;border:0}.btn.no{border-color:var(--bad);color:#ffb4bb;background:rgba(255,77,94,.1)}
 /* bottom bar */
-#bot{grid-area:bot;display:flex;align-items:center;gap:16px;padding:7px 14px;border:1px solid var(--b);border-radius:11px;background:var(--glass);box-shadow:0 0 14px rgba(40,140,255,.28)}
+#bot{grid-area:bot;display:flex;align-items:center;gap:16px;padding:7px 14px;border:1px solid var(--b);border-radius:11px;background:#030d1f;box-shadow:0 0 14px rgba(40,140,255,.28)}
 #bot .os{font:700 11px var(--mono);letter-spacing:.14em;color:#fff}#bot .os small{display:block;color:var(--mute);font-weight:500;letter-spacing:.1em}
 #talk{flex:1;max-width:620px;margin:0 auto;display:flex;align-items:center;justify-content:center;gap:12px;height:46px;border-radius:999px;cursor:pointer;
   border:1.5px solid var(--b2);background:linear-gradient(180deg,rgba(30,110,230,.5),rgba(10,40,100,.5));box-shadow:0 0 22px rgba(55,150,255,.6);
@@ -242,7 +245,8 @@ html.scroll #core{height:auto;padding:10px 14px}
 html.scroll #wave{height:48px}
 html.scroll #wazep{min-height:0!important}
 html.scroll #q{font-size:16px;padding:9px 11px}
-html.scroll #bot{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:30;padding:6px 10px;gap:8px;flex-wrap:nowrap}
+html.scroll #app{padding-bottom:0!important}
+html.scroll #bot{position:sticky;bottom:0;z-index:30;margin:0 -10px;padding:8px max(10px,env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom,0px)) max(10px,env(safe-area-inset-left));gap:8px;flex-wrap:nowrap;border-radius:0;border-width:1px 0 0;background:#030d1f;-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:0 -10px 24px rgba(0,0,0,.65)}
 html.scroll #bot .os,html.scroll .tg[title]{display:none}
 html.scroll #talk{height:46px;font-size:13px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}
 html.scroll .tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
@@ -731,8 +735,8 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
   else{const top=el('div','spt');
     if(spImg(p.art)){const i=document.createElement('img');i.src=p.art;i.alt='Album art';i.referrerPolicy='no-referrer';top.append(i)}else top.append(el('div','noart','♪'));
     const m=el('div','meta');m.append(el('b','',p.track),el('span','',p.artists||p.album||''));top.append(m);B.append(top);
-    const bar=el('div','sbar'),fill=el('i');fill.style.width=(p.duration_ms?Math.min(100,p.progress_ms/p.duration_ms*100):0)+'%';bar.append(fill);B.append(bar);
-    const t=el('div','stime');t.append(el('span','',mmss(p.progress_ms)),el('span','',mmss(p.duration_ms)));B.append(t);
+    const bar=el('div','sbar'),fill=el('i');fill.id='spfill';fill.style.width=(p.duration_ms?Math.min(100,p.progress_ms/p.duration_ms*100):0)+'%';bar.append(fill);B.append(bar);
+    const t=el('div','stime');const tc=el('span','',mmss(p.progress_ms));tc.id='sptc';t.append(tc,el('span','',mmss(p.duration_ms)));B.append(t);
     const c=el('div','sctl');const mk=(g,l,fn,cls)=>{const b=el('button',cls||'');b.type='button';b.append(ico(g));b.setAttribute('aria-label',l);b.onclick=fn;c.append(b)};
     mk('prev','Previous',()=>spCtl('previous'));mk(p.playing?'pause':'play',p.playing?'Pause':'Play',()=>spCtl(p.playing?'pause':'play'),'big');mk('next','Next',()=>spCtl('next'));B.append(c);
     const d=p.device;if(d&&d.volume!=null&&d.supports_volume!==false){const v=el('div','svol');v.append(ico('vol'));
@@ -754,7 +758,12 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
   if(Date.now()-spNoteAt<15000){sm.textContent=spNoteText;sm.style.color=spNoteBad?'':'var(--cy2)'}else if(s.error)sm.textContent=s.error;
   $('#spx').style.display=''}
 async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
-  if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();spRender(s)}
+  if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();
+  /* only rebuild the card when something visible changed: a rebuild swaps the buttons under your finger and the tap is lost */
+  const pb=s.playback,sig=JSON.stringify([s.configured,s.connected,s.player,s.error,pb&&[pb.track,pb.artists,pb.playing,pb.uri,pb.art,pb.device&&[pb.device.id,pb.device.volume]],spDevs,spWebId,spNoteAt,Date.now()-spNoteAt<15000]);
+  if(sig===spSig&&pb&&$('#spfill')){const f=$('#spfill'),c=$('#sptc');f.style.width=(pb.duration_ms?Math.min(100,pb.progress_ms/pb.duration_ms*100):0)+'%';if(c)c.textContent=mmss(pb.progress_ms);return}
+  spSig=sig;spRender(s)}
+let spSig='';
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)spLoad(true)});
 function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>location.reload())}
 fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
