@@ -5,7 +5,6 @@ Order (first one that answers wins; only providers whose key is set are used):
   groq        Groq (OpenAI gpt-oss)    GROQ_API_KEY        free tier, very fast  (the key you already use for speech)
   openrouter  OpenRouter free models   OPENROUTER_API_KEY  free models
   mistral     Mistral                  MISTRAL_API_KEY     free "experiment" plan
-  openai      ChatGPT / OpenAI         OPENAI_API_KEY      PAID: only used if JHACVIS_ALLOW_PAID_AI=1
 Change the order or pick a subset with JHACVIS_FALLBACKS="groq,gemini".
 
 Deliberately limited so a fallback can never widen what Jhacvis can do:
@@ -36,7 +35,7 @@ class GeminiError(Exception):
 
 BackupError = GeminiError
 
-# OpenAI-compatible chat providers: (label, url, key variable, default model, free?)
+# OpenAI-compatible chat providers, all with a free tier: (label, url, key variable, default model, free)
 COMPAT = {
     "groq": ("Groq · gpt-oss", "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY",
              os.environ.get("JHACVIS_GROQ_MODEL", "openai/gpt-oss-120b"), True),
@@ -44,10 +43,8 @@ COMPAT = {
                    os.environ.get("JHACVIS_OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"), True),
     "mistral": ("Mistral", "https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY",
                 os.environ.get("JHACVIS_MISTRAL_MODEL", "mistral-small-latest"), True),
-    "openai": ("ChatGPT", "https://api.openai.com/v1/chat/completions", "OPENAI_API_KEY",
-               os.environ.get("JHACVIS_OPENAI_MODEL", "gpt-4o-mini"), False),
 }
-DEFAULT_ORDER = ("gemini", "groq", "openrouter", "mistral", "openai")
+DEFAULT_ORDER = ("gemini", "groq", "openrouter", "mistral")   # free providers only: no paid API is ever used as a backup
 last_label = ""  # who answered last, for the label in the page
 
 
@@ -61,8 +58,7 @@ def providers() -> list[str]:
         if name == "gemini":
             ok = bool(os.environ.get("GEMINI_API_KEY", "").strip())
         elif name in COMPAT:
-            _, _, keyvar, _, free = COMPAT[name]
-            ok = bool(os.environ.get(keyvar, "").strip()) and (free or os.environ.get("JHACVIS_ALLOW_PAID_AI") == "1")
+            ok = bool(os.environ.get(COMPAT[name][2], "").strip())
         else:
             ok = False
         if ok and name not in out:
@@ -136,7 +132,7 @@ def _gemini_reply(history: list[tuple[str, str]], text: str) -> str:
 
 
 def _compat_reply(name: str, history: list[tuple[str, str]], text: str) -> str:
-    """Ask an OpenAI-compatible provider (Groq, OpenRouter, Mistral, ChatGPT). Key-free error messages."""
+    """Ask an OpenAI-compatible free provider (Groq, OpenRouter, Mistral). Key-free error messages."""
     import httpx
 
     label, url, keyvar, model, _ = COMPAT[name]

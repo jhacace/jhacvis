@@ -645,12 +645,12 @@ class BackupChainTests(unittest.TestCase):
         with self.env(GROQ_API_KEY="g", JHACVIS_FALLBACK="off"):
             self.assertFalse(fallback.enabled())
 
-    def test_chatgpt_is_paid_so_it_needs_an_explicit_yes(self):
+    def test_no_paid_provider_can_ever_be_a_backup(self):
         import fallback
-        with self.env(OPENAI_API_KEY="o"):
-            self.assertEqual(fallback.providers(), [])
-        with self.env(OPENAI_API_KEY="o", JHACVIS_ALLOW_PAID_AI="1"):
-            self.assertEqual(fallback.providers(), ["openai"])
+        with self.env(OPENAI_API_KEY="o", JHACVIS_ALLOW_PAID_AI="1", JHACVIS_FALLBACKS="openai"):
+            self.assertEqual(fallback.providers(), [])                 # unknown/paid names are ignored, even if asked for
+        self.assertNotIn("openai", fallback.COMPAT)
+        self.assertNotIn("openai", fallback.DEFAULT_ORDER)
 
     def test_falls_through_to_the_next_backup_and_reports_who_answered(self):
         from unittest import mock
