@@ -422,22 +422,25 @@ function renderOps(){const O=$('#ops');O.replaceChildren();$('#opc').textContent
 function connect(){const es=new EventSource('/api/events');
   es.onerror=()=>{$('#syssub').textContent='reconnecting…'};es.onopen=sync;
   es.onmessage=e=>{const ev=JSON.parse(e.data);
+    if(ev.scope==='mac'&&meRemote)return;                       /* the Mac's mic and voice are not this device's */
+    const mine=ev.cid===CID||(!ev.cid&&!meRemote);               /* a reply or route for a request this page made (or the Mac's own mic) */
     if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via));exchanges=ev.items.filter(i=>i.type==='user').length}
     else if(ev.type==='user'){caption('');vUser();add('u',ev.text);exchanges++}
-    else if(ev.type==='delta'){live(ev.text);vDelta(ev.text)}
+    else if(ev.type==='delta'){live(ev.text);if(mine)vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
     else if(ev.type==='hush'){vMuted=true;vStop()}
     else if(ev.type==='mic_blocked'){serverMic=false;caption('');if(SR&&!rec){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');phoneTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
-    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);vAssistant(ev.text)}
+    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);if(mine)vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
-    else if(ev.type==='directions'){$('#wzq').value=ev.to;getRoute(ev.to);const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
+    else if(ev.type==='directions'){if(!mine)return;$('#wzq').value=ev.to;getRoute(ev.to);const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
     else if(ev.type==='listening'){listening=ev.on;if(!ev.on)caption('')}
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
-function send(t,force){t=t.trim();if(!t||(busy&&!force))return;post('/api/ask',{text:t,speak:$('#speak').checked||(forced&&!meRemote)}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+function send(t,force){t=t.trim();if(!t||(busy&&!force))return;
+  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:t,cid:CID,speak:$('#speak').checked||(forced&&!meRemote)}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
@@ -453,6 +456,7 @@ $('#stop2').onclick=()=>{vStop();post('/api/stop')};
 /* ---- Voice on THIS device: talk with its microphone, hear Jhacvis from its speaker (iPhone, iPad, any browser) ----
    On the Mac itself the Talk button and speaker switch still use the Mac's microphone and speakers. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+const CID=Math.random().toString(36).slice(2,12);
 let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
 const wantVoice=()=>meRemote&&(forced||$('#speak').checked);   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
@@ -469,7 +473,7 @@ async function aNext(){aBusy=true;let cur=null;
   aBusy=false}
 function speakQ(t){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push(t);if(!aBusy)aNext()}
 let vMuted=false,micStarting=false;
-function quiet(){if(listening&&!meRemote)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;vStop();post('/api/hush').catch(()=>{})}
+function quiet(){if(listening&&!meRemote)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
 $('#hush').onclick=quiet;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('#veil'))quiet()});
 function vStop(){aQueue.length=0;try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}

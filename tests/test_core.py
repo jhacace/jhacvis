@@ -428,7 +428,7 @@ class RemoteAuthTests(unittest.TestCase):
         calls = []
         with self.mock.patch.object(self.w.hub, "ask", lambda *a, **k: calls.append(a)):
             self.assertEqual(self.c.post("/api/ask", json={"text": "hi", "speak": True}, headers=HO).status_code, 200)
-        self.assertEqual(calls, [("hi", False, "remote")])                               # speech forced off, origin recorded
+        self.assertEqual(calls, [("hi", False, "remote", None)])                               # speech forced off, origin recorded
 
     def test_rebinding_host_with_forged_header_rejected(self):
         self.assertEqual(self.c.get("/", headers={**self.H, "host": "evil.example"}).status_code, 403)
@@ -910,6 +910,26 @@ class SpotifyEndpointTests(unittest.TestCase):
         with self.mock.patch.object(self.sp, "begin_login", lambda port: "https://accounts.spotify.com/authorize?x=1"):
             self.assertEqual(self.c.post("/api/spotify/login", headers=self.O).json()["url"][:8], "https://")
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
+
+
+class IndependentDevicesTests(unittest.TestCase):
+    def test_mac_mic_events_are_scoped_and_replies_carry_the_asking_page(self):
+        import webui
+        hub = webui.Hub()
+        q = []
+        hub.subs.add(type("Q", (), {"put_nowait": staticmethod(q.append)})()) if isinstance(hub.subs, set) else hub.subs.append(type("Q", (), {"put_nowait": staticmethod(q.append)})())
+        hub.cid = "phoneA"
+        for ev in ({"type": "listening", "on": True}, {"type": "caption", "text": "x"}, {"type": "mic_blocked"}, {"type": "hush"}):
+            hub.emit(dict(ev))
+        hub.emit({"type": "assistant", "text": "hi"})
+        hub.emit({"type": "directions", "to": "home"})
+        self.assertTrue(all(e.get("scope") == "mac" for e in q[:4]))
+        self.assertTrue(all(e.get("cid") == "phoneA" for e in q[4:]))
+
+    def test_page_ignores_other_devices_events(self):
+        import webui
+        self.assertIn("ev.scope==='mac'&&meRemote", webui.PAGE)
+        self.assertIn("ev.cid===CID", webui.PAGE)
 
 
 class TapToStopMicTests(unittest.TestCase):

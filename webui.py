@@ -255,8 +255,15 @@ class Hub:
         self.listening = False
         self._cancelled = False
         self._listen_stop = None
+        self.cid = None
 
     def emit(self, ev: dict) -> None:
+        # Every device works on its own: the Mac's mic/voice events are for the Mac page only, and replies/directions
+        # carry the id of the page that asked, so a phone never speaks or navigates for a request made elsewhere.
+        if ev["type"] in ("listening", "caption", "mic_blocked", "hush"):
+            ev.setdefault("scope", "mac")
+        if ev["type"] in ("delta", "assistant", "directions"):
+            ev.setdefault("cid", getattr(self, "cid", None))
         if ev["type"] in ("user", "assistant", "error"):
             self.history.append(ev)
             self.history[:] = self.history[-200:]
@@ -470,7 +477,8 @@ class Hub:
         """Instant lane: a clear music/navigation command is carried out directly, with no AI call and no AI usage."""
         try:
             if cmd["kind"] == "hush":
-                self.hush()
+                if origin != "remote":      # a phone's "quiet" only quiets that phone (its page handles it); never the Mac's voice
+                    self.hush()
                 self.emit({"type": "assistant", "text": "Okay, quiet.", "via": "local"})
                 return
             if cmd["kind"] == "directions":  # the page shows the route (it knows where you are)
@@ -486,8 +494,9 @@ class Hub:
         finally:
             self.emit({"type": "done"})
 
-    def ask(self, text: str, speak: bool, origin: str = "local") -> None:
+    def ask(self, text: str, speak: bool, origin: str = "local", cid: str | None = None) -> None:
         self.origin = origin
+        self.cid = cid  # which page asked (None = the Mac's own mic)
         if "voice" in sys.modules and quick.route(text, False) != {"kind": "hush"}:
             sys.modules["voice"].unhush()  # a new request: speech is allowed again
         cmd = quick.route(text, spotify.status()["connected"])
@@ -692,7 +701,8 @@ async def ask(request):
         return JSONResponse({"error": "empty"}, status_code=400)
     ident = request.state.ident
     # remote sessions can't make the Mac talk; voice replies only for requests made on the Mac
-    hub.ask(text[:8000], bool(body.get("speak")) and not ident["remote"], "remote" if ident["remote"] else "local")
+    hub.ask(text[:8000], bool(body.get("speak")) and not ident["remote"], "remote" if ident["remote"] else "local",
+            str(body.get("cid") or "")[:24] or None)
     return JSONResponse({"ok": True})
 
 
