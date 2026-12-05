@@ -93,7 +93,8 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - **Interrupt it:** `JHACVIS_BARGE_IN=1` lets you talk over Jhacvis to stop it (hands-free mode). Use HEADPHONES: with speakers its own voice echoes into the mic. Off by default; the mic stays deaf while it speaks.
 - **Still not true speech-to-speech:** Claude receives your words as text, so there is still transcription and thinking time. Realistic first-sound target is a second or two after you stop talking; Claude's own thinking time is the main remaining delay. Not verified by ear: caption quality, gap-free sentence playback with Fish, barge-in threshold on your mic.
 
-### Backup AI: Gemini (built, live-tested 2026-12-05)
+### Backup AIs: Gemini, then Groq, then OpenRouter (all free, live-tested 2026-12-05)
+- **Free only, by rule:** the chain is Gemini, then Groq (OpenAI's open `gpt-oss-120b` model, hosted free by Groq), then OpenRouter's free router. A provider is used only if its key is in `~/.zshenv`. No paid provider exists in the code (OpenAI/ChatGPT was removed; Mistral was removed because its account asked for billing). OpenRouter is limited to `:free` models. `JHACVIS_FALLBACKS="groq,gemini"` changes the order or subset. The answer is labelled with who gave it.
 - If Claude is unavailable (outage, rate limit, billing or auth error) before it has said anything, the web UI and the terminal answer with Gemini instead, tagged "BACKUP · GEMINI (chat only)". Nothing is ever replaced once Claude has started answering.
 - **Chat only, by design:** no tools, connectors, approvals or memory. Only the last 8 chat messages are sent to Google, never memory, briefs, calendar or email. Each use is logged in the audit as `gemini_fallback`.
 - Setup: `GEMINI_API_KEY` in `~/.zshenv` (set). `JHACVIS_FALLBACK=off` disables it; `JHACVIS_GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
