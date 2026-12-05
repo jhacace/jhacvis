@@ -29,6 +29,8 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .ph .pill-ok{margin-left:auto;color:var(--ok);font-weight:600}
 .seg{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{background:none;border:0;color:var(--mute);font:700 9px var(--mono);letter-spacing:.08em;padding:4px 8px;cursor:pointer;text-transform:uppercase}.seg button.on{background:rgba(55,150,255,.35);color:#fff}
 .who{font:700 10px var(--mono);letter-spacing:.08em;color:var(--cy2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}.who:empty{display:none}
+.via{font:700 9px var(--mono);letter-spacing:.14em;color:var(--warn);margin-bottom:4px}.m.live{opacity:.92}
+.caption{display:none;padding:2px 14px 0;font:italic 12.5px var(--sans);color:var(--cy2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
 .sec2{font:700 9.5px var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin:8px 0 6px}
 .pb{flex:1;overflow:auto;padding:8px 12px 10px;min-height:0}
 .pb::-webkit-scrollbar,#log::-webkit-scrollbar{width:5px}.pb::-webkit-scrollbar-thumb,#log::-webkit-scrollbar-thumb{background:var(--b);border-radius:3px}
@@ -209,6 +211,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   <div class="col" id="mid">
     <div class="panel" style="flex:2.2"><div class="ph"><i>›_</i>Command console<small id="exc">0 exchanges</small></div>
       <div id="log"></div>
+      <div id="caption" class="caption"></div>
       <form id="cmd"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="send" type="submit" title="Send">➤</button></form></div>
     <div class="panel" style="flex:.9"><div class="ph"><i>⚙</i>Current operations<small id="opc"></small></div><div class="pb" id="ops"></div></div>
     <div class="panel" style="flex:.8"><div class="ph"><i>!</i>Needs you<small id="ndc"></small></div><div class="pb" id="needs"></div></div>
@@ -332,7 +335,11 @@ function sync(){
   $('#exc').textContent=exchanges+' exchanges'+(lastLat?' · '+lastLat.toFixed(1)+' s last':'')}
 function clock(){const n=new Date();$('#d1').textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('#d2').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 clock();setInterval(clock,1000);
-function add(kind,text){const m=el('div','m '+kind);if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
+let liveEl=null;
+function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';log.append(liveEl)}liveEl.dataset.raw+=t;liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
+function removeLive(){if(liveEl){liveEl.remove();liveEl=null}}
+function caption(t){const c=$('#caption');c.style.display=t?'block':'none';c.textContent=t?'🎙 '+t:''}
+function add(kind,text,via){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · GEMINI (chat only)'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
   m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
@@ -357,15 +364,17 @@ function renderOps(){const O=$('#ops');O.replaceChildren();$('#opc').textContent
 function connect(){const es=new EventSource('/api/events');
   es.onerror=()=>{$('#syssub').textContent='reconnecting…'};es.onopen=sync;
   es.onmessage=e=>{const ev=JSON.parse(e.data);
-    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text));exchanges=ev.items.filter(i=>i.type==='user').length}
-    else if(ev.type==='user'){add('u',ev.text);exchanges++}
-    else if(ev.type==='assistant')add('a',ev.text);
+    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via));exchanges=ev.items.filter(i=>i.type==='user').length}
+    else if(ev.type==='user'){caption('');add('u',ev.text);exchanges++}
+    else if(ev.type==='delta')live(ev.text);
+    else if(ev.type==='caption')caption(ev.text);
+    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
-    else if(ev.type==='listening'){listening=ev.on}
+    else if(ev.type==='listening'){listening=ev.on;if(!ev.on)caption('')}
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
-    else if(ev.type==='done'){busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
+    else if(ev.type==='done'){removeLive();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
 function send(t){t=t.trim();if(!t||busy)return;post('/api/ask',{text:t,speak:$('#speak').checked}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};

@@ -35,6 +35,7 @@ from starlette.applications import Starlette
 from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from starlette.routing import Route
 
+import fallback
 import jhacvis
 import mac_tools
 import memory_tools
@@ -276,31 +277,76 @@ class Hub:
         fut.set_result(decision)
         return True
 
+    def _transcript(self) -> list[tuple[str, str]]:
+        """Recent chat turns (without the message being answered) for the backup AI's context."""
+        turns = [("user" if e["type"] == "user" else "assistant", e["text"])
+                 for e in self.history if e["type"] in ("user", "assistant")]
+        return turns[:-1]
+
+    async def _backup(self, text: str, speak: bool, reason: str) -> bool:
+        """Claude failed before saying anything: answer with the Gemini backup (chat only). True if it answered."""
+        if not fallback.enabled():
+            return False
+        prior = self._transcript()
+        policy.audit("gemini_fallback", "READ", "fallback", {"reason": reason[:80]}, "web")
+        try:
+            answer = await asyncio.to_thread(fallback.reply, prior, text)
+        except fallback.GeminiError as e:
+            self.emit({"type": "error", "text": f"Claude is unavailable ({reason[:60]}) and the Gemini backup failed: {e}"})
+            return True
+        self.emit({"type": "assistant", "text": answer, "via": "gemini"})
+        if speak:
+            _speak(answer)
+        return True
+
     async def run(self) -> None:
         """Long-lived worker: the SDK client is created and used inside this one task."""
         client = None
         while True:
             text, speak = await self.inbox.get()
+            said: list[str] = []
+            failure = None
+            speaker = None
+            if speak:
+                import voice
+                speaker = voice.SentenceSpeaker()
             try:
                 if client is None:
                     client = jhacvis.ClaudeSDKClient(
-                        options=jhacvis.make_options(None, gate=self.gate, extra_prompt=EXTRA_PROMPT))
+                        options=jhacvis.make_options(None, gate=self.gate, extra_prompt=EXTRA_PROMPT, partial=True))
                     await client.connect()
                 await client.query(text)
-                said: list[str] = []
                 async for msg in client.receive_response():
-                    if isinstance(msg, jhacvis.AssistantMessage):
+                    if isinstance(msg, jhacvis.StreamEvent):
+                        ev = msg.event or {}
+                        d = ev.get("delta") or {}
+                        if ev.get("type") == "content_block_start" and speaker:
+                            speaker.reset()
+                        elif ev.get("type") == "content_block_delta" and d.get("type") == "text_delta":
+                            self.emit({"type": "delta", "text": d.get("text", "")})  # live typing in the page
+                            if speaker:
+                                speaker.feed(d.get("text", ""))  # speak each sentence as it completes
+                    elif isinstance(msg, jhacvis.AssistantMessage):
+                        if msg.error:
+                            failure = msg.error
+                            continue
                         for b in msg.content:
                             if isinstance(b, jhacvis.TextBlock) and b.text.strip():
                                 said.append(b.text)
                                 self.emit({"type": "assistant", "text": b.text})
-                                if speak:  # start talking as each block arrives (queued, in order)
-                                    _speak(b.text)
+                                if speaker:
+                                    speaker.finish(b.text)
                     elif isinstance(msg, jhacvis.ResultMessage) and msg.is_error:
-                        self.emit({"type": "error", "text": f"Error: {msg.result}"})
+                        failure = failure or f"Error: {msg.result}"
             except Exception as e:  # noqa: BLE001 - surface to the UI, reset the client
-                self.emit({"type": "error", "text": f"{type(e).__name__}: {e}"})
+                failure = f"{type(e).__name__}: {e}"
                 client = None
+            try:
+                if failure and not said:
+                    if not await self._backup(text, speak, str(failure)):
+                        self.emit({"type": "error", "text": str(failure)})
+                elif failure:
+                    self.emit({"type": "error", "text": str(failure)})
             finally:
                 self.emit({"type": "done"})
 
@@ -335,8 +381,10 @@ class Hub:
             stop = threading.Event()
             timer = threading.Timer(25, stop.set)  # give up if nothing is said
             timer.start()
+            loop = asyncio.get_running_loop()
+            caption = lambda t: loop.call_soon_threadsafe(self.emit, {"type": "caption", "text": t})  # noqa: E731
             try:
-                wav = await asyncio.to_thread(voice.listen_utterance, stop)
+                wav = await asyncio.to_thread(voice.listen_utterance, stop, caption)
             finally:
                 timer.cancel()
             if wav is None:

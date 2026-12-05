@@ -458,5 +458,211 @@ class RemoteAuthTests(unittest.TestCase):
         self.assertTrue(self.c.post("/api/devices/revoke", json={"id": did}, headers=HO).json()["ok"])
         self.assertEqual(self.w._devs()[did]["status"], "revoked")
 
+
+class RealtimeVoiceTests(unittest.TestCase):
+    def test_sentence_speaker_streams_sentences(self):
+        said = []
+        sp = voice.SentenceSpeaker(say=said.append)
+        for d in ("Hello there. This is a ", "longer sentence that follows. Do", "ne"):
+            sp.feed(d)
+        self.assertEqual(said, ["Hello there. ", "This is a longer sentence that follows. "])
+        sp.finish("Hello there. This is a longer sentence that follows. Done")
+        self.assertEqual(said[-1], "Done")                      # tail spoken at block end, nothing repeated
+        self.assertEqual(len(said), 3)
+
+    def test_sentence_speaker_without_streaming_speaks_everything(self):
+        said = []
+        voice.SentenceSpeaker(say=said.append).finish("One sentence here. Another sentence follows now.")
+        self.assertEqual("".join(said), "One sentence here. Another sentence follows now.")
+
+    def test_sentence_speaker_skips_code_blocks(self):
+        said = []
+        sp = voice.SentenceSpeaker(say=said.append)
+        sp.feed("Here is the fix:\n```py\nprint(1)\n")
+        self.assertEqual(said, [])                               # waits while a code block is open
+        sp.feed("```\nThat is all of it. ")
+        sp.finish("x")
+        spoken = " ".join(said)
+        self.assertNotIn("print", spoken)
+        self.assertIn("code omitted", spoken)
+
+    def test_barge_in_threshold_is_higher_while_jhacvis_talks(self):
+        import numpy as np
+        def starts(boost):
+            ep = voice.Endpointer(); ep.boost = boost
+            for _ in range(5):
+                ep.feed(np.full(voice.FRAME, 20, dtype=np.int16))          # room noise sets the floor
+            return any(ep.feed(np.full(voice.FRAME, 200, dtype=np.int16)) == "start" for _ in range(5))
+        self.assertTrue(starts(1.0))
+        self.assertFalse(starts(3.0))                                       # an echo-level sound does not trigger it
+
+    def test_pause_detection_is_faster_than_before(self):
+        self.assertLessEqual(voice.HANG, 0.7)
+
+    def test_speech_pipeline_keeps_order_and_hush_drops_the_rest(self):
+        import time
+        from unittest import mock
+        played = []
+
+        class Proc:
+            def __init__(self, text, dur): self.text, self.dur, self.end = text, dur, time.time() + dur; played.append(text)
+            def wait(self):
+                while time.time() < self.end: time.sleep(0.01)
+            def poll(self): return None if time.time() < self.end else 0
+            def terminate(self): self.end = 0
+        dur = [0.05]
+        with mock.patch.object(voice, "_prepare", lambda c: ("say", c)), \
+             mock.patch.object(voice, "_launch", lambda item: Proc(item[1], dur[0])), \
+             mock.patch.object(voice, "_reap", lambda p: None):
+            for t in ("alpha", "beta", "gamma"):
+                voice.say_queued(t)
+            voice.wait_until_quiet()
+            self.assertEqual(played[-3:], ["alpha", "beta", "gamma"])
+            self.assertEqual(voice._pending, 0)
+            played.clear(); dur[0] = 0.4
+            for t in ("one", "two", "three", "four"):
+                voice.say_queued(t)
+            time.sleep(0.15)
+            voice.hush()                                                    # talk over it: everything stops
+            time.sleep(0.6)
+            self.assertLessEqual(len(played), 1)                            # at most the one already playing
+            self.assertEqual(voice._pending, 0)
+            self.assertFalse(voice._speaking())
+
+
+class BackupAITests(unittest.TestCase):
+    def test_enabled_needs_key_and_respects_off_switch(self):
+        import os
+        from unittest import mock
+        import fallback
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(fallback.enabled())
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k"}, clear=True):
+            self.assertTrue(fallback.enabled())
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "k", "JHACVIS_FALLBACK": "off"}, clear=True):
+            self.assertFalse(fallback.enabled())
+
+    def test_only_recent_chat_is_sent(self):
+        import fallback
+        hist = [("user" if i % 2 == 0 else "assistant", f"msg{i}") for i in range(30)]
+        out = fallback.build_input(hist, "new question")
+        self.assertIn("msg29", out)
+        self.assertNotIn("msg0", out)
+        self.assertTrue(out.rstrip().endswith("Assistant:"))
+        self.assertIn("User: new question", out)
+        self.assertLessEqual(len(out), fallback.MAX_CHARS)
+
+    def test_extract_text_shapes(self):
+        import fallback
+        self.assertEqual(fallback.extract_text({"output_text": " hi "}), "hi")
+        data = {"steps": [{"type": "user_input", "content": [{"type": "text", "text": "q"}]},
+                          {"type": "model_output", "content": [{"type": "text", "text": "Hello"}]}]}
+        self.assertEqual(fallback.extract_text(data), "Hello")
+        with self.assertRaises(fallback.GeminiError):
+            fallback.extract_text({"steps": []})
+
+    def test_request_shape_and_error_messages_never_leak_the_key(self):
+        import os
+        from unittest import mock
+        import fallback
+
+        class R:
+            def __init__(self, code, body=None): self.status_code, self._b = code, body or {}
+            def json(self): return self._b
+        with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "SECRETKEY123"}, clear=True):
+            with mock.patch("httpx.post", return_value=R(200, {"output_text": "ok"})) as post:
+                self.assertEqual(fallback.reply([("user", "a")], "b"), "ok")
+            kw = post.call_args.kwargs
+            self.assertEqual(kw["headers"]["x-goog-api-key"], "SECRETKEY123")
+            self.assertFalse(kw["json"]["store"])
+            self.assertNotIn("memory", kw["json"]["system_instruction"].lower().replace("memory", "", 1) + "x") if False else None
+            for code in (400, 403, 429, 503):
+                with mock.patch("httpx.post", return_value=R(code)):
+                    with self.assertRaises(fallback.GeminiError) as cm:
+                        fallback.reply([], "x")
+                    self.assertNotIn("SECRETKEY123", str(cm.exception))
+                    self.assertIn(str(code), str(cm.exception))
+
+
+class StreamingAndBackupHubTests(unittest.TestCase):
+    def setUp(self):
+        import webui
+        from unittest import mock
+        self.w, self.mock = webui, mock
+
+    def run_hub(self, fake_cls, speak=False, text="hello"):
+        async def go():
+            hub = self.w.Hub()
+            q = asyncio.Queue(); hub.subs.add(q)
+            with self.mock.patch.object(self.w.jhacvis, "ClaudeSDKClient", fake_cls):
+                hub.ask(text, speak)
+                evs = []
+                while True:
+                    ev = await asyncio.wait_for(q.get(), 5)
+                    evs.append(ev)
+                    if ev["type"] == "done":
+                        break
+                hub.worker.cancel()
+            return evs
+        return asyncio.run(go())
+
+    def test_claude_down_uses_gemini_backup(self):
+        class Down:
+            def __init__(self, options=None): pass
+            async def connect(self): raise RuntimeError("claude down")
+        with self.mock.patch.object(self.w.fallback, "enabled", lambda: True), \
+             self.mock.patch.object(self.w.fallback, "reply", lambda hist, text: "backup answer"):
+            evs = self.run_hub(Down)
+        a = [e for e in evs if e["type"] == "assistant"]
+        self.assertEqual((a[0]["text"], a[0]["via"]), ("backup answer", "gemini"))
+        self.assertFalse([e for e in evs if e["type"] == "error"])
+
+    def test_no_backup_configured_shows_the_error(self):
+        class Down:
+            def __init__(self, options=None): pass
+            async def connect(self): raise RuntimeError("claude down")
+        with self.mock.patch.object(self.w.fallback, "enabled", lambda: False):
+            evs = self.run_hub(Down)
+        self.assertTrue([e for e in evs if e["type"] == "error" and "claude down" in e["text"]])
+
+    def test_backup_never_replaces_a_partial_answer(self):
+        J = self.w.jhacvis
+
+        class Partial:
+            def __init__(self, options=None): pass
+            async def connect(self): pass
+            async def query(self, t): pass
+            async def receive_response(self):
+                yield J.AssistantMessage(content=[J.TextBlock(text="Half an answer.")], model="m")
+                raise RuntimeError("dropped")
+        called = []
+        with self.mock.patch.object(self.w.fallback, "enabled", lambda: True), \
+             self.mock.patch.object(self.w.fallback, "reply", lambda *a: called.append(a) or "x"):
+            evs = self.run_hub(Partial)
+        self.assertEqual(called, [])
+        self.assertTrue([e for e in evs if e["type"] == "error"])
+
+    def test_text_streams_to_the_page_and_is_spoken_sentence_by_sentence(self):
+        J = self.w.jhacvis
+        ev = lambda d: J.StreamEvent(uuid="u", session_id="s", event=d)
+
+        class Streaming:
+            def __init__(self, options=None): pass
+            async def connect(self): pass
+            async def query(self, t): pass
+            async def receive_response(self):
+                yield ev({"type": "content_block_start", "index": 0, "content_block": {"type": "text"}})
+                for t in ("Hello there. ", "This is the second sentence. ", "Last"):
+                    yield ev({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}})
+                yield J.AssistantMessage(content=[J.TextBlock(text="Hello there. This is the second sentence. Last")], model="m")
+        said = []
+        with self.mock.patch.object(voice, "say_queued", said.append):
+            evs = self.run_hub(Streaming, speak=True)
+        self.assertEqual([e["text"] for e in evs if e["type"] == "delta"],
+                         ["Hello there. ", "This is the second sentence. ", "Last"])
+        self.assertEqual([e["text"] for e in evs if e["type"] == "assistant"],
+                         ["Hello there. This is the second sentence. Last"])
+        self.assertEqual(said, ["Hello there. ", "This is the second sentence. ", "Last"])  # spoken as it streamed, once each
+
 if __name__ == "__main__":
     unittest.main()

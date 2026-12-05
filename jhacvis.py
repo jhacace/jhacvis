@@ -17,9 +17,10 @@ from pathlib import Path
 
 from claude_agent_sdk import (
     AssistantMessage, ClaudeAgentOptions, ClaudeSDKClient, PermissionResultAllow,
-    PermissionResultDeny, ResultMessage, SystemMessage, TextBlock, ToolUseBlock,
+    PermissionResultDeny, ResultMessage, StreamEvent, SystemMessage, TextBlock, ToolUseBlock,
 )
 
+import fallback
 import mac_tools
 import memory_tools
 import policy
@@ -35,6 +36,7 @@ HOME = Path(__file__).parent
 SESSION_FILE = HOME / "state" / "session_id"
 session_allow: set[str] = set()  # tools the user said "always" to, this run only
 last_reply_at = 0.0
+convo: list[tuple[str, str]] = []  # recent turns, only used if the Gemini backup has to answer
 
 
 def build_system_prompt() -> str:
@@ -114,8 +116,9 @@ async def can_use_tool(tool_name: str, tool_input: dict, _ctx):
     return PermissionResultAllow() if ok else PermissionResultDeny(message="User declined.")
 
 
-def make_options(resume_id: str | None, gate=None, extra_prompt: str = "") -> ClaudeAgentOptions:
+def make_options(resume_id: str | None, gate=None, extra_prompt: str = "", partial: bool = False) -> ClaudeAgentOptions:
     return ClaudeAgentOptions(
+        include_partial_messages=partial,  # stream text deltas so replies can be spoken sentence by sentence
         system_prompt=build_system_prompt() + extra_prompt,
         can_use_tool=gate or can_use_tool,
         mcp_servers={"jhacvis": memory_tools.server, "mac": mac_tools.server},
@@ -132,7 +135,10 @@ async def get_input(client) -> str | None:
     if HANDS_FREE:
         while True:
             print("  (listening...)", end="\r", file=sys.stderr)
-            wav = await asyncio.to_thread(voice.listen_utterance)
+            def caption(t: str) -> None:
+                print(f"  hearing: {t[-90:]:<90}", end="\r", file=sys.stderr)
+
+            wav = await asyncio.to_thread(voice.listen_utterance, None, caption)
             if wav is None:
                 return None
             text = await asyncio.to_thread(voice.transcribe, wav)
@@ -192,7 +198,7 @@ def slash(cmd: str) -> bool:
 async def main() -> None:
     global last_reply_at
     resume_id = SESSION_FILE.read_text().strip() if RESUME and SESSION_FILE.exists() else None
-    async with ClaudeSDKClient(options=make_options(resume_id)) as client:
+    async with ClaudeSDKClient(options=make_options(resume_id, partial=VOICE_MODE)) as client:
         mode = "hands-free: say 'Jhacvis, ...'" if HANDS_FREE else "voice: Enter to talk" if VOICE_MODE else "text"
         print(f"Jhacvis online ({mode}). /quit to exit, /memory, /audit.\n")
         while True:
@@ -205,22 +211,61 @@ async def main() -> None:
                 continue
             if VOICE_MODE:
                 voice.hush()
-            await client.query(prompt)
-            async for msg in client.receive_response():
-                if isinstance(msg, AssistantMessage):
-                    for block in msg.content:
-                        if isinstance(block, TextBlock) and block.text.strip():
-                            print(f"\njhacvis> {block.text}")
-                            if VOICE_MODE:
-                                voice.say_queued(block.text)
-                        elif isinstance(block, ToolUseBlock):
-                            print(f"  · {block.name.split('__')[-1]}", file=sys.stderr)
-                elif isinstance(msg, ResultMessage):
-                    if msg.session_id:
-                        SESSION_FILE.parent.mkdir(exist_ok=True)
-                        SESSION_FILE.write_text(msg.session_id)
-                    if msg.is_error:
-                        print(f"\n[error] {msg.result}")
+            convo_before = list(convo)
+            convo.append(("user", prompt))
+            speaker = voice.SentenceSpeaker() if VOICE_MODE else None
+            said: list[str] = []
+            failure = None
+            try:
+                await client.query(prompt)
+                async for msg in client.receive_response():
+                    if isinstance(msg, StreamEvent):
+                        ev = msg.event or {}
+                        if speaker and ev.get("type") == "content_block_start":
+                            speaker.reset()
+                        elif speaker and ev.get("type") == "content_block_delta" \
+                                and (ev.get("delta") or {}).get("type") == "text_delta":
+                            speaker.feed(ev["delta"].get("text", ""))
+                    elif isinstance(msg, AssistantMessage):
+                        if msg.error:
+                            failure = msg.error
+                            continue
+                        for block in msg.content:
+                            if isinstance(block, TextBlock) and block.text.strip():
+                                said.append(block.text)
+                                print(f"\njhacvis> {block.text}")
+                                if speaker:
+                                    speaker.finish(block.text)
+                            elif isinstance(block, ToolUseBlock):
+                                print(f"  · {block.name.split('__')[-1]}", file=sys.stderr)
+                    elif isinstance(msg, ResultMessage):
+                        if msg.session_id:
+                            SESSION_FILE.parent.mkdir(exist_ok=True)
+                            SESSION_FILE.write_text(msg.session_id)
+                        if msg.is_error:
+                            failure = failure or msg.result
+                            if not said and not failure:
+                                failure = "error"
+                            if said:
+                                print(f"\n[error] {msg.result}")
+            except Exception as e:  # noqa: BLE001
+                failure = f"{type(e).__name__}: {e}"
+            if said:
+                convo.append(("assistant", "\n".join(said)))
+            elif failure:
+                if fallback.enabled():
+                    print(f"\n[Claude unavailable ({str(failure)[:60]}): answering with the Gemini backup, chat only]")
+                    policy.audit("gemini_fallback", "READ", "fallback", {"reason": str(failure)[:80]}, "repl")
+                    try:
+                        answer = await asyncio.to_thread(fallback.reply, convo_before, prompt)
+                        print(f"\njhacvis (backup)> {answer}")
+                        convo.append(("assistant", answer))
+                        if VOICE_MODE:
+                            voice.say_queued(answer)
+                    except fallback.GeminiError as ge:
+                        print(f"\n[backup also failed: {ge}]")
+                else:
+                    print(f"\n[error] {failure}")
             if VOICE_MODE:
                 await asyncio.to_thread(voice.wait_until_quiet)
             last_reply_at = time.time()

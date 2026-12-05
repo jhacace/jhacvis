@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (44 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (58 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -78,6 +78,20 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - **Setup (you do this):** (1) install Tailscale on the Mac, iPhone and iPad; sign in with your Google account on all three; on the Mac enable CLI integration and, in the Tailscale admin console, turn on HTTPS certificates (the first `tailscale serve` walks you through it). (2) Start the UI: `.venv/bin/python webui.py`. (3) `./tailscale_serve.sh on` and open the printed URL on your phone. (4) Approve the device on the Mac. `./tailscale_serve.sh off` turns it off.
 - **Not verified live:** the Host header Tailscale Serve forwards (docs don't say). If the page says "bad host", set `JHACVIS_TS_HOST` to the name shown by `./tailscale_serve.sh status`. The Mac must be awake with `webui.py` running; starting it at login is not built.
 - **Phone/iPad layout:** tab bar, safe-area padding, 44 px touch targets, no iOS zoom-on-type, always-visible Stop. "This device" toggle in Overview shows what the browser allows (iOS Safari hides battery, memory and CPU load).
+
+### Realtime-feeling voice (built; speech paths tested by unit tests and live text streaming, not yet by ear)
+- **Faster end of speech:** an utterance ends after 0.6 s of quiet (was 0.9). `JHACVIS_HANG` to tune.
+- **Live captions:** while you talk, a caption of what you have said so far appears (web UI Talk button and hands-free terminal), using local Whisper about once a second. `JHACVIS_PARTIALS=off` disables it.
+- **Streams as it writes:** the web page shows the reply typing live; with voice on, each sentence is spoken as soon as it is complete, and the next sentence's audio (Fish) is fetched while the current one plays, so there is no gap.
+- **Interrupt it:** `JHACVIS_BARGE_IN=1` lets you talk over Jhacvis to stop it (hands-free mode). Use HEADPHONES: with speakers its own voice echoes into the mic. Off by default; the mic stays deaf while it speaks.
+- **Still not true speech-to-speech:** Claude receives your words as text, so there is still transcription and thinking time. Realistic first-sound target is a second or two after you stop talking; Claude's own thinking time is the main remaining delay. Not verified by ear: caption quality, gap-free sentence playback with Fish, barge-in threshold on your mic.
+
+### Backup AI: Gemini (built, live-tested 2026-12-05)
+- If Claude is unavailable (outage, rate limit, billing or auth error) before it has said anything, the web UI and the terminal answer with Gemini instead, tagged "BACKUP · GEMINI (chat only)". Nothing is ever replaced once Claude has started answering.
+- **Chat only, by design:** no tools, connectors, approvals or memory. Only the last 8 chat messages are sent to Google, never memory, briefs, calendar or email. Each use is logged in the audit as `gemini_fallback`.
+- Setup: `GEMINI_API_KEY` in `~/.zshenv` (set). `JHACVIS_FALLBACK=off` disables it; `JHACVIS_GEMINI_MODEL` (default `gemini-3.5-flash-lite`).
+- **Privacy note:** on Google's free tier, content may be used to improve their products. A paid key avoids that.
+- Uses Google's newer Interactions API (`/v1beta/interactions`); Google changes this API often, so if the backup starts failing check `fallback.py` first.
 
 ### Improvements
 - Better TTS than `say` (Daniel Enhanced/Premium via System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or a neural TTS service); a larger local Whisper model.

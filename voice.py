@@ -4,6 +4,7 @@ import re
 import signal
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
@@ -58,12 +59,21 @@ def _transcribe_groq(wav: Path) -> str:
     return r.json()["text"].strip()
 
 
+_stt_lock = threading.Lock()  # one local Whisper run at a time (live captions vs the final transcript)
+
+
 def _transcribe_local(wav: Path) -> str:
     import mlx_whisper  # lazy: first call downloads the model and takes a few seconds
 
+    with _stt_lock:
+        result = _mlx_run(mlx_whisper, wav)
+    return result["text"].strip()
+
+
+def _mlx_run(mlx_whisper, wav: Path) -> dict:
     result = mlx_whisper.transcribe(str(wav), path_or_hf_repo=WHISPER_MODEL, language="en",
                                    initial_prompt=STT_HINT)
-    return result["text"].strip()
+    return result
 
 
 def transcribe(wav: Path) -> str:
@@ -176,6 +186,11 @@ WAKE = os.environ.get("JHACVIS_WAKE", "jhacvis").lower()
 CONVO_WINDOW = float(os.environ.get("JHACVIS_CONVO_WINDOW", "45"))  # seconds wake-free after a reply
 
 
+HANG = float(os.environ.get("JHACVIS_HANG", "0.6"))  # seconds of quiet that end an utterance (was 0.9)
+BARGE_IN = os.environ.get("JHACVIS_BARGE_IN") == "1"  # talk over Jhacvis; use HEADPHONES (speakers echo into the mic)
+BARGE_BOOST = float(os.environ.get("JHACVIS_BARGE_BOOST", "3"))
+PARTIALS = os.environ.get("JHACVIS_PARTIALS", "local")  # live captions while you speak: local | off
+PARTIAL_EVERY = 1.0
 START_MIN = float(os.environ.get("JHACVIS_MIN_RMS", "120"))  # lowest loudness that can START an utterance
 KEEP_RATIO = 1.6  # once speaking, anything above floor*1.6 counts as still talking (quiet syllables, tails)
 
@@ -184,8 +199,9 @@ class Endpointer:
     """Energy-based speech start/stop detection. Feed 30 ms int16 frames; returns 'start'/'end'/None.
     Adapts to ambient noise; ends an utterance after `hang` seconds of quiet."""
 
-    def __init__(self, hang: float = 0.9, min_speech: float = 0.25, max_len: float = 30.0):
+    def __init__(self, hang: float = HANG, min_speech: float = 0.25, max_len: float = 30.0):
         self.floor = None
+        self.boost = 1.0  # >1 raises the start threshold (used while Jhacvis itself is speaking)
         self.hang_n = int(hang * SR / FRAME)
         self.min_n = int(min_speech * SR / FRAME)
         self.max_n = int(max_len * SR / FRAME)
@@ -196,7 +212,7 @@ class Endpointer:
         rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2))) + 1e-6
         if self.floor is None:
             self.floor = rms
-        loud = rms > max(self.floor * 3.0, START_MIN)
+        loud = rms > max(self.floor * 3.0, START_MIN) * self.boost
         keep = rms > self.floor * KEEP_RATIO
         if not self.speaking:
             self.floor = 0.95 * self.floor + 0.05 * rms  # track ambient only while idle
@@ -220,37 +236,71 @@ def _write_wav(path: Path, pcm: np.ndarray) -> None:
         w.writeframes(pcm.astype(np.int16).tobytes())
 
 
-def listen_utterance(stop: threading.Event | None = None) -> Path | None:
+def _partial_caption(pcm, on_partial, state: dict) -> None:
+    """Background: transcribe the audio so far (local Whisper) and report it as a live caption."""
+    try:
+        wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_cap_")[1])
+        try:
+            _write_wav(wav, pcm)
+            import mlx_whisper
+            with _stt_lock:
+                text = _mlx_run(mlx_whisper, wav)["text"].strip()
+        finally:
+            wav.unlink(missing_ok=True)
+        if text and not state["cancel"]:
+            on_partial(text)
+    except Exception:  # noqa: BLE001 - captions are best-effort and must never break listening
+        pass
+    finally:
+        state["inflight"] = False
+
+
+def listen_utterance(stop: threading.Event | None = None, on_partial=None) -> Path | None:
     """Block until one spoken utterance is captured (auto start/stop); returns wav path.
-    Mic is only read while not speaking, so Jhacvis never hears itself."""
+    on_partial(text): live captions while you are still talking (local Whisper, ~every second).
+    While Jhacvis speaks the mic is deaf, unless JHACVIS_BARGE_IN=1 (headphones): then talking over it
+    stops it and your words are captured."""
     proc = subprocess.Popen(
         ["ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", MIC, "-ac", "1", "-ar", str(SR),
          "-f", "s16le", "-"], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
     ep, buf, pre = Endpointer(), [], []
+    cap = {"inflight": False, "cancel": False}
+    last_cap = 0.0
     try:
         while not (stop and stop.is_set()):
             raw = proc.stdout.read(FRAME * 2)
             if len(raw) < FRAME * 2:
                 return None
             frame = np.frombuffer(raw, dtype=np.int16)
-            if _speaker and _speaker.poll() is None:  # drop audio while we talk
+            talking = _speaking()
+            if talking and not BARGE_IN:  # drop audio while we talk
                 ep = Endpointer(); buf, pre = [], []
                 continue
+            ep.boost = BARGE_BOOST if talking else 1.0
             ev = ep.feed(frame)
+            if ev == "start" and talking:
+                hush()  # you started talking over Jhacvis: it stops
             if ep.speaking:
                 if ev == "start":
                     buf = pre[-10:] + [frame]  # keep ~300 ms lead-in
                 else:
                     buf.append(frame)
+                if (on_partial and PARTIALS != "off" and not cap["inflight"] and buf
+                        and time.time() - last_cap >= PARTIAL_EVERY and len(buf) >= 20):
+                    cap["inflight"], last_cap = True, time.time()
+                    threading.Thread(target=_partial_caption, args=(np.concatenate(buf), on_partial, cap),
+                                     daemon=True).start()
             else:
                 pre.append(frame); pre = pre[-10:]
             if ev == "end":
+                cap["cancel"] = True
                 wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_")[1])
                 _write_wav(wav, np.concatenate(buf))
                 return wav
             if ev == "discard":
                 buf = []
     finally:
+        cap["cancel"] = True
         proc.terminate()
     return None
 
@@ -291,40 +341,152 @@ def strip_wake(text: str, last_reply_at: float) -> str | None:
 
 
 # ---------------------------------------------------------------- queued speech
+# Two stages so there is no gap between sentences: a fetch thread prepares audio (Fish) for the NEXT
+# sentence while the play thread is still speaking the current one. `_gen` invalidates stale audio on hush().
 _q: "queue.Queue[str | None]" = queue.Queue()
+_pq: "queue.Queue[tuple[int, object]]" = queue.Queue(maxsize=4)
+_gen = 0
+_pending = 0  # items queued but not yet finished/discarded (exactly one decrement per item)
+_plock = threading.Lock()
 
 
-def _speech_worker() -> None:
-    global _speaker
+def _bump(n: int) -> None:
+    global _pending
+    with _plock:
+        _pending = max(0, _pending + n)
+
+
+def _speaking() -> bool:
+    return _pending > 0 or bool(_speaker and _speaker.poll() is None)
+
+
+def _prepare(clean: str):
+    """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text)."""
+    if fish_enabled():
+        try:
+            return ("file", _fish_audio(clean))
+        except Exception as e:  # bad key, no credit (402), network, 5xx
+            print(f"  (fish TTS failed: {type(e).__name__}; using say)")
+    return ("say", clean)
+
+
+def _launch(item):
+    kind, payload = item
+    if kind == "file":
+        proc = subprocess.Popen(["afplay", str(payload)])
+        proc.tmp_audio = payload  # removed by _reap() once playback ends or is stopped
+        return proc
+    return subprocess.Popen(["say", "-v", VOICE, "-r", RATE, payload])
+
+
+def _discard(item) -> None:
+    if item and item[0] == "file":
+        Path(item[1]).unlink(missing_ok=True)
+
+
+def _fetch_worker() -> None:
     while True:
         text = _q.get()
-        if text is None:
+        gen = _gen
+        item = None
+        try:
+            clean = _speakable(text) if text else ""
+            if clean:
+                item = _prepare(clean)
+        except Exception:  # noqa: BLE001
+            item = None
+        if item is None:
+            _bump(-1)
             continue
-        clean = _speakable(text)
-        if clean:
-            proc = _speaker = _start_speech(clean)
+        _pq.put((gen, item))
+
+
+def _play_worker() -> None:
+    global _speaker
+    while True:
+        gen, item = _pq.get()
+        try:
+            if gen != _gen:  # hushed while this was being prepared
+                _discard(item)
+                continue
+            proc = _speaker = _launch(item)
             proc.wait()
             _reap(proc)
+        except Exception:  # noqa: BLE001
+            _discard(item)
+        finally:
+            _bump(-1)
 
 
-threading.Thread(target=_speech_worker, daemon=True).start()
+threading.Thread(target=_fetch_worker, daemon=True).start()
+threading.Thread(target=_play_worker, daemon=True).start()
 
 
 def say_queued(text: str) -> None:
     """Speak after anything already queued (multi-part replies stay in order)."""
+    _bump(1)
     _q.put(text)
 
 
 def hush() -> None:
     """Barge-in: drop queued speech and stop the current utterance."""
-    while not _q.empty():
-        try:
-            _q.get_nowait()
-        except queue.Empty:
-            break
+    global _gen
+    _gen += 1
+    for qq in (_q, _pq):
+        while True:
+            try:
+                dropped = qq.get_nowait()
+            except queue.Empty:
+                break
+            if qq is _pq:
+                _discard(dropped[1])
+            _bump(-1)
     stop_speaking()
 
 
 def wait_until_quiet() -> None:
-    while not _q.empty() or (_speaker and _speaker.poll() is None):
+    while _speaking():
         time.sleep(0.05)
+
+
+class SentenceSpeaker:
+    """Speak a reply sentence by sentence while it is still being written (queued, in order)."""
+    END = re.compile(r'(?<=[.!?])["\u201d)\]]*\s+|\n+')
+
+    def __init__(self, say=None, first_min: int = 12, min_len: int = 20):
+        self.say, self.first_min, self.min_len = say or say_queued, first_min, min_len
+        self.reset()
+
+    def reset(self) -> None:
+        self.buf, self.done, self.first = "", 0, True
+
+    def feed(self, delta: str) -> None:
+        self.buf += delta
+        self._drain(False)
+
+    def _drain(self, final: bool) -> None:
+        if self.buf.count("```") % 2 == 1:  # inside a code block: wait for it to close
+            if not final:
+                return
+        self.buf = re.sub(r"```.*?```", " code omitted. ", self.buf, flags=re.S)
+        while True:
+            need = self.first_min if self.first else self.min_len
+            m = next((m for m in self.END.finditer(self.buf) if m.end() >= need), None)
+            if not m:
+                break
+            sent, self.buf = self.buf[:m.end()], self.buf[m.end():]
+            self.done += len(sent)
+            self.first = False
+            self.say(sent)
+        if final and self.buf.strip():
+            self.say(self.buf)
+            self.done += len(self.buf)
+            self.buf = ""
+
+    def finish(self, full_text: str) -> None:
+        """The block is complete: speak whatever has not been spoken yet, then reset for the next block."""
+        spoken = self.done + len(self.buf)
+        if len(full_text) > spoken:  # deltas missed (or never streamed): add the rest
+            self.buf += full_text[spoken:]
+        self._drain(True)
+        self.reset()

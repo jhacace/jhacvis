@@ -1,0 +1,91 @@
+"""Backup AI: Gemini answers (chat only) when Claude is unavailable.
+
+Deliberately limited so a fallback can never widen what Jhacvis can do:
+  - NO tools, NO connectors, NO approvals, NO memory read or write. It is plain question-and-answer.
+  - Only the recent chat transcript (your messages and the answers) is sent to Google, never your memory
+    index, briefs, calendar, email or tool results.
+  - Off unless GEMINI_API_KEY is set; JHACVIS_FALLBACK=off disables it even then.
+Note: on Google's free tier, content may be used to improve their products (see their terms).
+"""
+import os
+
+GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
+API_REVISION = "2026-05-20"  # per Google's current Gemini API docs
+MODEL = os.environ.get("JHACVIS_GEMINI_MODEL", "gemini-3.5-flash-lite")
+MAX_TURNS = 8        # recent messages included for context
+MAX_CHARS = 6000     # hard cap on transcript size sent out
+
+SYSTEM = ("You are Jhacvis, a helpful, concise assistant, running in BACKUP mode because the main assistant is "
+          "unavailable. You have no tools: you cannot see the user's email, calendar, files or memory, and you cannot "
+          "send or change anything. If asked for those, say they are unavailable until the main assistant is back. "
+          "You can fully help with language (grammar, rewording, translation, tone), writing, explanations, math and "
+          "brainstorming. For a correction, show the corrected text first, then a one-line reason.")
+
+
+class GeminiError(Exception):
+    pass
+
+
+def enabled() -> bool:
+    return bool(os.environ.get("GEMINI_API_KEY", "").strip()) and os.environ.get("JHACVIS_FALLBACK") != "off"
+
+
+def build_input(history: list[tuple[str, str]], text: str) -> str:
+    """Compact transcript + the new message. history = [(role, text)], role 'user' or 'assistant'."""
+    lines = [f"{'User' if r == 'user' else 'Assistant'}: {t.strip()}" for r, t in history[-MAX_TURNS:] if t.strip()]
+    lines.append(f"User: {text.strip()}")
+    lines.append("Assistant:")
+    out = "\n\n".join(lines)
+    return out[-MAX_CHARS:]
+
+
+def extract_text(data: dict) -> str:
+    """Pull the model's text out of a response. Defensive: the API shape has changed before."""
+    if isinstance(data.get("output_text"), str) and data["output_text"].strip():
+        return data["output_text"].strip()
+
+    def texts(node) -> list[str]:
+        if isinstance(node, dict):
+            found = [node["text"]] if isinstance(node.get("text"), str) else []
+            for k, v in node.items():
+                if k != "text":
+                    found += texts(v)
+            return found
+        if isinstance(node, list):
+            return [t for item in node for t in texts(item)]
+        return []
+
+    steps = data.get("steps") or []
+    model_steps = [s for s in steps if isinstance(s, dict) and "model" in str(s.get("type", "")).lower()]
+    chosen = model_steps or steps[-1:]
+    out = "".join(t for s in chosen for t in texts(s)).strip()
+    if not out:
+        raise GeminiError("empty response (possibly blocked)")
+    return out
+
+
+def reply(history: list[tuple[str, str]], text: str) -> str:
+    """Ask Gemini. Raises GeminiError with a short, key-free message on any failure."""
+    import httpx
+
+    key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key:
+        raise GeminiError("GEMINI_API_KEY is not set")
+    try:
+        r = httpx.post(
+            GEMINI_URL,
+            headers={"x-goog-api-key": key, "Api-Revision": API_REVISION, "Content-Type": "application/json"},
+            json={"model": MODEL, "input": build_input(history, text), "system_instruction": SYSTEM,
+                  "store": False, "generation_config": {"max_output_tokens": 1024}},
+            timeout=30,
+        )
+    except httpx.HTTPError as e:
+        raise GeminiError(f"network error: {type(e).__name__}") from None
+    if r.status_code != 200:
+        hint = {400: "bad request or invalid key", 401: "key rejected", 403: "key not allowed for this API",
+                429: "rate limit reached", 503: "service busy"}.get(r.status_code, "request failed")
+        raise GeminiError(f"HTTP {r.status_code}: {hint}")
+    try:
+        return extract_text(r.json())
+    except ValueError:
+        raise GeminiError("unreadable response") from None
