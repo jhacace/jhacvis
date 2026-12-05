@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build public/index.html: the real UI (webui.html) plus a shim that fakes the /api backend with SAMPLE data.
+"""Build public/demo/index.html: the real UI (webui.html) plus a shim that fakes the /api backend with SAMPLE data.
 
 The result is a static, clearly-labelled DEMO for hosting (e.g. Vercel). It contains no real data and cannot
 reach a real Jhacvis. Rebuild after editing webui.html:  .venv/bin/python make_demo.py
@@ -76,9 +76,9 @@ def main() -> None:
     marker = "<script>"
     assert html.count(marker) == 1, "expected exactly one <script> in webui.html"
     out = html.replace(marker, SHIM + marker, 1)
-    (HOME / "public").mkdir(exist_ok=True)
-    (HOME / "public" / "index.html").write_text(out)
-    print(f"wrote public/index.html ({len(out)} bytes)")
+    (HOME / "public" / "demo").mkdir(parents=True, exist_ok=True)
+    (HOME / "public" / "demo" / "index.html").write_text(out)
+    print(f"wrote public/demo/index.html ({len(out)} bytes)")
 
 
 if __name__ == "__main__":

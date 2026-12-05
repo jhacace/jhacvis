@@ -29,6 +29,8 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .ph .pill-ok{margin-left:auto;color:var(--ok);font-weight:600}
 .seg{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{background:none;border:0;color:var(--mute);font:700 9px var(--mono);letter-spacing:.08em;padding:4px 8px;cursor:pointer;text-transform:uppercase}.seg button.on{background:rgba(55,150,255,.35);color:#fff}
 .who{font:700 10px var(--mono);letter-spacing:.08em;color:var(--cy2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}.who:empty{display:none}
+.signout{font:700 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:6px 10px;cursor:pointer}.signout:hover{color:#fff;border-color:var(--b2)}
+.acct{display:flex;align-items:center;gap:10px;padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:6px;font-size:13px}.acct b{color:var(--cy2)}.acct .btn{flex:none;padding:6px 12px;min-height:40px}
 .via{font:700 9px var(--mono);letter-spacing:.14em;color:var(--warn);margin-bottom:4px}.m.live{opacity:.92}
 .caption{display:none;padding:2px 14px 0;font:italic 12.5px var(--sans);color:var(--cy2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
 .sec2{font:700 9.5px var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin:8px 0 6px}
@@ -154,7 +156,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   #app[data-t=chat] #mid,#app[data-t=core] #center,#app[data-t=status] #left,#app[data-t=actions] #right{display:flex}
   #app[data-t=mem] #v-mem,#app[data-t=aud] #v-aud{display:flex}
   #top{padding:6px 10px;gap:8px}.date,nav,.logo span{display:none}.logo b{font-size:14px;letter-spacing:.2em}.logo .mk{width:30px;height:30px}
-  #stop2{display:block;margin-left:auto}.who{display:none}.sysok{padding:4px 9px}.sysok small{display:none}
+  #stop2{display:block;margin-left:auto}.who,.signout{display:none}.sysok{padding:4px 9px}.sysok small{display:none}
   #left,#right{overflow-y:auto;-webkit-overflow-scrolling:touch}#left .panel,#right .panel{flex:none!important}#left .pb,#right .pb{overflow:visible}
   #mid .panel:not(:first-child){flex:0 0 auto!important;max-height:24%}
   #mid .panel:first-child{flex:1 1 auto!important}
@@ -180,7 +182,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
     <div class="date"><span id="d1"></span><b id="d2"></b></div>
     <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
     <button class="stop2" id="stop2" type="button" title="Emergency stop">⏻ Stop</button>
-    <div class="who" id="who"></div>
+    <div class="who" id="who"></div><button class="signout" id="signout" type="button" hidden>Sign out</button>
     <div class="sysok" id="sysok"><span class="led"></span><div><span id="sysst">All systems operational</span><small id="syssub">connecting</small></div></div>
   </header>
 
@@ -227,7 +229,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   </div>
 
   <div class="panel view" id="v-mem"><div class="ph"><i>◈</i>Memory<small id="memc"></small></div><div class="pb" id="memv"></div></div>
-  <div class="panel view" id="v-aud"><div class="ph"><i>▤</i>Activity<small>permission decisions</small></div><div class="pb"><div id="devv"></div><div id="audv"></div></div></div>
+  <div class="panel view" id="v-aud"><div class="ph"><i>▤</i>Activity<small>permission decisions</small></div><div class="pb"><div id="acct"></div><div id="devv"></div><div id="audv"></div></div></div>
 
   <footer id="bot">
     <div class="os">JHACVIS OS<small>local · private</small></div>
@@ -441,7 +443,11 @@ function layout(){size();wsize()}
 addEventListener('resize',layout);
 requestAnimationFrame(()=>{layout();frame();wave()});
 
-fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
+function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>location.reload())}
+fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
+  const so=$('#signout');so.hidden=false;so.onclick=signOut;
+  const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
+  const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
   if(m.remote){$('#talk').style.display='none';$('#speak').closest('label').style.display='none'}
   if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
 renderNeeds();renderOps();sync();connect();loadState();loadDevices();setInterval(loadDevices,30000);loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();

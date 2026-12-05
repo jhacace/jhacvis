@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (58 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (63 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -70,10 +70,11 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - Not built: mouse clicks (no safe built-in), launching the menu-bar app at login, a Chrome-DOM-level browser tool (Claude in Chrome lives only in Claude Code sessions, not in Jhacvis's SDK connectors).
 
 ### Remote access from iPhone/iPad (private, over Tailscale; set up on this Mac 2026-12-05, free Personal plan only)
-- **Why not Vercel:** Vercel only hosts files. `jhacvis.vercel.app` is a static DEMO with sample data (built by `make_demo.py` into `public/`); your real data lives on this Mac.
+- **Vercel (`jhacvis.vercel.app`) is only a signed-in launcher, never your data:** `public/index.html` is a hand-written sign-in page (3 steps: Tailscale + Google, paste your private `.ts.net` address once, open). The address is saved only in the visitor's browser; only `https://*.ts.net` addresses are accepted, so it can't redirect anywhere else. The sample-data demo lives at `/demo/` (built by `make_demo.py` into `public/demo/`). Real data can't live on Vercel (it only hosts files); it stays on this Mac.
 - **How it works:** `tailscale serve` publishes the local web UI to your private tailnet (`https://<mac>.<tailnet>.ts.net`). Tailscale signs you in with Google and Serve adds your verified login in `Tailscale-User-Login` (it strips client-supplied copies; Funnel/public traffic has no such header and is not used).
 - **Allowlist:** `state/webui_users.json` (private, gitignored), e.g. `{"you@gmail.com": "admin"}`. Roles: `admin` (full), `viewer` (read-only). Missing/invalid file = nobody gets in. Your admin login is already set there.
 - **Device approval:** the first time a phone/iPad opens the page it shows "Waiting for approval"; a dialog pops up on the Mac (default Deny). Approved devices get a signed 30-day cookie. Revoke any device in the Activity tab. Registry: `state/devices.json`.
+- **Sign-in screens and Sign out:** browsers see friendly screens (Sign in with Tailscale first / account not allowed / waiting for approval / not approved); API calls get plain text. The top bar shows who is signed in with a Sign out button (the Activity tab has the same on phones). Signing out forgets the device, so it must be approved on the Mac again; locally it clears the saved token cookie.
 - **Remote limits:** remote sessions cannot use the Mac mic/speakers, cannot run push-to-talk, and outward-facing actions (send, post, delete...) can only be approved by a dialog on the Mac, never from the remote page.
 - **Setup (you do this):** (1) install Tailscale on the Mac, iPhone and iPad; sign in with your Google account on all three; on the Mac enable CLI integration and, in the Tailscale admin console, turn on HTTPS certificates (the first `tailscale serve` walks you through it). (2) Start the UI: `.venv/bin/python webui.py`. (3) `./tailscale_serve.sh on` and open the printed URL on your phone. (4) Approve the device on the Mac. `./tailscale_serve.sh off` turns it off.
 - **State:** Tailscale (free Personal plan, signed in with the admin Google account) is installed on the Mac and the iPhone; Serve is on (`./tailscale_serve.sh status` shows the private URL, `off` turns it off). Remote rules verified with simulated requests (no identity, unlisted login, wrong host, local without token all refused). **Not yet tried from a real phone:** the first sign-in, the Mac approval dialog, and the iPad (needs the app + same account). Never add a payment method: nothing here needs a paid plan.

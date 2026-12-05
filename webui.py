@@ -19,6 +19,7 @@ Security model (a web page that can drive an agent with tools is an attack surfa
 """
 import asyncio
 import hmac
+import html as _html
 import json
 import os
 import re
@@ -127,6 +128,13 @@ def _new_device(login: str, ua: str) -> str:
                   "last_seen": None}
         _write_private(STATE_DIR / "devices.json", json.dumps(d, indent=1))
     return did
+
+
+def _forget_device(did: str) -> None:
+    with _dev_lock:
+        d = _devs()
+        if d.pop(did, None) is not None:
+            _write_private(STATE_DIR / "devices.json", json.dumps(d, indent=1))
 
 
 def _set_device(did: str, status: str) -> None:
@@ -421,12 +429,21 @@ hub = Hub()
 
 
 # ---------------------------------------------------------------- auth
+def _deny(request, status: int, plain: str, page: str = ""):
+    """Browsers get a friendly sign-in screen; API calls get plain text."""
+    if page and "text/html" in request.headers.get("accept", ""):
+        return _note_page(page, status=status)
+    return PlainTextResponse(plain, status_code=status)
+
+
 def _identify(request, post: bool = False):
     """-> (identity, error_response). Local: token cookie. Remote: allowlisted Google login via Tailscale."""
     host = request.headers.get("host", "").lower()
     if host in LOCAL_HOSTS:  # on the Mac itself; Tailscale headers are ignored on this path
         if not secrets.compare_digest(request.cookies.get("jhacvis", ""), TOKEN):
-            return None, PlainTextResponse("unauthorized: open the URL printed by webui.py", status_code=401)
+            return None, _deny(request, 401, "unauthorized: open the URL printed by webui.py",
+                               "<b style='font-size:20px'>Sign in required</b><br><span style='color:#6f8db3'>Open the link "
+                               "printed by <code>webui.py</code> on your Mac, or run it again for a fresh one.</span>")
         if post and request.headers.get("origin", "") not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
             return None, PlainTextResponse("bad origin", status_code=403)
         return {"remote": False, "login": "this Mac", "role": "admin"}, None
@@ -434,18 +451,23 @@ def _identify(request, post: bool = False):
     if hostname and hostname in _ts_hosts():  # over the tailnet via `tailscale serve`
         login = request.headers.get("tailscale-user-login", "").strip().lower()
         if not login:
-            return None, PlainTextResponse("open this page through your Tailscale network", status_code=403)
+            return None, _deny(request, 403, "open this page through your Tailscale network",
+                               "<b style='font-size:20px'>Sign in with Tailscale first</b><br><span style='color:#6f8db3'>"
+                               "Open the Tailscale app, sign in with your Google account, switch it on, then reload this page.</span>")
         role = _users().get(login)
         if not role:
             policy.audit("remote_login", "READ", "denied-not-allowlisted", {"login": login}, "web-remote")
-            return None, PlainTextResponse("This account is not allowed.", status_code=403)
+            return None, _deny(request, 403, "This account is not allowed.",
+                               "<b style='font-size:20px'>This Google account isn't allowed</b><br><span style='color:#6f8db3'>"
+                               f"Tailscale says you are <b style='color:#dcecff'>{_html.escape(login)}</b>. Jhacvis was set up for a "
+                               "different account. Sign in to Tailscale with that one and reload.</span>")
         if post and request.headers.get("origin", "") != f"https://{host}":
             return None, PlainTextResponse("bad origin", status_code=403)
         return {"remote": True, "login": login, "role": role}, None
     return None, PlainTextResponse("bad host", status_code=403)
 
 
-def _guard(request, post: bool = False, admin: bool = False, local_only: bool = False):
+def _guard(request, post: bool = False, admin: bool = False, local_only: bool = False, viewer_ok: bool = False):
     """Return an error response, or None if allowed. Sets request.state.ident."""
     ident, err = _identify(request, post)
     if err:
@@ -455,7 +477,7 @@ def _guard(request, post: bool = False, admin: bool = False, local_only: bool = 
         if not rec or rec["status"] != "approved" or rec["login"] != ident["login"]:
             return JSONResponse({"error": "device not approved"}, status_code=401)
         _touch_device(did)
-        if (admin or post) and ident["role"] != "admin":
+        if (admin or post) and not viewer_ok and ident["role"] != "admin":
             return JSONResponse({"error": "read-only account"}, status_code=403)
         if local_only:
             return JSONResponse({"error": "only available on the Mac"}, status_code=403)
@@ -484,14 +506,14 @@ async def _approve_device(did: str, login: str, ua: str) -> None:
         _asking.discard(did)
 
 
-def _note_page(msg: str, refresh: bool = False) -> HTMLResponse:
+def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLResponse:
     meta = '<meta http-equiv="refresh" content="3">' if refresh else ""
     return HTMLResponse(
         f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{meta}'
         '<title>Jhacvis</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#010610;'
         'color:#dcecff;font:16px -apple-system,sans-serif;text-align:center;padding:24px">'
         f'<div><div style="font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.3em;color:#a4ecff;margin-bottom:14px">'
-        f'J.H.A.C.V.I.S</div>{msg}</div>', headers={"Cache-Control": "no-store"})
+        f'J.H.A.C.V.I.S</div>{msg}</div>', status_code=status, headers={"Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------- routes
@@ -578,6 +600,24 @@ async def approve(request):
     body = await request.json()
     ok = hub.resolve(str(body.get("id", "")), str(body.get("decision", "")), remote=request.state.ident["remote"])
     return JSONResponse({"ok": ok})
+
+
+async def signout(request):
+    """Sign this browser out. A remote device is forgotten (it must be approved on the Mac again); locally the
+    saved token cookie is cleared (open the link printed by webui.py to come back)."""
+    if (err := _guard(request, post=True, viewer_ok=True)):
+        return err
+    ident = request.state.ident
+    r = JSONResponse({"ok": True})
+    if ident["remote"]:
+        did, _ = _device(request)
+        if did:
+            _forget_device(did)
+        policy.audit("device_signout", "READ", "user-signout", {"login": ident["login"]}, "web-remote")
+        r.delete_cookie("jhacvis_dev", path="/")
+    else:
+        r.delete_cookie("jhacvis", path="/")
+    return r
 
 
 async def me(request):
@@ -716,7 +756,7 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/devices", devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/signout", signout, methods=["POST"]), Route("/api/devices", devices),
     Route("/api/devices/revoke", revoke_device, methods=["POST"]), Route("/api/listen", listen, methods=["POST"]),
 ])
 

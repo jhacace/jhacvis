@@ -294,6 +294,14 @@ class WebUITests(unittest.TestCase):
             self.assertFalse(hub.resolve(aid, "bogus"))
         asyncio.run(go())
 
+    def test_local_sign_out_clears_the_token_cookie(self):
+        self.login()
+        self.assertEqual(self.c.get("/api/state").status_code, 200)
+        r = self.c.post("/api/signout", headers={"origin": self.base})
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(self.c.get("/api/state").status_code, 401)
+        self.assertIn("Sign in required", self.c.get("/", headers={"accept": "text/html"}).text)
+
     def test_sys_needs_login_and_has_keys(self):
         self.assertEqual(self.c.get("/api/sys").status_code, 401)
         self.login()
@@ -450,6 +458,38 @@ class RemoteAuthTests(unittest.TestCase):
             self.assertTrue(hub.resolve(aid, "allow", remote=False))
             await t
         asyncio.run(go())
+
+    def test_friendly_sign_in_screens_for_browsers_plain_text_for_api(self):
+        page = {"accept": "text/html"}
+        r = self.c.get("/", headers=page)
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("Sign in with Tailscale first", r.text)
+        evil = {"tailscale-user-login": "<script>alert(1)</script>@x.com", **page}
+        r = self.c.get("/", headers=evil)
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("isn't allowed", r.text)
+        self.assertNotIn("<script>alert(1)", r.text)                 # the login name is escaped, never injected
+        self.assertEqual(self.c.get("/api/state", headers={"tailscale-user-login": "x@y.com"}).text, "This account is not allowed.")
+
+    def test_sign_out_forgets_the_device(self):
+        self.approve_device()
+        HO = {**self.H, **self.O}
+        r = self.c.post("/api/signout", headers=HO)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("jhacvis_dev=", r.headers["set-cookie"])        # cookie cleared
+        self.assertEqual(self.w._devs(), {})                          # device removed: must be approved again
+        self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 401)
+
+    def test_viewer_can_sign_out_but_nothing_else(self):
+        (self.tmp / "webui_users.json").write_text('{"admin@example.com": "viewer"}')
+        self.approve_device()
+        HO = {**self.H, **self.O}
+        self.assertEqual(self.c.post("/api/ask", json={"text": "hi"}, headers=HO).status_code, 403)
+        self.assertEqual(self.c.post("/api/signout", headers=HO).status_code, 200)
+
+    def test_sign_out_needs_same_origin(self):
+        self.approve_device()
+        self.assertEqual(self.c.post("/api/signout", headers=self.H).status_code, 403)
 
     def test_revoke_endpoint(self):
         did = self.approve_device()
