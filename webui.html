@@ -400,7 +400,7 @@ function sync(){
   $('#tsub').textContent={idle:'awaiting instruction',listening:'listening',thinking:'thinking',executing:'executing',waiting:'needs your approval'}[m];
   document.querySelectorAll('.stt').forEach(s=>s.classList.toggle('on',s.dataset.s===({idle:'',listening:'listening',thinking:'thinking',executing:'executing',waiting:'waiting'})[m]));
   $('#send').disabled=busy;$('#talk').disabled=false;$('#talk').classList.toggle('live',listening);
-  $('#talk').textContent=listening?'■ Listening · tap to stop':'🎙 Talk to Jhacvis';
+  $('#talk').textContent=convo?'● In conversation · tap to end':listening?'■ Listening · tap to stop':'🎙 Talk to Jhacvis';$('#talk').classList.toggle('live',convo||listening);
   $('#exc').textContent=exchanges+' exchanges'+(lastLat?' · '+lastLat.toFixed(1)+' s last':'')}
 function clock(){const n=new Date();$('#d1').textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('#d2').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function clockStrip(){const n=new Date();$('#sdt').textContent=n.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' \u00b7 '+n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
@@ -442,7 +442,8 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='delta'){live(ev.text);if(mine)vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
     else if(ev.type==='hush'){vMuted=true;vStop()}
-    else if(ev.type==='mic_blocked'){serverMic=false;caption('');if((SR||canRecord())&&!rec&&!mrec){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');micTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
+    else if(ev.type==='speaking'){macSpeaking=!!ev.on}
+    else if(ev.type==='mic_blocked'){serverMic=false;caption('');if((SR||canRecord())&&!rec&&!convo){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');micTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
     else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);if(mine)vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
@@ -453,15 +454,15 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
 function send(t,force){t=t.trim();if(!t||(busy&&!force))return;
-  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:t,cid:CID,speak:$('#speak').checked}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:t,cid:CID,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
 addEventListener('keydown',e=>{if(e.key==='/'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
 $('#talk').onclick=async()=>{
-  if(meRemote||(!serverMic&&(SR||canRecord()))){micTalk();return}          /* phoneTalk() also stops any speech on this device first */
-  if(listening||micStarting){post('/api/listen');return}        /* tap again = stop listening */
-  /* Jhacvis is talking (or still writing): stop the voice, then listen. It needs your next input. */
+  if(canRecord()){micTalk();return}                                /* tap once = start a voice conversation, tap again = end it */
+  if(meRemote||(!serverMic&&SR)){phoneTalk();return}
+  if(listening||micStarting){post('/api/listen');return}
   vMuted=true;vStop();try{await post('/api/hush')}catch(e){}
   micStarting=true;post('/api/listen').finally(()=>setTimeout(()=>{micStarting=false},1500))};
 $('#stop').onclick=()=>{vStop();post('/api/stop')};
@@ -494,7 +495,7 @@ setInterval(locPing,240000);document.addEventListener('visibilitychange',()=>{if
   const push=()=>{try{localStorage.setItem('jhacvis_speak',t.checked?'1':'0')}catch(e){}if(!meRemote&&!window.__DEMO)post('/api/prefs',{speak:t.checked}).catch(()=>{})};
   t.addEventListener('change',push);window.__pushSpeak=push})();
 let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
-const wantVoice=()=>meRemote&&$('#speak').checked;   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
+const wantVoice=()=>meRemote&&($('#speak').checked||convo);   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
 function cleanSpeech(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted. ').replace(/\(?https?:\/\/\S+/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/[*_`#>|]/g,'').replace(/\s+/g,' ').trim()}
 function pickVoice(){try{const v=speechSynthesis.getVoices()||[];return v.find(x=>/Daniel/i.test(x.name)&&/^en/i.test(x.lang))||v.find(x=>/^en-GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}catch(e){return null}}
@@ -509,9 +510,9 @@ async function aNext(){aBusy=true;let cur=null;
   aBusy=false}
 function speakQ(t){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push(t);if(!aBusy)aNext()}
 let vMuted=false,micStarting=false;
-function quiet(){if(mrec){mCancel=true;try{mrec.stop()}catch(e){}}if(listening&&!meRemote&&!mrec)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
+function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
 $('#hush').onclick=quiet;
-addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('#veil'))quiet()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('#veil')){if(convo)convoStop();quiet()}});
 function vStop(){aQueue.length=0;try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 function vUser(){vMuted=false;vbuf='';vstream='';vspoken=0}
 function vDelta(t){if(!wantVoice())return;vstream+=t;vbuf+=t;if((vbuf.match(/```/g)||[]).length%2)return;   // wait while a code block is open
@@ -520,48 +521,73 @@ function vDelta(t){if(!wantVoice())return;vstream+=t;vbuf+=t;if((vbuf.match(/```
 function vAssistant(full){if(wantVoice()){const rest=vstream&&full.startsWith(vstream.slice(0,20))?full.slice(vspoken):full;speakQ(rest)}vbuf='';vstream='';vspoken=0}
 function vDone(){forced=false}
 
-/* ---- microphone in the page: record, send to the Mac for Whisper. Works in Chrome and Safari on iPhone/iPad, where the
-   browser's own speech recognition is often missing or switched off. Tap again to stop and discard. ---- */
-let mrec=null,mCancel=false,mCleanup=null;
+/* ---- voice conversation (like ChatGPT voice). Tap the mic once: Jhacvis listens, answers out loud, then listens again,
+   until you tap the mic again. Audio is recorded here and turned into text on the Mac (Whisper), so it works in Chrome and
+   Safari on iPhone/iPad. The mic is paused while Jhacvis speaks so it never hears itself. ---- */
 const canRecord=()=>!!(window.MediaRecorder&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);
-function micTalk(){return canRecord()?recTalk():phoneTalk()}
+function micTalk(){return canRecord()?convoToggle():phoneTalk()}
 function micMsg(e){const n=e&&e.name;
   if(n==='NotAllowedError'||n==='SecurityError')return'The microphone is blocked for this page. On iPhone/iPad open Settings, find your browser (Chrome or Safari), and turn Microphone on. Then reload this page and tap the mic again. In Safari you can also tap the "aA" icon > Website Settings > Microphone > Allow.';
   if(n==='NotFoundError'||n==='OverconstrainedError')return'No microphone was found on this device.';
   if(n==='NotReadableError')return'Another app is using the microphone. Close it and try again.';
   return'Could not start the microphone ('+(n||'error')+').'}
-async function recTalk(){
-  unlockAudio();vStop();
-  if(mrec){mCancel=true;try{mrec.stop()}catch(e){}return}
+let convo=false,cStream=null,cCtx=null,cAn=null,cRec=null,cCancel=null,macSpeaking=false,cEmpty=0;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function until(fn,max){const t=Date.now();while(!fn()&&Date.now()-t<max)await sleep(120)}
+const speakingNow=()=>meRemote?(aBusy||aQueue.length>0||!!(audioEl&&!audioEl.paused&&!audioEl.ended)):macSpeaking;
+const END_CONVO=/^(?:ok(?:ay)?[, ]+)?(?:stop listening|end (?:the |this )?(?:voice )?(?:conversation|chat)|that's all|goodbye|good bye|bye|bye bye)[.!]?$/i;
+async function convoToggle(){if(convo){convoStop();return}await convoStart()}
+async function convoStart(){
+  unlockAudio();vStop();if(!meRemote)post('/api/hush').catch(()=>{});vMuted=false;
   let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume()}catch(e){ctx=null}   /* created inside the tap: iOS only allows it there */
   caption('Starting the mic…');
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
   catch(e){caption('');add('e',micMsg(e));if(ctx)try{ctx.close()}catch(x){}return}
+  cStream=stream;cCtx=ctx;cAn=null;
+  if(ctx){try{const src=ctx.createMediaStreamSource(stream);cAn=ctx.createAnalyser();cAn.fftSize=1024;src.connect(cAn)}catch(e){cAn=null}}
+  convo=true;cEmpty=0;sync();convoLoop()}
+function convoStop(msg){if(!convo)return;convo=false;if(cCancel)cCancel();
+  if(cStream)cStream.getTracks().forEach(t=>t.stop());if(cCtx)try{cCtx.close()}catch(e){}
+  cStream=cCtx=cAn=cRec=cCancel=null;caption('');sync();if(msg)add('e',msg)}
+async function convoLoop(){
+  while(convo){
+    const text=await convoTurn();
+    if(!convo)return;
+    if(!text){if(text===''&&++cEmpty>=3){convoStop('Voice conversation ended: I did not hear anything for a while. Tap the mic to start again.');return}continue}
+    cEmpty=0;
+    if(END_CONVO.test(text.trim())){add('u',text);convoStop();return}
+    send(text,true);
+    await convoWait()}}
+async function convoWait(){
+  await until(()=>busy||!convo,3000);                  /* the request has started */
+  await until(()=>!busy||!convo,240000);               /* the reply is written (an approval card can hold it) */
+  await sleep(700);
+  await until(()=>!speakingNow()||!convo,180000);      /* ...and fully spoken */
+  await sleep(450)}
+function convoTurn(){return new Promise(resolve=>{
   const type=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t))||'';
-  const chunks=[];let r;try{r=new MediaRecorder(stream,type?{mimeType:type}:undefined)}catch(e){stream.getTracks().forEach(t=>t.stop());caption('');add('e','This browser cannot record audio here. Try Safari.');return}
-  mrec=r;mCancel=false;let heard=false,lastLoud=Date.now(),t0=Date.now(),timer=null;
-  const stopAll=()=>{clearInterval(timer);stream.getTracks().forEach(t=>t.stop());if(ctx)try{ctx.close()}catch(x){}};
+  const chunks=[];let r;try{r=new MediaRecorder(cStream,type?{mimeType:type}:undefined)}catch(e){convoStop('This browser cannot record audio here. Try Safari.');resolve(null);return}
+  cRec=r;let heard=false,loudMs=0,lastLoud=Date.now(),t0=Date.now(),floor=null,cancelled=false,buf=cAn?new Uint8Array(cAn.fftSize):null;
+  cCancel=()=>{cancelled=true;try{r.stop()}catch(e){}};
+  caption('Listening…');
   r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
-  r.onstop=async()=>{stopAll();mrec=null;listening=false;sync();
-    if(mCancel){caption('');return}
-    if(!heard){caption('');add('e',"Didn't hear anything. Is the microphone allowed for this page?");return}
+  r.onstop=async()=>{clearInterval(timer);cRec=null;cCancel=null;
+    if(cancelled||!convo){resolve(null);return}
+    if(!heard||loudMs<300){resolve('');return}                    /* nothing, or just a bump */
     caption('Transcribing…');
     try{const blob=new Blob(chunks,{type:r.mimeType||type||'audio/mp4'});
       const res=await fetch('/api/transcribe',{method:'POST',headers:{'Content-Type':blob.type||'audio/mp4'},body:blob}).then(x=>x.json());
-      caption('');if(res.ok&&res.text){forced=true;send(res.text,true)}else add('e',res.ok?"Couldn't make out what you said.":(res.error||'Could not transcribe that.'))}
-    catch(e){caption('');add('e','Could not reach Jhacvis to transcribe that.')}};
-  /* simple speech detection: stop about 1.2 s after you stop talking */
-  let an=null,buf=null;if(ctx){try{const src=ctx.createMediaStreamSource(stream);an=ctx.createAnalyser();an.fftSize=1024;src.connect(an);buf=new Uint8Array(an.fftSize)}catch(e){an=null}}
-  let floor=null;
-  timer=setInterval(()=>{const now=Date.now();let lvl=0;
-    if(an){an.getByteTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;s+=v*v}lvl=Math.sqrt(s/buf.length)}
+      caption('');if(!convo){resolve(null);return}
+      if(res.ok)resolve((res.text||'').trim());else{add('e',res.error||'Could not transcribe that.');resolve('')}}
+    catch(e){caption('');add('e','Could not reach Jhacvis to transcribe that.');resolve('')}};
+  const timer=setInterval(()=>{const now=Date.now();let lvl=0;
+    if(cAn){cAn.getByteTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;s+=v*v}lvl=Math.sqrt(s/buf.length)}
     if(floor===null)floor=lvl;else if(!heard)floor=floor*.9+lvl*.1;
-    const loud=lvl>Math.max(.025,floor*2.5);
-    if(loud){heard=true;lastLoud=now}
-    if(heard&&now-lastLoud>1200){try{r.stop()}catch(e){}}
+    if(lvl>Math.max(.025,floor*2.5)){heard=true;lastLoud=now;loudMs+=100}
+    if(heard&&now-lastLoud>1200){try{r.stop()}catch(e){}}      /* ~1.2 s of quiet ends your turn */
     else if(!heard&&now-t0>9000){try{r.stop()}catch(e){}}
     else if(now-t0>30000){try{r.stop()}catch(e){}}},100);
-  r.start();listening=true;sync();caption('Listening…')}
+  r.start()})}
 let recCancel=false;
 function phoneTalk(){
   unlockAudio();vStop();

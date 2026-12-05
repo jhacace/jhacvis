@@ -912,6 +912,21 @@ class SpotifyEndpointTests(unittest.TestCase):
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
+class VoiceConversationTests(unittest.TestCase):
+    def test_page_has_the_conversation_loop_and_the_speaking_signal(self):
+        import webui
+        for needle in ("convoToggle", "convoLoop", "convoTurn", "convoWait", "END_CONVO", "tap to end", "ev.type==='speaking'"):
+            self.assertIn(needle, webui.PAGE)
+
+    def test_speaking_events_go_to_the_mac_page_only(self):
+        import webui
+        hub = webui.Hub()
+        got = []
+        hub.subs.add(type("Q", (), {"put_nowait": staticmethod(got.append)})())
+        hub.emit({"type": "speaking", "on": True})
+        self.assertEqual(got[0]["scope"], "mac")
+
+
 class WeatherAndSpeakTests(unittest.TestCase):
     def test_weather_codes_and_units(self):
         import weather
@@ -943,7 +958,8 @@ class WeatherAndSpeakTests(unittest.TestCase):
         import webui
         self.assertFalse(webui.Hub().mac_speak)
         self.assertIn("self.ask(text, self.mac_speak)", open(webui.__file__).read())
-        self.assertIn("meRemote&&$('#speak').checked", webui.PAGE)       # a phone speaks only when its switch is on
+        self.assertIn("meRemote&&($('#speak').checked||convo)", webui.PAGE)   # a phone speaks when its switch is on, or during a voice conversation
+        self.assertIn("speak:$('#speak').checked||convo", webui.PAGE)
 
 
 class LocationTests(unittest.TestCase):

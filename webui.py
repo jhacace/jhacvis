@@ -19,6 +19,7 @@ Security model (a web page that can drive an agent with tools is an attack surfa
   - all text from the agent, briefs and memory is rendered with textContent (never as HTML)
 """
 import asyncio
+import contextlib
 import hmac
 import html as _html
 import json
@@ -262,7 +263,7 @@ class Hub:
     def emit(self, ev: dict) -> None:
         # Every device works on its own: the Mac's mic/voice events are for the Mac page only, and replies/directions
         # carry the id of the page that asked, so a phone never speaks or navigates for a request made elsewhere.
-        if ev["type"] in ("listening", "caption", "mic_blocked", "hush"):
+        if ev["type"] in ("listening", "caption", "mic_blocked", "hush", "speaking"):
             ev.setdefault("scope", "mac")
         if ev["type"] in ("delta", "assistant", "directions"):
             ev.setdefault("cid", getattr(self, "cid", None))
@@ -520,6 +521,27 @@ def _speak(text: str) -> None:
 
 
 hub = Hub()
+
+
+async def _speech_watch() -> None:
+    """Tell the Mac page when Jhacvis's own voice starts and stops, so a voice conversation never listens to itself."""
+    last = False
+    while True:
+        await asyncio.sleep(0.25)
+        v = sys.modules.get("voice")
+        now = bool(v and v._speaking())
+        if now != last:
+            last = now
+            hub.emit({"type": "speaking", "on": now})
+
+
+@contextlib.asynccontextmanager
+async def _lifespan(_app):
+    task = asyncio.get_running_loop().create_task(_speech_watch())
+    try:
+        yield
+    finally:
+        task.cancel()
 
 
 # ---------------------------------------------------------------- auth
@@ -1156,7 +1178,7 @@ async def prune(request):
     return JSONResponse({"archived": memory_tools.archive(slugs)})
 
 
-app = Starlette(routes=[
+app = Starlette(lifespan=_lifespan, routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
