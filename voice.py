@@ -8,7 +8,51 @@ import threading
 import time
 from pathlib import Path
 
-MIC = os.environ.get("JHACVIS_MIC", ":default")  # e.g. ":2" for a specific avfoundation device
+MIC_SETTING = os.environ.get("JHACVIS_MIC", ":default")  # e.g. ":0" for a specific avfoundation device, or a name like "MacBook"
+
+
+def _audio_devices() -> list[str]:
+    """Names of the Mac's audio inputs, in avfoundation index order (it changes when an iPhone or headset connects)."""
+    import re
+    try:
+        out = subprocess.run(["ffmpeg", "-hide_banner", "-f", "avfoundation", "-list_devices", "true", "-i", ""],
+                             capture_output=True, text=True, timeout=10).stderr
+    except Exception:
+        return []
+    part = out.split("AVFoundation audio devices:")[-1] if "AVFoundation audio devices:" in out else ""
+    return [m.group(1) for m in re.finditer(r"\[\d+\] (.+)", part)]
+
+
+def resolve_mic(setting: str | None = None) -> str:
+    """The ffmpeg input to use. Device numbers move around, so a number that no longer exists, or a name, is resolved
+    against the devices that are connected now. Falls back to the built-in microphone, then the system default."""
+    setting = MIC_SETTING if setting is None else setting
+    devs = _audio_devices()
+    if not devs:
+        return setting or ":default"
+    want = setting.lstrip(":").strip()
+    if want.isdigit() and int(want) < len(devs):
+        return f":{int(want)}"
+    if want and not want.isdigit() and want != "default":
+        for i, n in enumerate(devs):
+            if want.lower() in n.lower():
+                return f":{i}"
+    if want == "default":
+        return ":default"
+    for i, n in enumerate(devs):
+        if "macbook" in n.lower() or "built-in" in n.lower():
+            return f":{i}"
+    return ":default"
+
+
+_mic_cache = [0.0, ""]
+
+
+def mic() -> str:
+    """resolve_mic(), re-checked at most every 20 seconds so a plugged-in headset or iPhone cannot shift the number under us."""
+    if not _mic_cache[1] or time.time() - _mic_cache[0] > 20:
+        _mic_cache[:] = [time.time(), resolve_mic()]
+    return _mic_cache[1]
 WHISPER_MODEL = os.environ.get("JHACVIS_WHISPER", "mlx-community/whisper-small-mlx")
 VOICE = os.environ.get("JHACVIS_VOICE", "Daniel")  # `say -v ?` lists voices
 RATE = os.environ.get("JHACVIS_RATE", "175")  # words per minute
@@ -20,7 +64,7 @@ def record_until_enter() -> Path | None:
     """Record from the mic until the user presses Enter. Returns a wav path, or None if too short."""
     wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_")[1])
     proc = subprocess.Popen(
-        ["ffmpeg", "-y", "-loglevel", "error", "-f", "avfoundation", "-i", MIC,
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "avfoundation", "-i", mic(),
          "-ac", "1", "-ar", "16000", str(wav)],
         stdin=subprocess.DEVNULL,
     )
@@ -261,7 +305,7 @@ def listen_utterance(stop: threading.Event | None = None, on_partial=None) -> Pa
     While Jhacvis speaks the mic is deaf, unless JHACVIS_BARGE_IN=1 (headphones): then talking over it
     stops it and your words are captured."""
     proc = subprocess.Popen(
-        ["ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", MIC, "-ac", "1", "-ar", str(SR),
+        ["ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", mic(), "-ac", "1", "-ar", str(SR),
          "-f", "s16le", "-"], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
     ep, buf, pre = Endpointer(), [], []
     cap = {"inflight": False, "cancel": False}
