@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Proactive Jarvis: unattended, READ-ONLY jobs.
+"""Proactive Jhacvis: unattended, READ-ONLY jobs.
 
   proactive.py brief   -> morning brief (notification + saved to briefs/ + optional speech)
   proactive.py watch   -> check for urgent items; notify only on NEW ones (deduped; quiet 22:00-07:00)
@@ -58,13 +58,13 @@ def options() -> ClaudeAgentOptions:
     memory = memory_tools.index_text()
     return ClaudeAgentOptions(
         system_prompt=(
-            "You are Jarvis, running unattended as a scheduled job. You may only read. "
+            "You are Jhacvis, running unattended as a scheduled job. You may only read. "
             "Be terse and factual; never invent items. If a source is unavailable, say so in one line. "
             f"{NOISE}\n\n"
             f"What you know about the user:\n{memory}"
         ),
         can_use_tool=read_only_gate,
-        mcp_servers={"jarvis": memory_tools.server},
+        mcp_servers={"jhacvis": memory_tools.server},
         cwd=str(HOME),
         setting_sources=["user"],
         max_turns=25,
@@ -106,7 +106,7 @@ async def brief() -> None:
     path = BRIEFS / f"{datetime.now():%Y-%m-%d}.md"
     path.write_text(text + "\n")
     headline = text.splitlines()[0].lstrip("# ").strip() if text else "Brief ready"
-    notify("Jarvis: morning brief", headline)
+    notify("Jhacvis: morning brief", headline)
     if SPEAK:
         speak(text.split("Top 3")[0] if "Top 3" in text else text)
     print(text)
@@ -134,7 +134,7 @@ async def watch() -> None:
     seen = set(json.loads(STATE.read_text())) if STATE.exists() else set()
     new = [i for i in items if isinstance(i, dict) and i.get("id") and i["id"] not in seen]
     for item in new:
-        notify("Jarvis: urgent", item.get("summary", "New urgent item"))
+        notify("Jhacvis: urgent", item.get("summary", "New urgent item"))
         if SPEAK:
             speak(item.get("summary", ""))
     STATE.write_text(json.dumps(sorted(seen | {i["id"] for i in new})[-500:]))
@@ -177,7 +177,7 @@ async def wrap() -> None:
         "tomorrow' with at most 3 concrete next actions. Under 200 words; sections only where non-empty.")
     BRIEFS.mkdir(exist_ok=True)
     (BRIEFS / f"{datetime.now():%Y-%m-%d}-wrap.md").write_text(text + "\n")
-    notify("Jarvis: day wrap-up", text.splitlines()[0].lstrip("# ").strip() if text else "Wrap-up ready")
+    notify("Jhacvis: day wrap-up", text.splitlines()[0].lstrip("# ").strip() if text else "Wrap-up ready")
     print(text)
 
 

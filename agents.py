@@ -1,4 +1,4 @@
-"""Specialist subagents Jarvis can delegate to. Each runs with its own context so the main
+"""Specialist subagents Jhacvis can delegate to. Each runs with its own context so the main
 conversation stays short. All tool calls still pass through policy.py."""
 from claude_agent_sdk import AgentDefinition
 

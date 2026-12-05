@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Jarvis core: Claude + typed memory + specialist subagents + tiered approval policy.
+"""Jhacvis core: Claude + typed memory + specialist subagents + tiered approval policy.
 
-  jarvis.py                 text REPL
-  jarvis.py --voice         push-to-talk (Enter to talk / Enter to stop), spoken replies
-  jarvis.py --hands-free    always listening; say "Jarvis, ..." (then 45 s wake-free follow-ups)
-  jarvis.py --resume        continue the previous conversation
+  jhacvis.py                 text REPL
+  jhacvis.py --voice         push-to-talk (Enter to talk / Enter to stop), spoken replies
+  jhacvis.py --hands-free    always listening; say "Jhacvis, ..." (then 45 s wake-free follow-ups)
+  jhacvis.py --resume        continue the previous conversation
 
 REPL commands: /memory  /prune [days]  /restore <name>  /audit  /forget-session  /quit
 """
@@ -39,7 +39,7 @@ last_reply_at = 0.0
 
 def build_system_prompt() -> str:
     now = datetime.now().strftime("%A %B %d, %Y %H:%M")
-    return f"""You are Jarvis, the user's chief of staff. Now: {now}.
+    return f"""You are Jhacvis, the user's chief of staff. Now: {now}.
 Style: concise, direct, proactive; dry wit sparingly. In voice mode, replies are 1-3 spoken sentences:
 lead with the answer, offer detail only if useful. Never read out URLs, IDs or long lists.
 
@@ -86,7 +86,7 @@ async def ask_user(tool_name: str, tier: str, tool_input: dict) -> str:
     if VOICE_MODE:
         voice.say_queued(f"I need your approval to use {short.replace('_', ' ')}. Check the terminal.")
     ans = await asyncio.to_thread(
-        input, f"\n  [{flag}] Jarvis wants to run {tool_name}\n  {preview}\n  Allow? [y/N/a=always this session] ")
+        input, f"\n  [{flag}] Jhacvis wants to run {tool_name}\n  {preview}\n  Allow? [y/N/a=always this session] ")
     ans = ans.strip().lower()
     return "a" if ans == "a" else "y" if ans in ("y", "yes") else "n"
 
@@ -111,7 +111,7 @@ def make_options(resume_id: str | None, gate=None, extra_prompt: str = "") -> Cl
     return ClaudeAgentOptions(
         system_prompt=build_system_prompt() + extra_prompt,
         can_use_tool=gate or can_use_tool,
-        mcp_servers={"jarvis": memory_tools.server, "mac": mac_tools.server},
+        mcp_servers={"jhacvis": memory_tools.server, "mac": mac_tools.server},
         agents=AGENTS,
         cwd=str(HOME),
         setting_sources=["user"],  # your Claude Code MCP connectors
@@ -186,8 +186,8 @@ async def main() -> None:
     global last_reply_at
     resume_id = SESSION_FILE.read_text().strip() if RESUME and SESSION_FILE.exists() else None
     async with ClaudeSDKClient(options=make_options(resume_id)) as client:
-        mode = "hands-free: say 'Jarvis, ...'" if HANDS_FREE else "voice: Enter to talk" if VOICE_MODE else "text"
-        print(f"Jarvis online ({mode}). /quit to exit, /memory, /audit.\n")
+        mode = "hands-free: say 'Jhacvis, ...'" if HANDS_FREE else "voice: Enter to talk" if VOICE_MODE else "text"
+        print(f"Jhacvis online ({mode}). /quit to exit, /memory, /audit.\n")
         while True:
             prompt = await get_input(client)
             if prompt is None or prompt.strip().lower() in ("exit", "quit", "/quit"):
@@ -203,7 +203,7 @@ async def main() -> None:
                 if isinstance(msg, AssistantMessage):
                     for block in msg.content:
                         if isinstance(block, TextBlock) and block.text.strip():
-                            print(f"\njarvis> {block.text}")
+                            print(f"\njhacvis> {block.text}")
                             if VOICE_MODE:
                                 voice.say_queued(block.text)
                         elif isinstance(block, ToolUseBlock):

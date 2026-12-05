@@ -1,4 +1,4 @@
-"""Typed long-term memory for Jarvis, exposed as in-process MCP tools (mcp__jarvis__*).
+"""Typed long-term memory for Jhacvis, exposed as in-process MCP tools (mcp__jhacvis__*).
 
 Files live in ./memory as `<slug>.md` with frontmatter (name/description/type); MEMORY.md is the index.
 Writes are confined to that directory, so these tools need no approval prompt.
@@ -137,4 +137,4 @@ def reconcile() -> dict:
     return {"dropped": len(lines) - (len(kept) - len(added)), "added": added}
 
 
-server = create_sdk_mcp_server(name="jarvis", version="1.0.0", tools=[remember, recall, forget])
+server = create_sdk_mcp_server(name="jhacvis", version="1.0.0", tools=[remember, recall, forget])

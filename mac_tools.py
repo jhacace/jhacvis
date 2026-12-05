@@ -1,4 +1,4 @@
-"""Mac presence tools for Jarvis (mcp__mac__*), as an in-process MCP server.
+"""Mac presence tools for Jhacvis (mcp__mac__*), as an in-process MCP server.
 
 Safety is by NAME, enforced in policy.py:
   get_*      read-only, no screen content (frontmost app, browser tab url/title)  -> READ
@@ -92,7 +92,7 @@ async def see_screen(_: dict) -> dict:
     path = SHOTS / f"{time.strftime('%Y%m%d-%H%M%S')}.jpg"
     r = subprocess.run(["screencapture", "-x", "-t", "jpg", str(path)], capture_output=True, text=True)
     if r.returncode != 0 or not path.exists():
-        return _err("screenshot failed; grant Screen Recording permission to the app running Jarvis")
+        return _err("screenshot failed; grant Screen Recording permission to the app running Jhacvis")
     return _ok(str(path))
 
 
@@ -117,7 +117,7 @@ async def do_type(args: dict) -> dict:
         osa(f'tell application "System Events" to keystroke {as_str(args["text"])}')
         return _ok(f"typed {len(args['text'])} characters")
     except Exception as e:
-        return _err(f"{e} (grant Accessibility permission to the app running Jarvis)")
+        return _err(f"{e} (grant Accessibility permission to the app running Jhacvis)")
 
 
 @tool("do_key", "Press a key or shortcut in the focused app, e.g. 'return', 'cmd+t', 'cmd+shift+4'.",
@@ -133,7 +133,7 @@ async def do_key(args: dict) -> dict:
         osa(f'tell application "System Events" to {act}{using}')
         return _ok(f"pressed {args['keys']}")
     except Exception as e:
-        return _err(f"{e} (grant Accessibility permission to the app running Jarvis)")
+        return _err(f"{e} (grant Accessibility permission to the app running Jhacvis)")
 
 
 server = create_sdk_mcp_server(

@@ -1,4 +1,4 @@
-"""Voice I/O for Jarvis: push-to-talk capture (ffmpeg), local STT (mlx-whisper), TTS (macOS say)."""
+"""Voice I/O for Jhacvis: push-to-talk capture (ffmpeg), local STT (mlx-whisper), TTS (macOS say)."""
 import os
 import re
 import signal
@@ -7,17 +7,17 @@ import tempfile
 import time
 from pathlib import Path
 
-MIC = os.environ.get("JARVIS_MIC", ":default")  # e.g. ":2" for a specific avfoundation device
-WHISPER_MODEL = os.environ.get("JARVIS_WHISPER", "mlx-community/whisper-small-mlx")
-VOICE = os.environ.get("JARVIS_VOICE", "Samantha")  # `say -v ?` lists voices
-RATE = os.environ.get("JARVIS_RATE", "190")  # words per minute
+MIC = os.environ.get("JHACVIS_MIC", ":default")  # e.g. ":2" for a specific avfoundation device
+WHISPER_MODEL = os.environ.get("JHACVIS_WHISPER", "mlx-community/whisper-small-mlx")
+VOICE = os.environ.get("JHACVIS_VOICE", "Samantha")  # `say -v ?` lists voices
+RATE = os.environ.get("JHACVIS_RATE", "190")  # words per minute
 
 _speaker: subprocess.Popen | None = None
 
 
 def record_until_enter() -> Path | None:
     """Record from the mic until the user presses Enter. Returns a wav path, or None if too short."""
-    wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jarvis_")[1])
+    wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_")[1])
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "avfoundation", "-i", MIC,
          "-ac", "1", "-ar", "16000", str(wav)],
@@ -38,7 +38,7 @@ def record_until_enter() -> Path | None:
     return wav
 
 
-GROQ_MODEL = os.environ.get("JARVIS_GROQ_MODEL", "whisper-large-v3-turbo")
+GROQ_MODEL = os.environ.get("JHACVIS_GROQ_MODEL", "whisper-large-v3-turbo")
 
 
 def _transcribe_groq(wav: Path) -> str:
@@ -65,9 +65,9 @@ def _transcribe_local(wav: Path) -> str:
 
 def transcribe(wav: Path) -> str:
     """Groq Whisper if GROQ_API_KEY is set (fast, but audio leaves the machine); else local.
-    Falls back to local on any Groq failure (rate limit, network). Set JARVIS_STT=local to force local."""
+    Falls back to local on any Groq failure (rate limit, network). Set JHACVIS_STT=local to force local."""
     try:
-        if os.environ.get("GROQ_API_KEY") and os.environ.get("JARVIS_STT") != "local":
+        if os.environ.get("GROQ_API_KEY") and os.environ.get("JHACVIS_STT") != "local":
             try:
                 return _transcribe_groq(wav)
             except Exception as e:  # 429s, timeouts, bad key
@@ -108,8 +108,8 @@ import numpy as np
 
 SR = 16000
 FRAME = 480  # 30 ms @ 16 kHz
-WAKE = os.environ.get("JARVIS_WAKE", "jarvis").lower()
-CONVO_WINDOW = float(os.environ.get("JARVIS_CONVO_WINDOW", "45"))  # seconds wake-free after a reply
+WAKE = os.environ.get("JHACVIS_WAKE", "jhacvis").lower()
+CONVO_WINDOW = float(os.environ.get("JHACVIS_CONVO_WINDOW", "45"))  # seconds wake-free after a reply
 
 
 class Endpointer:
@@ -153,7 +153,7 @@ def _write_wav(path: Path, pcm: np.ndarray) -> None:
 
 def listen_utterance(stop: threading.Event | None = None) -> Path | None:
     """Block until one spoken utterance is captured (auto start/stop); returns wav path.
-    Mic is only read while not speaking, so Jarvis never hears itself."""
+    Mic is only read while not speaking, so Jhacvis never hears itself."""
     proc = subprocess.Popen(
         ["ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", MIC, "-ac", "1", "-ar", str(SR),
          "-f", "s16le", "-"], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
@@ -176,7 +176,7 @@ def listen_utterance(stop: threading.Event | None = None) -> Path | None:
             else:
                 pre.append(frame); pre = pre[-10:]
             if ev == "end":
-                wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jarvis_")[1])
+                wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_")[1])
                 _write_wav(wav, np.concatenate(buf))
                 return wav
             if ev == "discard":
@@ -187,7 +187,7 @@ def listen_utterance(stop: threading.Event | None = None) -> Path | None:
 
 
 def strip_wake(text: str, last_reply_at: float) -> str | None:
-    """Return the command if the text is addressed to Jarvis (wake word or inside the conversation window)."""
+    """Return the command if the text is addressed to Jhacvis (wake word or inside the conversation window)."""
     t = text.strip()
     m = re.match(rf"^(?:(?:hey|hi|ok|okay|yo)[\s,]+)?{re.escape(WAKE)}\b[\s,.:;!?-]*", t, re.I)
     if m:  # wake word must OPEN the sentence; mentions mid-sentence don't count

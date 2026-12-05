@@ -2,7 +2,7 @@
 
 Tiers (by tool short-name, matched as a PREFIX of the snake/camel-case verb, not a substring):
   READ     - side-effect free; always allowed
-  INTERNAL - Jarvis' own memory tools (scoped to ./memory); always allowed
+  INTERNAL - Jhacvis' own memory tools (scoped to ./memory); always allowed
   DRAFT    - creates private, reversible artifacts (drafts, docs); asks interactively, denied unattended
   OUTWARD  - visible to other people or hard to undo (send, post, delete, share...); always asks, loudly
   UNKNOWN  - anything unclassified; asks interactively, denied unattended (fail closed)
@@ -42,7 +42,7 @@ def _snake(s: str) -> str:
 def classify(tool_name: str) -> str:
     s = short(tool_name)
     sl = re.sub(r"^slack_", "", _snake(s))  # Slack tools are namespaced slack_<verb>_...
-    if tool_name.startswith("mcp__jarvis__") and sl in INTERNAL:
+    if tool_name.startswith("mcp__jhacvis__") and sl in INTERNAL:
         return "INTERNAL"
     if tool_name.startswith("mcp__mac__"):
         if sl.startswith("get_"):

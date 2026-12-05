@@ -40,16 +40,16 @@ class PolicyTests(unittest.TestCase):
         self.check("UNKNOWN", G % ("Figma", "use_figma"), "mcp__ide__executeCode")
 
     def test_internal_only_from_our_server(self):
-        self.check("INTERNAL", "mcp__jarvis__remember", "mcp__jarvis__recall")
+        self.check("INTERNAL", "mcp__jhacvis__remember", "mcp__jhacvis__recall")
         self.assertNotEqual(policy.classify("mcp__evil__remember"), "INTERNAL")  # spoofed server name
 
     def test_unattended_gate_is_read_only(self):
         import proactive
         allow = lambda t: type(asyncio.run(proactive.read_only_gate(t, {}, None))).__name__ == "PermissionResultAllow"
         self.assertTrue(allow(G % ("Gmail", "search_threads")))
-        self.assertTrue(allow("mcp__jarvis__recall"))
-        for t in (G % ("Gmail", "send_message"), G % ("Gmail", "create_draft"), "mcp__jarvis__remember",
-                  "mcp__jarvis__forget", "Bash", G % ("Figma", "use_figma")):
+        self.assertTrue(allow("mcp__jhacvis__recall"))
+        for t in (G % ("Gmail", "send_message"), G % ("Gmail", "create_draft"), "mcp__jhacvis__remember",
+                  "mcp__jhacvis__forget", "Bash", G % ("Figma", "use_figma")):
             self.assertFalse(allow(t), t)
 
 
@@ -176,8 +176,8 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(self.events(self.frames(100, 40)), [])
 
     def test_wake_word(self):
-        self.assertEqual(voice.strip_wake("Hey Jarvis, what's up?", 0), "what's up?")
-        self.assertIsNone(voice.strip_wake("tell me about jarvis the movie from last night ok", 0))
+        self.assertEqual(voice.strip_wake("Hey Jhacvis, what's up?", 0), "what's up?")
+        self.assertIsNone(voice.strip_wake("tell me about jhacvis the movie from last night ok", 0))
         self.assertIsNone(voice.strip_wake("random chatter", 0))
 
 

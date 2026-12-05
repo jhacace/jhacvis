@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Jarvis in the menu bar: global hotkey, Ask box, approval dialogs, background-job switch.
+"""Jhacvis in the menu bar: global hotkey, Ask box, approval dialogs, background-job switch.
 
   .venv/bin/python menubar.py
 
-Hotkey (default Ctrl+Option+Space, override with JARVIS_HOTKEY e.g. '<cmd>+<shift>+j'):
+Hotkey (default Ctrl+Option+Space, override with JHACVIS_HOTKEY e.g. '<cmd>+<shift>+j'):
 press to talk (auto-stops when you stop speaking), press again to cancel.
 Replies arrive as a notification and are spoken. Approvals are native dialogs that default to Deny.
 
@@ -21,14 +21,14 @@ from pathlib import Path
 
 import rumps
 
-import jarvis
+import jhacvis
 import mac_tools
 import policy
 import voice
 
 HOME = Path(__file__).parent
 JOBS = ("brief", "watch", "prep", "wrap")
-HOTKEY = os.environ.get("JARVIS_HOTKEY", "<ctrl>+<alt>+<space>")
+HOTKEY = os.environ.get("JHACVIS_HOTKEY", "<ctrl>+<alt>+<space>")
 EXTRA_PROMPT = ("\n\nInterface: you are running from the Mac menu bar. Your reply is shown as a notification "
                 "and spoken aloud: answer in 1-2 short sentences; put anything longer in a brief summary and "
                 "offer to elaborate. Approvals appear as dialogs the user clicks.\n")
@@ -60,8 +60,8 @@ def ask_dialog(tool_name: str, tier: str, tool_input: dict) -> str:
     warn = {"OUTWARD": "This is visible to others or controls your Mac.", "DRAFT": "This creates something.",
             "UNKNOWN": "This tool is unclassified."}[tier]
     buttons = '{"Deny", "Allow"}' if tier == "OUTWARD" else '{"Deny", "Allow", "Always"}'
-    script = (f'display dialog {mac_tools.as_str(f"Jarvis wants to: {short}\n\n{preview}\n\n{warn}")} '
-              f'with title "Jarvis approval" buttons {buttons} default button "Deny" cancel button "Deny" '
+    script = (f'display dialog {mac_tools.as_str(f"Jhacvis wants to: {short}\n\n{preview}\n\n{warn}")} '
+              f'with title "Jhacvis approval" buttons {buttons} default button "Deny" cancel button "Deny" '
               f'with icon caution giving up after 90')
     r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True)
     if r.returncode != 0:
@@ -71,7 +71,7 @@ def ask_dialog(tool_name: str, tier: str, tool_input: dict) -> str:
 
 
 class Brain:
-    """One persistent Jarvis conversation on a background asyncio loop."""
+    """One persistent Jhacvis conversation on a background asyncio loop."""
 
     def __init__(self, dialog=ask_dialog):
         self.dialog = dialog
@@ -85,31 +85,31 @@ class Brain:
         tier = policy.classify(tool_name)
         if tier in ("READ", "INTERNAL"):
             policy.audit(tool_name, tier, "auto-allow", tool_input, "menubar")
-            return jarvis.PermissionResultAllow()
+            return jhacvis.PermissionResultAllow()
         if tool_name in self.session_allow and tier != "OUTWARD":
             policy.audit(tool_name, tier, "session-allow", tool_input, "menubar")
-            return jarvis.PermissionResultAllow()
+            return jhacvis.PermissionResultAllow()
         ans = await asyncio.to_thread(self.dialog, tool_name, tier, tool_input)
         if ans == "Always" and tier != "OUTWARD":
             self.session_allow.add(tool_name)
         ok = ans in ("Allow", "Always")
         policy.audit(tool_name, tier, "user-allow" if ok else "user-deny", tool_input, "menubar")
-        return jarvis.PermissionResultAllow() if ok else jarvis.PermissionResultDeny(message="User declined.")
+        return jhacvis.PermissionResultAllow() if ok else jhacvis.PermissionResultDeny(message="User declined.")
 
     async def _ask(self, text: str) -> str:
         if self.lock is None:
             self.lock = asyncio.Lock()
         async with self.lock:  # one request at a time
             if self.client is None:
-                self.client = jarvis.ClaudeSDKClient(
-                    options=jarvis.make_options(None, gate=self.gate, extra_prompt=EXTRA_PROMPT))
+                self.client = jhacvis.ClaudeSDKClient(
+                    options=jhacvis.make_options(None, gate=self.gate, extra_prompt=EXTRA_PROMPT))
                 await self.client.connect()
             await self.client.query(text)
             out: list[str] = []
             async for msg in self.client.receive_response():
-                if isinstance(msg, jarvis.AssistantMessage):
-                    out += [b.text for b in msg.content if isinstance(b, jarvis.TextBlock) and b.text.strip()]
-                elif isinstance(msg, jarvis.ResultMessage) and msg.is_error:
+                if isinstance(msg, jhacvis.AssistantMessage):
+                    out += [b.text for b in msg.content if isinstance(b, jhacvis.TextBlock) and b.text.strip()]
+                elif isinstance(msg, jhacvis.ResultMessage) and msg.is_error:
                     out.append(f"Error: {msg.result}")
             return "\n".join(out).strip() or "(no reply)"
 
@@ -118,9 +118,9 @@ class Brain:
 
 
 # ------------------------------------------------------------------ the app
-class JarvisApp(rumps.App):
+class JhacvisApp(rumps.App):
     def __init__(self):
-        super().__init__("Jarvis", title="◉", quit_button=None)
+        super().__init__("Jhacvis", title="◉", quit_button=None)
         self.brain = Brain()
         self.busy = threading.Event()
         self.cancel = threading.Event()
@@ -128,15 +128,15 @@ class JarvisApp(rumps.App):
         self.jobs_item = rumps.MenuItem("Background jobs: on", callback=self.toggle_jobs)
         self.menu = [
             self.status, None,
-            rumps.MenuItem("Ask Jarvis…", callback=self.ask_box),
+            rumps.MenuItem("Ask Jhacvis…", callback=self.ask_box),
             rumps.MenuItem("Talk now", callback=lambda _: self.start_voice()),
             None,
             rumps.MenuItem("Open latest brief", callback=self.open_brief),
             rumps.MenuItem("Run brief now", callback=lambda _: self.run_job("brief")),
             rumps.MenuItem("Run watch now", callback=lambda _: self.run_job("watch")),
             self.jobs_item, None,
-            rumps.MenuItem("Open terminal Jarvis", callback=self.open_terminal),
-            rumps.MenuItem("Quit Jarvis", callback=lambda _: rumps.quit_application()),
+            rumps.MenuItem("Open terminal Jhacvis", callback=self.open_terminal),
+            rumps.MenuItem("Quit Jhacvis", callback=lambda _: rumps.quit_application()),
         ]
         self.refresh_jobs_label()
         self.start_hotkey()
@@ -184,7 +184,7 @@ class JarvisApp(rumps.App):
             self.respond(text)
         except Exception as e:
             self.set_state("⚠️", f"Error: {type(e).__name__}")
-            notify("Jarvis error", str(e))
+            notify("Jhacvis error", str(e))
         finally:
             self.busy.clear()
 
@@ -192,13 +192,13 @@ class JarvisApp(rumps.App):
         self.set_state("⏳", f"Thinking: {text[:40]}")
         reply = self.brain.ask(text)
         self.last_reply = reply
-        notify("Jarvis", reply)
+        notify("Jhacvis", reply)
         voice.say_queued(reply)
         self.set_state("◉", f"Last: {reply[:50]}")
 
     # -- menu actions (main thread)
     def ask_box(self, _) -> None:
-        w = rumps.Window("What do you need?", "Ask Jarvis", dimensions=(360, 24), ok="Ask", cancel="Cancel")
+        w = rumps.Window("What do you need?", "Ask Jhacvis", dimensions=(360, 24), ok="Ask", cancel="Cancel")
         r = w.run()
         if r.clicked and r.text.strip() and not self.busy.is_set():
             self.busy.set()
@@ -208,7 +208,7 @@ class JarvisApp(rumps.App):
                     self.respond(r.text.strip())
                 except Exception as e:
                     self.set_state("⚠️", f"Error: {type(e).__name__}")
-                    notify("Jarvis error", str(e))
+                    notify("Jhacvis error", str(e))
                 finally:
                     self.busy.clear()
             threading.Thread(target=go, daemon=True).start()
@@ -226,17 +226,17 @@ class JarvisApp(rumps.App):
         threading.Thread(target=go, daemon=True).start()
 
     def open_terminal(self, _) -> None:
-        cmd = f"cd {HOME} && .venv/bin/python jarvis.py --voice --resume"
+        cmd = f"cd {HOME} && .venv/bin/python jhacvis.py --voice --resume"
         subprocess.run(["osascript", "-e", f'tell application "Terminal" to do script {mac_tools.as_str(cmd)}',
                         "-e", 'tell application "Terminal" to activate'])
 
     # -- background jobs switch
     def _plist(self, job: str) -> Path:
-        return Path.home() / "Library/LaunchAgents" / f"com.jarvis.{job}.plist"
+        return Path.home() / "Library/LaunchAgents" / f"com.jhacvis.{job}.plist"
 
     def jobs_loaded(self) -> bool:
         out = subprocess.run(["launchctl", "list"], capture_output=True, text=True).stdout
-        return "com.jarvis." in out
+        return "com.jhacvis." in out
 
     def refresh_jobs_label(self) -> None:
         self.jobs_item.title = f"Background jobs: {'on' if self.jobs_loaded() else 'paused'} (click to toggle)"
@@ -251,8 +251,8 @@ class JarvisApp(rumps.App):
             subprocess.run(["launchctl", "bootout" if on else "bootstrap", f"gui/{uid}", str(p)],
                            capture_output=True)
         self.refresh_jobs_label()
-        notify("Jarvis", "Background jobs paused" if on else "Background jobs resumed")
+        notify("Jhacvis", "Background jobs paused" if on else "Background jobs resumed")
 
 
 if __name__ == "__main__":
-    JarvisApp().run()
+    JhacvisApp().run()
