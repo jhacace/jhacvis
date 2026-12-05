@@ -258,6 +258,7 @@ class Hub:
         self._cancelled = False
         self._listen_stop = None
         self.cid = None
+        self.convo = False
         self.mac_speak = False  # replies to the Mac's own mic are spoken only when the page's Speak switch is on
 
     def emit(self, ev: dict) -> None:
@@ -346,7 +347,7 @@ class Hub:
             return True
         self.emit({"type": "assistant", "text": answer, "via": "gemini"})
         if speak:
-            _speak(answer)
+            _speak(answer, self.convo)
         return True
 
     async def run(self) -> None:
@@ -359,7 +360,7 @@ class Hub:
             speaker = None
             if speak:
                 import voice
-                speaker = voice.SentenceSpeaker()
+                speaker = voice.SentenceSpeaker(instant=self.convo)
             try:
                 if client is None:
                     client = jhacvis.ClaudeSDKClient(
@@ -491,14 +492,15 @@ class Hub:
                          "web-remote" if origin == "remote" else "web")
             self.emit({"type": "assistant", "text": reply, "via": "local"})
             if speak:
-                _speak(re.sub(r"\(https?://[^)]*\)", "", reply))
+                _speak(re.sub(r"\(https?://[^)]*\)", "", reply), self.convo)
         except Exception as e:  # noqa: BLE001
             self.emit({"type": "error", "text": f"{type(e).__name__}: {e}"})
         finally:
             self.emit({"type": "done"})
 
-    def ask(self, text: str, speak: bool, origin: str = "local", cid: str | None = None) -> None:
+    def ask(self, text: str, speak: bool, origin: str = "local", cid: str | None = None, convo: bool = False) -> None:
         self.origin = origin
+        self.convo = convo  # a live voice conversation is answered in the instant voice; chat and prompts in the Fish voice
         self.cid = cid  # which page asked (None = the Mac's own mic)
         if "voice" in sys.modules and quick.route(text, False) != {"kind": "hush"}:
             sys.modules["voice"].unhush()  # a new request: speech is allowed again
@@ -515,9 +517,9 @@ class Hub:
         self.inbox.put_nowait((text, speak))
 
 
-def _speak(text: str) -> None:
+def _speak(text: str, instant: bool = False) -> None:
     import voice  # lazy: starts the speech worker thread
-    voice.say_queued(text, instant=len(text) > voice.SHORT_REPLY_CHARS)  # short = your Fish voice, long = instant voice; never blocks the UI
+    voice.say_queued(text, instant=instant)  # worker thread fetches audio and plays in order; never blocks the UI
 
 
 hub = Hub()
@@ -727,7 +729,7 @@ async def ask(request):
     ident = request.state.ident
     # remote sessions can't make the Mac talk; voice replies only for requests made on the Mac
     hub.ask(text[:8000], bool(body.get("speak")) and not ident["remote"], "remote" if ident["remote"] else "local",
-            str(body.get("cid") or "")[:24] or None)
+            str(body.get("cid") or "")[:24] or None, bool(body.get("convo")))
     return JSONResponse({"ok": True})
 
 

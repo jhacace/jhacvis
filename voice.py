@@ -164,9 +164,8 @@ def fish_enabled() -> bool:
                 and os.environ.get("JHACVIS_TTS") != "local")
 
 
-# Option 3: SHORT replies (up to SHORT_REPLY_CHARS) are spoken in the Fish voice you chose; longer replies use the instant
-# system voice, because the free Fish queue can take 10+ seconds per sentence and a long answer would crawl.
-SHORT_REPLY_CHARS = int(os.environ.get("JHACVIS_SHORT_REPLY_CHARS", "150"))
+# Chat and typed prompts are spoken in the Fish voice you chose. A live voice CONVERSATION uses the instant system voice
+# (Daniel), because the free Fish queue can take 10+ seconds per sentence and a conversation cannot wait that long.
 
 
 def _fish_audio(text: str) -> Path:
@@ -528,39 +527,26 @@ def wait_until_quiet() -> None:
 
 class SentenceSpeaker:
     """Speak a reply sentence by sentence while it is still being written (queued, in order).
-    Short replies (<= SHORT_REPLY_CHARS) are held a moment and spoken whole in the Fish voice; once a reply runs past that
-    length it is spoken sentence by sentence in the instant system voice, so long answers never wait on Fish."""
+    instant=True uses the system voice (live conversation); otherwise the Fish voice when it is set up."""
     END = re.compile(r'(?<=[.!?])["\u201d)\]]*\s+|\n+')
 
-    def __init__(self, say=None, first_min: int = 12, min_len: int = 20, gate: int | None = None):
-        self.say, self.first_min, self.min_len = say or say_queued, first_min, min_len
-        self.say_fast = (lambda t: say_queued(t, instant=True)) if say is None else self.say
-        self.gate = SHORT_REPLY_CHARS if gate is None else gate
+    def __init__(self, say=None, first_min: int = 12, min_len: int = 20, instant: bool = False):
+        self.say = say or (lambda t: say_queued(t, instant=instant))
+        self.first_min, self.min_len = first_min, min_len
         self.reset()
 
     def reset(self) -> None:
-        self.buf, self.done, self.first, self.long = "", 0, True, False
+        self.buf, self.done, self.first = "", 0, True
 
     def feed(self, delta: str) -> None:
         self.buf += delta
-        if not self.long and self.done + len(self.buf) > self.gate:
-            self.long = True  # this is not a short reply: stop holding, use the instant voice from here
         self._drain(False)
 
     def _drain(self, final: bool) -> None:
-        if not self.long and not final:
-            return  # still deciding whether this is a short reply
         if self.buf.count("```") % 2 == 1:  # inside a code block: wait for it to close
             if not final:
                 return
         self.buf = re.sub(r"```.*?```", " code omitted. ", self.buf, flags=re.S)
-        say = self.say_fast if self.long else self.say
-        if not self.long:  # a short reply: one go, in the chosen voice
-            if self.buf.strip():
-                say(self.buf)
-                self.done += len(self.buf)
-                self.buf = ""
-            return
         while True:
             need = self.first_min if self.first else self.min_len
             m = next((m for m in self.END.finditer(self.buf) if m.end() >= need), None)
@@ -569,9 +555,9 @@ class SentenceSpeaker:
             sent, self.buf = self.buf[:m.end()], self.buf[m.end():]
             self.done += len(sent)
             self.first = False
-            say(sent)
+            self.say(sent)
         if final and self.buf.strip():
-            say(self.buf)
+            self.say(self.buf)
             self.done += len(self.buf)
             self.buf = ""
 
@@ -580,8 +566,6 @@ class SentenceSpeaker:
         spoken = self.done + len(self.buf)
         if len(full_text) > spoken:  # deltas missed (or never streamed): add the rest
             self.buf += full_text[spoken:]
-            if not self.long and self.done + len(self.buf) > self.gate:
-                self.long = True
         self._drain(True)
         self.reset()
 

@@ -428,7 +428,7 @@ class RemoteAuthTests(unittest.TestCase):
         calls = []
         with self.mock.patch.object(self.w.hub, "ask", lambda *a, **k: calls.append(a)):
             self.assertEqual(self.c.post("/api/ask", json={"text": "hi", "speak": True}, headers=HO).status_code, 200)
-        self.assertEqual(calls, [("hi", False, "remote", None)])                               # speech forced off, origin recorded
+        self.assertEqual(calls, [("hi", False, "remote", None, False)])                               # speech forced off, origin recorded
 
     def test_rebinding_host_with_forged_header_rejected(self):
         self.assertEqual(self.c.get("/", headers={**self.H, "host": "evil.example"}).status_code, 403)
@@ -505,7 +505,7 @@ class RemoteAuthTests(unittest.TestCase):
 class RealtimeVoiceTests(unittest.TestCase):
     def test_sentence_speaker_streams_sentences(self):
         said = []
-        sp = voice.SentenceSpeaker(say=said.append, gate=0)
+        sp = voice.SentenceSpeaker(say=said.append)
         for d in ("Hello there. This is a ", "longer sentence that follows. Do", "ne"):
             sp.feed(d)
         self.assertEqual(said, ["Hello there. ", "This is a longer sentence that follows. "])
@@ -515,12 +515,12 @@ class RealtimeVoiceTests(unittest.TestCase):
 
     def test_sentence_speaker_without_streaming_speaks_everything(self):
         said = []
-        voice.SentenceSpeaker(say=said.append, gate=0).finish("One sentence here. Another sentence follows now.")
+        voice.SentenceSpeaker(say=said.append).finish("One sentence here. Another sentence follows now.")
         self.assertEqual("".join(said), "One sentence here. Another sentence follows now.")
 
     def test_sentence_speaker_skips_code_blocks(self):
         said = []
-        sp = voice.SentenceSpeaker(say=said.append, gate=0)
+        sp = voice.SentenceSpeaker(say=said.append)
         sp.feed("Here is the fix:\n```py\nprint(1)\n")
         self.assertEqual(said, [])                               # waits while a code block is open
         sp.feed("```\nThat is all of it. ")
@@ -700,8 +700,7 @@ class StreamingAndBackupHubTests(unittest.TestCase):
                     yield ev({"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": t}})
                 yield J.AssistantMessage(content=[J.TextBlock(text="Hello there. This is the second sentence. Last")], model="m")
         said = []
-        with self.mock.patch.object(voice, "say_queued", lambda t, instant=False: said.append(t)), \
-             self.mock.patch.object(voice, "SHORT_REPLY_CHARS", 0):          # treat it as a long reply: spoken as it streams
+        with self.mock.patch.object(voice, "say_queued", lambda t, instant=False: said.append(t)):
             evs = self.run_hub(Streaming, speak=True)
         self.assertEqual([e["text"] for e in evs if e["type"] == "delta"],
                          ["Hello there. ", "This is the second sentence. ", "Last"])
@@ -914,30 +913,25 @@ class SpotifyEndpointTests(unittest.TestCase):
 
 
 class VoiceSpeedTests(unittest.TestCase):
-    def test_short_replies_use_the_fish_voice_whole_and_long_ones_the_instant_voice(self):
-        said = []
-        sp = voice.SentenceSpeaker(say=lambda t: said.append(("fish", t)))
-        sp.feed("Sure, done. ")
-        self.assertEqual(said, [])                                      # held: still deciding if it is short
-        sp.finish("Sure, done. All set.")
-        self.assertEqual(said, [("fish", "Sure, done. All set.")])      # one go, chosen voice
-
+    def test_chat_uses_the_fish_voice_and_a_conversation_the_instant_voice(self):
         calls = []
         orig = voice.say_queued
         try:
             voice.say_queued = lambda t, instant=False: calls.append((instant, t))
-            long = ("This is a much longer answer that keeps going well past the short limit. " * 5)
-            sp2 = voice.SentenceSpeaker(gate=60)
-            for i in range(0, len(long), 20):
-                sp2.feed(long[i:i + 20])
-            sp2.finish(long)
+            voice.SentenceSpeaker().finish("A chat reply. With two sentences.")
+            voice.SentenceSpeaker(instant=True).finish("A conversation reply. With two sentences.")
         finally:
             voice.say_queued = orig
-        self.assertTrue(calls and all(instant for instant, _ in calls))   # long: every piece is the instant voice
+        self.assertTrue(calls[0][0] is False and calls[-1][0] is True)
+        self.assertEqual({i for i, _ in calls[:calls.index(next(c for c in calls if "conversation" in c[1]))]}, {False})
+
+    def test_page_and_server_pass_the_conversation_flag(self):
+        import webui
+        self.assertIn("convo:convo", webui.PAGE)
+        self.assertIn("speakQ(sent,!convo)", webui.PAGE)
+        self.assertIn("SentenceSpeaker(instant=self.convo)", open(webui.__file__).read())
 
     def test_say_queued_marks_instant_items(self):
-        import queue as q
-        before = voice._q.qsize()
         voice._hushed = False
         orig_put = voice._q.put
         got = []
