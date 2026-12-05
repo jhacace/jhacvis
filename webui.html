@@ -13,7 +13,7 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:radial-gradient(900px 600px at 50% 38%,rgba(25,95,200,.34),transparent 62%),radial-gradient(500px 400px at 8% 0%,rgba(20,70,160,.25),transparent),radial-gradient(500px 400px at 100% 100%,rgba(20,70,160,.25),transparent),
   linear-gradient(rgba(60,160,255,.04) 1px,transparent 1px) 0 0/26px 26px,linear-gradient(90deg,rgba(60,160,255,.04) 1px,transparent 1px) 0 0/26px 26px}
 #app{position:relative;z-index:1;height:100%;display:grid;gap:10px;padding:10px 12px;
-  grid-template-columns:272px minmax(0,1fr) 290px 232px;grid-template-rows:auto minmax(0,1fr) auto;
+  grid-template-columns:272px minmax(0,1fr) 380px 232px;grid-template-rows:auto minmax(0,1fr) auto;
   grid-template-areas:"top top top top" "left center mid right" "bot bot bot bot"}
 /* panels: neon-edged glass */
 .panel{background:var(--glass);border:1px solid var(--b);border-radius:11px;display:flex;flex-direction:column;min-height:0;position:relative;
@@ -127,7 +127,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .card h3{margin:6px 0 4px;font:500 20px var(--sans)}.card .sub{color:var(--mute);font-size:12.5px}
 .card pre{margin:14px 0;max-height:170px;overflow:auto;font:12px/1.5 var(--mono);color:#a9c4de;background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:9px;padding:10px;white-space:pre-wrap;word-break:break-all}
 .card .btns .btn{padding:10px}
-@media(max-width:1300px){#app{grid-template-columns:260px minmax(0,1fr) 290px;grid-template-areas:"top top top" "left center mid" "bot bot bot"}#right{display:none}.view{grid-area:left/left/mid/mid}}
+@media(max-width:1300px){#app{grid-template-columns:260px minmax(0,1fr) 360px;grid-template-areas:"top top top" "left center mid" "bot bot bot"}#right{display:none}.view{grid-area:left/left/mid/mid}}
 @media(max-width:950px){#app{grid-template-columns:1fr;grid-template-rows:auto auto auto auto;overflow:auto;grid-template-areas:"top" "center" "mid" "bot"}#left{display:none}body{overflow:auto}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
 </style></head><body>
