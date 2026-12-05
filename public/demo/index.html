@@ -250,6 +250,11 @@ html.scroll #bot{position:sticky;bottom:0;z-index:30;margin:0 -10px;padding:8px 
 html.scroll #bot .os,html.scroll .tg[title]{display:none}
 html.scroll #talk{height:46px;font-size:13px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}
 html.scroll .tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
+
+.tg i{flex:none}.tg .sh{display:none}
+html.scroll .tg#speaklbl{flex-direction:column;justify-content:center;gap:4px;max-width:none;width:56px;font-size:10px;letter-spacing:.06em;text-align:center;white-space:nowrap}
+html.scroll .tg#speaklbl .lg{display:none}html.scroll .tg#speaklbl .sh{display:block}
+html.scroll .tg#speaklbl i{width:34px;height:18px}html.scroll .tg#speaklbl i:after{width:14px;height:14px}html.scroll .tg#speaklbl input:checked+i:after{left:18px}
 html.scroll .qchip{padding:10px 14px;min-height:40px}
 html.scroll .btn,html.scroll #right .btn,html.scroll #right a.btn,html.scroll #wzq,html.scroll #wzfrom{min-height:44px}
 html.scroll .svol input{height:44px}
@@ -326,7 +331,7 @@ html.scroll .sctl button.big{width:52px;height:52px}
   <footer id="bot">
     <div class="os">JHACVIS OS<small>local · private</small></div>
     <button id="talk" type="button">🎙 Talk to Jhacvis</button>
-    <label class="tg"><input type="checkbox" id="speak"><i></i>Speak responses</label>
+    <label class="tg" id="speaklbl"><input type="checkbox" id="speak"><i></i><span class="lg">Speak responses</span><span class="sh">Speak</span></label>
     <div class="tg" title="Outward-facing actions always ask. This is not switchable."><i style="opacity:.5"></i>Auto-approve: OFF</div>
   </footer>
 <nav id="tabs" aria-label="Sections"><button data-t="chat" class="on"><i>›_</i>Chat</button><button data-t="core"><i>◉</i>Core</button><button data-t="status"><i>◈</i>Status</button><button data-t="actions"><i>»</i>Actions</button><button data-t="mem"><i>▤</i>Memory</button><button data-t="aud"><i>⚑</i>Activity</button></nav>
