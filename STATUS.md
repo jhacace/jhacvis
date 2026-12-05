@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (23 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (24 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -42,7 +42,8 @@ Each run that reaches the agent is a full session, so cost scales with frequency
   - **Wrong mic:** the default input was a quiet device. `JHACVIS_MIC=":2"` (MacBook Pro Microphone) is set in `~/.zshenv`. Device numbers shift when headsets change; list them with `ffmpeg -f avfoundation -list_devices true -i ""`. Launchd jobs don't read `~/.zshenv` (they don't use the mic).
   - **Detector too deaf:** quiet speech never reached the old fixed 350 threshold. Now an utterance starts above `JHACVIS_MIN_RMS` (default 120) and keeps going while above 1.6x the room-noise floor.
   - **Wake word:** fuzzy match plus aliases (see Pending). Not verified: whether Whisper keeps "Jhacvis" in the transcript, and whether the spoken reply was audible. A long pause between the wake word and the command still splits them; the 45 s follow-up window covers that.
-- **Voice:** default is macOS `Daniel` (British male, closest built-in to the film character) at 175 wpm. Override with `JHACVIS_VOICE` / `JHACVIS_RATE`; `say -v '?'` lists voices. No true voice cloning.
+- **Fish Audio voice (unit-tested with mocks; no live call yet):** opt-in. Set `FISH_API_KEY` and `JHACVIS_FISH_VOICE` (a voice id from your Fish library) in `~/.zshenv`; optional `JHACVIS_FISH_MODEL` (default `s3-pro`) and `JHACVIS_FISH_SPEED`. **Everything Jhacvis says is sent to Fish Audio**, including brief/watch text with mail and calendar details when `--speak` is used. `JHACVIS_TTS=local` forces `say`. Any Fish error (bad key, 402 out of credit, network) falls back to `say`. Adds a second or so of latency per reply.
+- **Voice (fallback):** default is macOS `Daniel` (British male, closest built-in to the film character) at 175 wpm. Override with `JHACVIS_VOICE` / `JHACVIS_RATE`; `say -v '?'` lists voices. No true voice cloning.
 - **Groq STT:** used when `GROQ_API_KEY` is set, falls back to local on any error. Fallback tested; a real call is not.
 - **Proactive:** `brief` and `watch` ran on real accounts earlier. `prep` and `wrap` are new and have not run against live accounts.
 

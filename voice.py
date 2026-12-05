@@ -87,19 +87,68 @@ def _speakable(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+# Fish Audio TTS: opt-in. Needs FISH_API_KEY and JHACVIS_FISH_VOICE (a voice/model id from your Fish
+# library). Everything Jhacvis says is sent to Fish Audio, so it is off unless both are set.
+# JHACVIS_TTS=local forces macOS `say`. Any Fish failure falls back to `say`.
+FISH_MODEL = os.environ.get("JHACVIS_FISH_MODEL", "s3-pro")
+FISH_SPEED = float(os.environ.get("JHACVIS_FISH_SPEED", "1.0"))
+
+
+def fish_enabled() -> bool:
+    return bool(os.environ.get("FISH_API_KEY") and os.environ.get("JHACVIS_FISH_VOICE")
+                and os.environ.get("JHACVIS_TTS") != "local")
+
+
+def _fish_audio(text: str) -> Path:
+    import httpx
+
+    r = httpx.post(
+        "https://api.fish.audio/v1/tts",
+        headers={"Authorization": f"Bearer {os.environ['FISH_API_KEY']}", "model": FISH_MODEL},
+        json={"text": text, "reference_id": os.environ["JHACVIS_FISH_VOICE"], "format": "mp3",
+              "latency": "balanced", "prosody": {"speed": FISH_SPEED}},
+        timeout=30,
+    )
+    r.raise_for_status()
+    out = Path(tempfile.mkstemp(suffix=".mp3", prefix="jhacvis_tts_")[1])
+    out.write_bytes(r.content)
+    return out
+
+
+def _start_speech(clean: str) -> subprocess.Popen:
+    """Start playing `clean`; Fish Audio if configured, else (or on any error) macOS say."""
+    if fish_enabled():
+        try:
+            mp3 = _fish_audio(clean)
+            proc = subprocess.Popen(["afplay", str(mp3)])
+            proc.tmp_audio = mp3  # removed by _reap() once playback ends or is stopped
+            return proc
+        except Exception as e:  # bad key, no credit (402), network, 5xx
+            print(f"  (fish TTS failed: {type(e).__name__}; using say)")
+    return subprocess.Popen(["say", "-v", VOICE, "-r", RATE, clean])
+
+
+def _reap(proc) -> None:
+    tmp = getattr(proc, "tmp_audio", None)
+    if tmp:
+        tmp.unlink(missing_ok=True)
+
+
 def speak(text: str) -> None:
     """Speak asynchronously; a new call interrupts the previous one."""
     global _speaker
     stop_speaking()
     clean = _speakable(text)
     if clean:
-        _speaker = subprocess.Popen(["say", "-v", VOICE, "-r", RATE, clean])
+        _speaker = _start_speech(clean)
 
 
 def stop_speaking() -> None:
     global _speaker
     if _speaker and _speaker.poll() is None:
         _speaker.terminate()
+    if _speaker:
+        _reap(_speaker)
     _speaker = None
 
 
@@ -242,8 +291,9 @@ def _speech_worker() -> None:
             continue
         clean = _speakable(text)
         if clean:
-            _speaker = subprocess.Popen(["say", "-v", VOICE, "-r", RATE, clean])
-            _speaker.wait()
+            proc = _speaker = _start_speech(clean)
+            proc.wait()
+            _reap(proc)
 
 
 threading.Thread(target=_speech_worker, daemon=True).start()

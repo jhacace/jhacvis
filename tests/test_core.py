@@ -180,6 +180,28 @@ class VoiceTests(unittest.TestCase):
         self.assertIsNone(voice.strip_wake("tell me about jhacvis the movie from last night ok", 0))
         self.assertIsNone(voice.strip_wake("random chatter", 0))
 
+    def test_fish_tts_optin_and_fallback(self):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertFalse(voice.fish_enabled())  # off without key + voice id
+        env = {"FISH_API_KEY": "k", "JHACVIS_FISH_VOICE": "vid"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            self.assertTrue(voice.fish_enabled())
+            with mock.patch.dict(os.environ, {"JHACVIS_TTS": "local"}):
+                self.assertFalse(voice.fish_enabled())
+            with mock.patch("voice._fish_audio", side_effect=RuntimeError("402")), \
+                 mock.patch("voice.subprocess.Popen") as popen:
+                voice._start_speech("hello")
+                self.assertEqual(popen.call_args[0][0][0], "say")  # fell back
+            tmp = pathlib.Path(tempfile.mkstemp(suffix=".mp3")[1])
+            with mock.patch("voice._fish_audio", return_value=tmp), mock.patch("voice.subprocess.Popen") as popen:
+                p = voice._start_speech("hello")
+                self.assertEqual(popen.call_args[0][0], ["afplay", str(tmp)])
+                p.tmp_audio = tmp
+                voice._reap(p)
+                self.assertFalse(tmp.exists())
+
     def test_wake_tolerates_mishearings(self):
         for heard in ("Jackvis, what's up?", "hey jacvis, what's up?", "Jhackvis. what's up?", "Jarvis, what's up?",
                       "ok jack vis, what's up?", "Javis, what's up?", "hey Hackvis, what's up?"):
