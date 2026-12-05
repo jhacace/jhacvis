@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (31 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (34 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -20,7 +20,7 @@ Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (31 pass).
 | `launchd/*.plist`, `install_schedule.sh` | Schedules (see below). Plists use `__JHACVIS_HOME__` / `__HOME__` placeholders; the installer fills them in. **Installed** (all four loaded in launchd; `.err` logs empty as of 2026-12-05). |
 | `mac_tools.py` | Mac presence tools (`mcp__mac__*`): `get_frontmost_app`, `get_browser_tab` (free); `see_screen`, `do_open_url`, `do_open_app`, `do_type`, `do_key` (always ask). Not registered in unattended jobs. |
 | `menubar.py` | Menu-bar app: global hotkey, Ask box, native approval dialogs (default Deny), background-jobs switch. Run: `.venv/bin/python menubar.py`. |
-| `webui.py`, `webui.html` | Local web UI: `.venv/bin/python webui.py` (opens your browser). Chat with streamed replies, approval cards (Allow once / Always / Deny; OUTWARD never gets Always; no answer in 5 min = Deny), a 'speak replies' toggle (uses the Fish/say voice on the Mac), and Brief / Memory (with Archive stale) / Audit panels. Binds to 127.0.0.1 only, per-launch token cookie, Host and Origin checks. Port via `JHACVIS_PORT` (default 8765). |
+| `webui.py`, `webui.html` | Local web command center (`.venv/bin/python webui.py`, opens your browser). Three-reference HUD design: system overview + health ring (real Mac CPU/memory/disk/battery/uptime), Services (from the audit log), Today (latest briefs), Alerts (disk/battery/CPU, stale memory, 'unavailable' lines from the brief), animated orb that reflects real state (idle/listening/thinking/executing/needs you), Command console with formatted replies, Current operations (live tool calls), Needs you (pending approvals), Quick actions, Emergency stop, Talk to Jhacvis (push-to-talk on the Mac mic), Speak responses toggle, Memory and Activity tabs. Approvals: modal plus panel; OUTWARD never gets Always; no answer in 5 min = Deny. Binds to 127.0.0.1 only, per-launch token cookie, Host and Origin checks on every request. Port via `JHACVIS_PORT` (default 8765). |
 | `tests/test_core.py` | Policy, unattended gate, memory, endpointer, wake word, quiet hours, Mac tools, menubar gate. |
 
 ## Schedules (installed)
@@ -34,7 +34,7 @@ Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (31 pass).
 Each run that reaches the agent is a full session, so cost scales with frequency. Quiet-hour and weekend runs exit before calling the agent.
 
 ## Done
-- **Web UI (tested live over HTTP; I have not looked at it in a browser):** login, cookie, a real chat round trip and the state endpoint worked; auth, Host/Origin and approval logic are unit-tested. The page's look and the approval cards are unseen. Not built: markdown rendering, chat history across restarts, starting the server at login.
+- **Web UI (looked at in a real browser 2026-12-05):** chat, formatted replies, live tool calls, services and system stats verified. Not yet exercised by hand: the Talk button (push-to-talk), Emergency stop mid-task, the approval modal for a real outward action, the Memory/Activity tabs. Emergency stop cancels the task and the next message starts a fresh conversation (context is lost). The waveform is a state indicator, not a live audio level. Voice input goes through Groq if `GROQ_API_KEY` is set (audio leaves the Mac); set `JHACVIS_STT=local` to keep it on-device. Not built: chat history across restarts, starting the server at login.
 - **Memory pruning (unit-tested):** age = file mtime; `recall` hits refresh it. `/prune [days]` (default 90) repairs index drift, lists stale memories and archives them to `memory/archive/` only after a `y`. `/restore <name>` undoes it. Nothing is deleted or auto-archived, and the agent has no prune tool. Not yet tried in a live REPL.
 - **Brain (tested live):** REPL answers over your Claude login, loads connectors, memory index, subagents, and resumes sessions.
 - **Policy (unit-tested):** classified ~30 real tool names. Outward-facing actions ask by typing only, never by voice. Unattended runs allow reads and `recall` only; they cannot `remember`, so untrusted email or Slack text can't write to memory.

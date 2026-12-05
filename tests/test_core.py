@@ -258,7 +258,7 @@ class WebUITests(unittest.TestCase):
         self.login()
         self.assertEqual(self.c.get("/").status_code, 200)
         self.assertIn("Jhacvis", self.c.get("/").text)
-        self.assertEqual(set(self.c.get("/api/state").json()), {"briefs", "memory", "stale", "audit"})
+        self.assertEqual(set(self.c.get("/api/state").json()), {"briefs", "memory", "stale", "audit", "services"})
 
     def test_rebinding_host_rejected(self):
         self.login()
@@ -271,6 +271,8 @@ class WebUITests(unittest.TestCase):
             self.assertEqual(self.c.post("/api/ask", json={"text": "hi"}, headers=h).status_code, 403, h)
             self.assertEqual(self.c.post("/api/approve", json={"id": "x", "decision": "allow"}, headers=h).status_code, 403)
             self.assertEqual(self.c.post("/api/prune", json={"slugs": []}, headers=h).status_code, 403)
+            self.assertEqual(self.c.post("/api/stop", headers=h).status_code, 403)
+            self.assertEqual(self.c.post("/api/listen", headers=h).status_code, 403)
 
     def test_approval_flow(self):
         async def go():
@@ -290,6 +292,33 @@ class WebUITests(unittest.TestCase):
             self.assertIsInstance(await t, self.w.jhacvis.PermissionResultDeny)
             self.assertFalse(hub.resolve("nope", "allow"))
             self.assertFalse(hub.resolve(aid, "bogus"))
+        asyncio.run(go())
+
+    def test_sys_needs_login_and_has_keys(self):
+        self.assertEqual(self.c.get("/api/sys").status_code, 401)
+        self.login()
+        d = self.c.get("/api/sys").json()
+        for k in ("cpu", "mem", "disk", "procs", "voice", "jobs", "mic", "uptime"):
+            self.assertIn(k, d)
+
+    def test_emergency_stop_denies_pending_and_audits(self):
+        async def go():
+            hub = self.w.Hub()
+            t = asyncio.create_task(hub.gate("mcp__claude_ai_Gmail__send_message", {"to": "x"}, None))
+            await asyncio.sleep(0.05)
+            self.assertEqual(len(hub.pending), 1)
+            hub.stop()
+            self.assertIsInstance(await t, self.w.jhacvis.PermissionResultDeny)
+            self.assertIn("user-stop", policy.LOG.read_text())
+        asyncio.run(go())
+
+    def test_tool_events_emitted(self):
+        async def go():
+            hub = self.w.Hub()
+            q = asyncio.Queue(); hub.subs.add(q)
+            await hub.gate("mcp__jhacvis__recall", {}, None)
+            ev = q.get_nowait()
+            self.assertEqual((ev["type"], ev["tier"]), ("tool", "INTERNAL"))
         asyncio.run(go())
 
     def test_approval_timeout_denies(self):
