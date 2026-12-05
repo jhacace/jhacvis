@@ -912,10 +912,33 @@ class SpotifyEndpointTests(unittest.TestCase):
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
+class VoiceSpeedTests(unittest.TestCase):
+    def test_slow_fish_switches_to_the_instant_voice_and_back(self):
+        import voice
+        old = list(voice._fish_lat)
+        try:
+            voice._fish_lat[:] = [None, 0.0]
+            self.assertTrue(voice.fish_fast())          # unknown: try it
+            voice._fish_note(12.0)
+            self.assertFalse(voice.fish_fast())         # 12 s per sentence: too slow for a conversation
+            for _ in range(6):
+                voice._fish_note(1.0)
+            self.assertTrue(voice.fish_fast())          # quick again: back to the Fish voice
+        finally:
+            voice._fish_lat[:] = old
+
+    def test_conversation_loop_does_not_wait_for_the_reply(self):
+        import webui
+        page = webui.PAGE
+        self.assertIn("no waiting for the reply", page)
+        self.assertNotIn("convoWait", page)
+        self.assertIn("bargeMs", page)
+
+
 class VoiceConversationTests(unittest.TestCase):
     def test_page_has_the_conversation_loop_and_the_speaking_signal(self):
         import webui
-        for needle in ("convoToggle", "convoLoop", "convoTurn", "convoWait", "END_CONVO", "tap to end", "ev.type==='speaking'"):
+        for needle in ("convoToggle", "convoLoop", "convoTurn", "END_CONVO", "tap to end", "ev.type==='speaking'"):
             self.assertIn(needle, webui.PAGE)
 
     def test_speaking_events_go_to_the_mac_page_only(self):

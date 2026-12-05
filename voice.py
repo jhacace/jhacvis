@@ -164,9 +164,41 @@ def fish_enabled() -> bool:
                 and os.environ.get("JHACVIS_TTS") != "local")
 
 
+# The free Fish voice can take 10+ seconds per sentence when its free queue is busy. A voice conversation cannot wait that
+# long, so its speed is measured (smoothed) and the instant system voice is used whenever Fish is slow. A tiny background
+# check retries Fish every few minutes and switches back when it is quick again.
+FISH_MAX_SECONDS = float(os.environ.get("JHACVIS_FISH_MAX_SECONDS", "3.5"))
+_fish_lat: list = [None, 0.0]  # smoothed seconds per sentence (None = not measured yet), time of the last background check
+
+
+def fish_fast() -> bool:
+    return _fish_lat[0] is None or _fish_lat[0] <= FISH_MAX_SECONDS
+
+
+def _fish_note(seconds: float) -> None:
+    _fish_lat[0] = seconds if _fish_lat[0] is None else 0.5 * _fish_lat[0] + 0.5 * seconds
+
+
+def _fish_probe() -> None:
+    """Measure Fish with a tiny sentence, off the critical path."""
+    _fish_lat[1] = time.time()
+    try:
+        _fish_audio("Okay.").unlink(missing_ok=True)
+    except Exception:  # noqa: BLE001 - leave the last measurement
+        pass
+
+
+def _fish_watch() -> None:
+    while True:
+        if fish_enabled() and (_fish_lat[0] is None or not fish_fast()) and time.time() - _fish_lat[1] > 180:
+            _fish_probe()
+        time.sleep(20)
+
+
 def _fish_audio(text: str) -> Path:
     import httpx
 
+    t0 = time.time()
     r = httpx.post(
         "https://api.fish.audio/v1/tts",
         headers={"Authorization": f"Bearer {os.environ['FISH_API_KEY']}", "model": fish_model()},
@@ -175,14 +207,15 @@ def _fish_audio(text: str) -> Path:
         timeout=30,
     )
     r.raise_for_status()
+    _fish_note(time.time() - t0)
     out = Path(tempfile.mkstemp(suffix=".mp3", prefix="jhacvis_tts_")[1])
     out.write_bytes(r.content)
     return out
 
 
 def _start_speech(clean: str) -> subprocess.Popen:
-    """Start playing `clean`; Fish Audio if configured, else (or on any error) macOS say."""
-    if fish_enabled():
+    """Start playing `clean`; Fish Audio if configured and quick, else (or on any error) macOS say."""
+    if fish_enabled() and fish_fast():
         try:
             mp3 = _fish_audio(clean)
             proc = subprocess.Popen(["afplay", str(mp3)])
@@ -417,7 +450,7 @@ def _speaking() -> bool:
 
 def _prepare(clean: str):
     """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text)."""
-    if fish_enabled():
+    if fish_enabled() and fish_fast():
         try:
             return ("file", _fish_audio(clean))
         except Exception as e:  # bad key, no credit (402), network, 5xx
@@ -570,3 +603,8 @@ def probe_mic(seconds: float = 1.2) -> bool:
     except Exception:  # noqa: BLE001
         return False
     return bool(np.frombuffer(out, dtype=np.int16).any()) if out else False
+
+
+if fish_enabled():  # measure Fish once at start-up, then keep re-checking while it is slow
+    threading.Thread(target=_fish_probe, daemon=True).start()
+    threading.Thread(target=_fish_watch, daemon=True).start()

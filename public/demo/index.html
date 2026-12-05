@@ -621,29 +621,25 @@ function convoStop(msg){if(!convo)return;convo=false;if(cCancel)cCancel();
   if(cStream)cStream.getTracks().forEach(t=>t.stop());if(cCtx)try{cCtx.close()}catch(e){}
   cStream=cCtx=cAn=cRec=cCancel=null;caption('');sync();if(msg)add('e',msg)}
 async function convoLoop(){
+  /* Listening, thinking, running tools and speaking overlap: your next sentence is captured while Jhacvis is still working,
+     and only paused while its voice is playing (so it never hears itself). Requests queue on the Mac in order. */
   while(convo){
     const text=await convoTurn();
     if(!convo)return;
-    if(!text){if(text===''&&++cEmpty>=3){convoStop('Voice conversation ended: I did not hear anything for a while. Tap the mic to start again.');return}continue}
+    if(!text){if(text===''&&++cEmpty>=4&&!busy&&!speakingNow()){convoStop('Voice conversation ended: I did not hear anything for a while. Tap the mic to start again.');return}continue}
     cEmpty=0;
     if(END_CONVO.test(text.trim())){add('u',text);convoStop();return}
-    send(text,true);
-    await convoWait()}}
-async function convoWait(){
-  await until(()=>busy||!convo,3000);                  /* the request has started */
-  await until(()=>!busy||!convo,240000);               /* the reply is written (an approval card can hold it) */
-  await sleep(700);
-  await until(()=>!speakingNow()||!convo,180000);      /* ...and fully spoken */
-  await sleep(450)}
+    send(text,true)}}                                   /* no waiting for the reply: straight back to listening */
 function convoTurn(){return new Promise(resolve=>{
   const type=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t))||'';
   const chunks=[];let r;try{r=new MediaRecorder(cStream,type?{mimeType:type}:undefined)}catch(e){convoStop('This browser cannot record audio here. Try Safari.');resolve(null);return}
-  cRec=r;let heard=false,loudMs=0,lastLoud=Date.now(),t0=Date.now(),floor=null,cancelled=false,buf=cAn?new Uint8Array(cAn.fftSize):null;
+  cRec=r;let heard=false,loudMs=0,lastLoud=Date.now(),t0=Date.now(),floor=null,cancelled=false,deferred=false,bargeMs=0,buf=cAn?new Uint8Array(cAn.fftSize):null;
   cCancel=()=>{cancelled=true;try{r.stop()}catch(e){}};
   caption('Listening…');
   r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
   r.onstop=async()=>{clearInterval(timer);cRec=null;cCancel=null;
     if(cancelled||!convo){resolve(null);return}
+    if(deferred){await until(()=>!speakingNow()||!convo,180000);await sleep(500);resolve(undefined);return}   /* it was speaking: wait, then listen again (not counted as silence) */
     if(!heard||loudMs<300){resolve('');return}                    /* nothing, or just a bump */
     caption('Transcribing…');
     try{const blob=new Blob(chunks,{type:r.mimeType||type||'audio/mp4'});
@@ -654,8 +650,14 @@ function convoTurn(){return new Promise(resolve=>{
   const timer=setInterval(()=>{const now=Date.now();let lvl=0;
     if(cAn){cAn.getByteTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;s+=v*v}lvl=Math.sqrt(s/buf.length)}
     if(floor===null)floor=lvl;else if(!heard)floor=floor*.9+lvl*.1;
-    if(lvl>Math.max(.025,floor*2.5)){heard=true;lastLoud=now;loudMs+=100}
-    if(heard&&now-lastLoud>1200){try{r.stop()}catch(e){}}      /* ~1.2 s of quiet ends your turn */
+    const talking=speakingNow();
+    if(talking&&!heard){
+      /* Jhacvis is speaking. On a phone/iPad the browser cancels its echo, so a clearly louder voice over it is you: cut in. */
+      if(meRemote&&lvl>Math.max(.07,floor*5)){bargeMs+=100;if(bargeMs>=400){vStop();aQueue.length=0;heard=true;loudMs=bargeMs;lastLoud=now}}else bargeMs=0;
+      if(!heard){deferred=true;try{r.stop()}catch(e){}return}   /* not you: skip this take, listen again once it has finished */
+    }
+    if(!talking&&lvl>Math.max(.025,floor*2.5)||heard&&lvl>Math.max(.025,floor*2.5)){heard=true;lastLoud=now;loudMs+=100}
+    if(heard&&now-lastLoud>900){try{r.stop()}catch(e){}}      /* ~0.9 s of quiet ends your turn */
     else if(!heard&&now-t0>9000){try{r.stop()}catch(e){}}
     else if(now-t0>30000){try{r.stop()}catch(e){}}},100);
   r.start()})}

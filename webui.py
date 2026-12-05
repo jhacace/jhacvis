@@ -538,6 +538,7 @@ async def _speech_watch() -> None:
 @contextlib.asynccontextmanager
 async def _lifespan(_app):
     task = asyncio.get_running_loop().create_task(_speech_watch())
+    asyncio.get_running_loop().run_in_executor(None, lambda: __import__("voice"))  # loads the voice engine and measures Fish now, not on the first reply
     try:
         yield
     finally:
@@ -970,7 +971,7 @@ async def tts(request):
     if not text:
         return JSONResponse({"error": "nothing to say"}, status_code=400)
     import voice
-    if not voice.fish_enabled():
+    if not voice.fish_enabled() or not voice.fish_fast():   # a slow Fish queue: the page uses the device's own instant voice
         return JSONResponse({"error": "no server voice"}, status_code=404)
     try:
         path = await asyncio.to_thread(voice._fish_audio, voice._speakable(text))
