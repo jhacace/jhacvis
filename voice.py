@@ -299,7 +299,7 @@ def _partial_caption(pcm, on_partial, state: dict) -> None:
         state["inflight"] = False
 
 
-def listen_utterance(stop: threading.Event | None = None, on_partial=None, on_ready=None) -> Path | None:
+def listen_utterance(stop: threading.Event | None = None, on_partial=None, on_ready=None, on_blocked=None) -> Path | None:
     """Block until one spoken utterance is captured (auto start/stop); returns wav path.
     on_partial(text): live captions while you are still talking (local Whisper, ~every second).
     While Jhacvis speaks the mic is deaf, unless JHACVIS_BARGE_IN=1 (headphones): then talking over it
@@ -310,6 +310,7 @@ def listen_utterance(stop: threading.Event | None = None, on_partial=None, on_re
     ep, buf, pre = Endpointer(), [], []
     cap = {"inflight": False, "cancel": False}
     last_cap = 0.0
+    heard_any, zeros = False, 0
     try:
         while not (stop and stop.is_set()):
             raw = proc.stdout.read(FRAME * 2)
@@ -318,6 +319,14 @@ def listen_utterance(stop: threading.Event | None = None, on_partial=None, on_re
             if on_ready:  # the mic is really open now (the first audio arrived): safe to say "listening"
                 on_ready(); on_ready = None
             frame = np.frombuffer(raw, dtype=np.int16)
+            if not heard_any:  # a working mic always has a little noise; exact digital silence means macOS is blocking it
+                if frame.any():
+                    heard_any = True
+                else:
+                    zeros += 1
+                    if zeros >= 40 and on_blocked:  # ~1.2 s of nothing
+                        on_blocked()
+                        return None
             talking = _speaking()
             if talking and not BARGE_IN:  # drop audio while we talk
                 ep = Endpointer(); buf, pre = [], []
@@ -550,3 +559,14 @@ class SentenceSpeaker:
             self.buf += full_text[spoken:]
         self._drain(True)
         self.reset()
+
+
+def probe_mic(seconds: float = 1.2) -> bool:
+    """True if the Mac microphone delivers real sound to THIS process. A login job that macOS has not allowed to use the mic
+    gets exact digital silence, which is what this detects."""
+    try:
+        out = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", mic(), "-t", str(seconds),
+                              "-ac", "1", "-ar", str(SR), "-f", "s16le", "-"], capture_output=True, timeout=15).stdout
+    except Exception:  # noqa: BLE001
+        return False
+    return bool(np.frombuffer(out, dtype=np.int16).any()) if out else False

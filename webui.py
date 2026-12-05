@@ -426,7 +426,10 @@ class Hub:
             caption = lambda t: loop.call_soon_threadsafe(self.emit, {"type": "caption", "text": t})  # noqa: E731
             try:
                 ready = lambda: loop.call_soon_threadsafe(lambda: (self.emit({"type": "caption", "text": ""}), self.emit({"type": "listening", "on": True})))  # noqa: E731
-                wav = await asyncio.to_thread(voice.listen_utterance, stop, caption, ready)
+                def blocked():
+                    _mic_ok[0] = False
+                    loop.call_soon_threadsafe(self.emit, {"type": "mic_blocked"})
+                wav = await asyncio.to_thread(voice.listen_utterance, stop, caption, ready, blocked)
             finally:
                 timer.cancel()
             if self._cancelled:  # you tapped the mic again: stop listening, send nothing
@@ -849,12 +852,26 @@ async def route_endpoint(request):
     return JSONResponse(res, status_code=200 if res["ok"] else 400)
 
 
+_mic_ok: list = [None]  # None = not checked yet; True/False once probed
+
+
+def _probe_mic_bg() -> None:
+    try:
+        import voice
+        _mic_ok[0] = voice.probe_mic()
+    except Exception:  # noqa: BLE001
+        _mic_ok[0] = False
+
+
 async def me(request):
     if (err := _guard(request)):
         return err
     i = request.state.ident
     import voice
-    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled()})
+    if _mic_ok[0] is None and not i["remote"]:
+        _mic_ok[0] = True  # optimistic until the probe answers (a few seconds)
+        threading.Thread(target=_probe_mic_bg, daemon=True).start()
+    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled(), "mic_ok": _mic_ok[0]})
 
 
 async def tts(request):

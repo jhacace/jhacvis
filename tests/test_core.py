@@ -530,6 +530,7 @@ class RealtimeVoiceTests(unittest.TestCase):
         self.assertIn("code omitted", spoken)
 
     def test_barge_in_threshold_is_higher_while_jhacvis_talks(self):
+        import threading
         import numpy as np
         def starts(boost):
             ep = voice.Endpointer(); ep.boost = boost
@@ -912,6 +913,28 @@ class SpotifyEndpointTests(unittest.TestCase):
 
 
 class TapToStopMicTests(unittest.TestCase):
+    def test_silent_mic_is_detected_as_blocked(self):
+        import threading
+        import numpy as np
+        from unittest import mock
+        import voice
+        zero = np.zeros(voice.FRAME, dtype=np.int16).tobytes()
+
+        class P:
+            class stdout:
+                @staticmethod
+                def read(n): return zero[:n]
+            def kill(self): pass
+            def terminate(self): pass
+            def wait(self, *a): pass
+            def poll(self): return None
+        hit = []
+        with mock.patch.object(voice.subprocess, "Popen", lambda *a, **k: P()):
+            res = voice.listen_utterance(threading.Event(), None, None, lambda: hit.append(1))
+        self.assertIsNone(res)
+        self.assertEqual(hit, [1])
+
+
     def test_tapping_the_mic_again_stops_listening_and_sends_nothing(self):
         import asyncio
         from unittest import mock
@@ -923,7 +946,7 @@ class TapToStopMicTests(unittest.TestCase):
         asked = []
         hub.ask = lambda *a, **k: asked.append(a)
 
-        def fake_listen(stop, caption, ready):
+        def fake_listen(stop, caption, ready, blocked=None):
             ready()
             stop.wait(5)          # the mic stays open until it is told to stop
             return None

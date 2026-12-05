@@ -427,6 +427,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='delta'){live(ev.text);vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
     else if(ev.type==='hush'){vMuted=true;vStop()}
+    else if(ev.type==='mic_blocked'){serverMic=false;caption('');if(SR&&!rec){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');phoneTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
     else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
@@ -441,13 +442,13 @@ $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value=''
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
 addEventListener('keydown',e=>{if(e.key==='/'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
-$('#talk').onclick=()=>{if(meRemote)phoneTalk();else if(listening||micStarting)post('/api/listen');else if(!busy){micStarting=true;post('/api/listen').finally(()=>setTimeout(()=>{micStarting=false},1500))}};
+$('#talk').onclick=()=>{if(meRemote||(!serverMic&&SR))phoneTalk();else if(listening||micStarting)post('/api/listen');else if(!busy){micStarting=true;post('/api/listen').finally(()=>setTimeout(()=>{micStarting=false},1500))}};
 $('#stop').onclick=()=>{vStop();post('/api/stop')};
 $('#stop2').onclick=()=>{vStop();post('/api/stop')};
 /* ---- Voice on THIS device: talk with its microphone, hear Jhacvis from its speaker (iPhone, iPad, any browser) ----
    On the Mac itself the Talk button and speaker switch still use the Mac's microphone and speakers. */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
-let rec=null,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
+let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
 const wantVoice=()=>forced||(meRemote&&$('#speak').checked);
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
 function cleanSpeech(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted. ').replace(/\(?https?:\/\/\S+/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/[*_`#>|]/g,'').replace(/\s+/g,' ').trim()}
@@ -746,7 +747,7 @@ fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.lo
   meRemote=!!m.remote;const so=$('#signout');so.hidden=false;so.onclick=signOut;
   const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
   const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
-  serverVoice=!!m.voice_server;
+  serverVoice=!!m.voice_server;serverMic=m.mic_ok!==false;
   if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
 spLoad();setInterval(spLoad,5000);
 renderNeeds();renderOps();sync();connect();loadState();loadDevices();setInterval(loadDevices,30000);loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();
