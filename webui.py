@@ -179,7 +179,9 @@ def _ts_hosts() -> set[str]:
                     break
             except (ValueError, KeyError, TypeError):
                 continue
-        _ts_cache = names
+        if names:  # never cache an empty result (Tailscale may simply not be up yet)
+            _ts_cache = names
+        return names
     return _ts_cache
 
 
