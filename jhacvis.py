@@ -277,11 +277,11 @@ async def main() -> None:
                 convo.append(("assistant", "\n".join(said)))
             elif failure:
                 if fallback.enabled():
-                    print(f"\n[Claude unavailable ({str(failure)[:60]}): answering with the Gemini backup, chat only]")
+                    print(f"\n[Claude unavailable ({str(failure)[:60]}): answering with a backup AI, chat only]")
                     policy.audit("gemini_fallback", "READ", "fallback", {"reason": str(failure)[:80]}, "repl")
                     try:
                         answer = await asyncio.to_thread(fallback.reply, convo_before, prompt)
-                        print(f"\njhacvis (backup)> {answer}")
+                        print(f"\njhacvis (backup: {fallback.last_label})> {answer}")
                         convo.append(("assistant", answer))
                         if VOICE_MODE:
                             voice.say_queued(answer)

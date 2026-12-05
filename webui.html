@@ -414,7 +414,7 @@ let liveEl=null;
 function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';log.append(liveEl)}liveEl.dataset.raw+=t;liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
 function removeLive(){if(liveEl){liveEl.remove();liveEl=null}}
 function caption(t){const c=$('#caption');c.style.display=t?'block':'none';c.textContent=t?'🎙 '+t:''}
-function add(kind,text,via){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · GEMINI (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
+function add(kind,text,via,by){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
   m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
@@ -441,14 +441,14 @@ function connect(){const es=new EventSource('/api/events');
   es.onmessage=e=>{const ev=JSON.parse(e.data);
     if(ev.scope==='mac'&&meRemote)return;                       /* the Mac's mic and voice are not this device's */
     const mine=ev.cid===CID||(!ev.cid&&!meRemote);               /* a reply or route for a request this page made (or the Mac's own mic) */
-    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via));exchanges=ev.items.filter(i=>i.type==='user').length}
+    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via,i.by));exchanges=ev.items.filter(i=>i.type==='user').length}
     else if(ev.type==='user'){caption('');vUser();add('u',ev.text);exchanges++}
     else if(ev.type==='delta'){live(ev.text);if(mine)vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
     else if(ev.type==='hush'){vMuted=true;vStop()}
     else if(ev.type==='speaking'){macSpeaking=!!ev.on}
     else if(ev.type==='mic_blocked'){serverMic=false;caption('');if((SR||canRecord())&&!rec&&!convo){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');micTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
-    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);if(mine)vAssistant(ev.text)}
+    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via,ev.by);if(mine)vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
@@ -650,7 +650,7 @@ async function loadSys(){
   renderCore();renderAlerts();sync()}
 function renderCore(){if(!lastState&&!sysd)return;const L=$('#csl');L.replaceChildren();
   const it=(a,b)=>{const x=el('div','cs');x.append(el('em','',a),el('b','',b));L.append(x)};
-  it('Brain','Claude · online');it('Voice',sysd?sysd.voice.replace(' (free)',''):'–');it('Memory',lastState?lastState.memory.length+' saved':'–');
+  it('Brain','Claude · online');it('Backup',sysd&&sysd.backups&&sysd.backups.length?sysd.backups.length+' ready':'none');it('Voice',sysd?sysd.voice.replace(' (free)',''):'–');it('Memory',lastState?lastState.memory.length+' saved':'–');
   it('Schedules',sysd?sysd.jobs+' loaded':'–');it('Mic',sysd?sysd.mic:'–');it('Approvals','always asks')}
 function renderAlerts(){const A=$('#alerts');A.replaceChildren();const list=[];
   if(sysd){if(sysd.disk>85)list.push(['bad','Disk almost full',sysd.disk+'% used']);if(sysd.cpu>90)list.push(['','CPU load high',sysd.cpu+'%']);

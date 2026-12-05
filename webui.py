@@ -335,17 +335,17 @@ class Hub:
         return turns[:-1]
 
     async def _backup(self, text: str, speak: bool, reason: str) -> bool:
-        """Claude failed before saying anything: answer with the Gemini backup (chat only). True if it answered."""
+        """Claude failed before saying anything: answer with the first working backup AI (chat only). True if it answered."""
         if not fallback.enabled():
             return False
         prior = self._transcript()
-        policy.audit("gemini_fallback", "READ", "fallback", {"reason": reason[:80]}, "web")
+        policy.audit("backup_ai_fallback", "READ", "fallback", {"reason": reason[:80]}, "web")
         try:
             answer = await asyncio.to_thread(fallback.reply, prior, text)
         except fallback.GeminiError as e:
-            self.emit({"type": "error", "text": f"Claude is unavailable ({reason[:60]}) and the Gemini backup failed: {e}"})
+            self.emit({"type": "error", "text": f"Claude is unavailable ({reason[:60]}) and the backup AIs failed: {e}"})
             return True
-        self.emit({"type": "assistant", "text": answer, "via": "gemini"})
+        self.emit({"type": "assistant", "text": answer, "via": "gemini", "by": fallback.last_label or "backup AI"})
         if speak:
             _speak(answer, self.convo)
         return True
@@ -1075,6 +1075,7 @@ def _sys() -> dict:
     return {"cpu": round(cpu, 1), "mem": None if mem is None else round(mem, 1),
             "disk": round(du.used / du.total * 100, 1), "batt": batt, "procs": procs[:5],
             "voice": "Fish Audio (free)" if voice.fish_enabled() else "macOS " + voice.VOICE,
+            "backups": [fallback.COMPAT[n][0] if n in fallback.COMPAT else n.capitalize() for n in fallback.providers()],
             "uptime": int(time.time() - STARTED), "jobs": jobs, "mic": os.environ.get("JHACVIS_MIC", ":default"),
             "host_uptime": _host_uptime()}
 

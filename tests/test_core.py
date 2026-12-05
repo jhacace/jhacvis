@@ -628,6 +628,81 @@ class BackupAITests(unittest.TestCase):
                     self.assertIn(str(code), str(cm.exception))
 
 
+class BackupChainTests(unittest.TestCase):
+    def env(self, **kw):
+        import os
+        from unittest import mock
+        return mock.patch.dict(os.environ, kw, clear=True)
+
+    def test_only_providers_with_keys_are_used_and_in_order(self):
+        import fallback
+        with self.env(GROQ_API_KEY="g", GEMINI_API_KEY="m"):
+            self.assertEqual(fallback.providers(), ["gemini", "groq"])
+        with self.env(GROQ_API_KEY="g", JHACVIS_FALLBACKS="groq,gemini"):
+            self.assertEqual(fallback.providers(), ["groq"])           # gemini has no key
+        with self.env():
+            self.assertFalse(fallback.enabled())
+        with self.env(GROQ_API_KEY="g", JHACVIS_FALLBACK="off"):
+            self.assertFalse(fallback.enabled())
+
+    def test_chatgpt_is_paid_so_it_needs_an_explicit_yes(self):
+        import fallback
+        with self.env(OPENAI_API_KEY="o"):
+            self.assertEqual(fallback.providers(), [])
+        with self.env(OPENAI_API_KEY="o", JHACVIS_ALLOW_PAID_AI="1"):
+            self.assertEqual(fallback.providers(), ["openai"])
+
+    def test_falls_through_to_the_next_backup_and_reports_who_answered(self):
+        from unittest import mock
+        import fallback
+
+        class R:
+            def __init__(self, code, body=None): self.status_code, self._b = code, body or {}
+            def json(self): return self._b
+        calls = []
+
+        def fake_post(url, **kw):
+            calls.append(url)
+            if "googleapis" in url:
+                return R(429)
+            return R(200, {"choices": [{"message": {"content": "from groq"}}]})
+        with self.env(GEMINI_API_KEY="SECRETG", GROQ_API_KEY="SECRETQ"), mock.patch("httpx.post", fake_post):
+            label, ans = fallback.reply_with([("user", "a")], "b")
+        self.assertEqual((label, ans), ("Groq · gpt-oss", "from groq"))
+        self.assertEqual(len(calls), 2)
+
+    def test_when_all_fail_the_message_lists_them_without_any_key(self):
+        from unittest import mock
+        import fallback
+
+        class R:
+            status_code = 429
+            def json(self): return {}
+        with self.env(GEMINI_API_KEY="SECRETG", GROQ_API_KEY="SECRETQ"), mock.patch("httpx.post", lambda *a, **k: R()):
+            with self.assertRaises(fallback.GeminiError) as cm:
+                fallback.reply([], "x")
+        msg = str(cm.exception)
+        self.assertIn("gemini", msg)
+        self.assertIn("groq", msg)
+        self.assertNotIn("SECRET", msg)
+
+    def test_openai_compatible_request_carries_only_recent_chat(self):
+        from unittest import mock
+        import fallback
+
+        class R:
+            status_code = 200
+            def json(self): return {"choices": [{"message": {"content": "ok"}}]}
+        hist = [("user" if i % 2 == 0 else "assistant", f"msg{i}") for i in range(30)]
+        with self.env(GROQ_API_KEY="k"), mock.patch("httpx.post", return_value=R()) as post:
+            fallback.reply(hist, "new question")
+        sent = post.call_args.kwargs["json"]["messages"]
+        self.assertEqual(sent[0]["role"], "system")
+        self.assertEqual(sent[-1]["content"], "new question")
+        self.assertLessEqual(len(sent), fallback.MAX_TURNS + 2)
+        self.assertNotIn("msg0", str(sent))
+
+
 class StreamingAndBackupHubTests(unittest.TestCase):
     def setUp(self):
         import webui
