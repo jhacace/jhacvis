@@ -90,7 +90,18 @@ def _speakable(text: str) -> str:
 # Fish Audio TTS: opt-in. Needs FISH_API_KEY and JHACVIS_FISH_VOICE (a voice/model id from your Fish
 # library). Everything Jhacvis says is sent to Fish Audio, so it is off unless both are set.
 # JHACVIS_TTS=local forces macOS `say`. Any Fish failure falls back to `say`.
-FISH_MODEL = os.environ.get("JHACVIS_FISH_MODEL", "s3-pro")
+# Free only: the default is Fish's free developer model, and any model that isn't a "-free" one is
+# ignored (so a stray env var can't start billing you). Set JHACVIS_FISH_ALLOW_PAID=1 to opt out.
+FISH_FREE_MODEL = "s3-pro-free"
+
+
+def fish_model() -> str:
+    m = os.environ.get("JHACVIS_FISH_MODEL", FISH_FREE_MODEL)
+    if m.endswith("-free") or os.environ.get("JHACVIS_FISH_ALLOW_PAID") == "1":
+        return m
+    return FISH_FREE_MODEL
+
+
 FISH_SPEED = float(os.environ.get("JHACVIS_FISH_SPEED", "1.0"))
 
 
@@ -104,7 +115,7 @@ def _fish_audio(text: str) -> Path:
 
     r = httpx.post(
         "https://api.fish.audio/v1/tts",
-        headers={"Authorization": f"Bearer {os.environ['FISH_API_KEY']}", "model": FISH_MODEL},
+        headers={"Authorization": f"Bearer {os.environ['FISH_API_KEY']}", "model": fish_model()},
         json={"text": text, "reference_id": os.environ["JHACVIS_FISH_VOICE"], "format": "mp3",
               "latency": "balanced", "prosody": {"speed": FISH_SPEED}},
         timeout=30,

@@ -202,6 +202,18 @@ class VoiceTests(unittest.TestCase):
                 voice._reap(p)
                 self.assertFalse(tmp.exists())
 
+    def test_fish_free_only(self):
+        import os
+        from unittest import mock
+        with mock.patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(voice.fish_model(), "s3-pro-free")
+        with mock.patch.dict(os.environ, {"JHACVIS_FISH_MODEL": "s3-pro"}, clear=True):
+            self.assertEqual(voice.fish_model(), "s3-pro-free")  # paid model ignored
+        with mock.patch.dict(os.environ, {"JHACVIS_FISH_MODEL": "drama-3"}, clear=True):
+            self.assertEqual(voice.fish_model(), "s3-pro-free")
+        with mock.patch.dict(os.environ, {"JHACVIS_FISH_MODEL": "s3-pro", "JHACVIS_FISH_ALLOW_PAID": "1"}, clear=True):
+            self.assertEqual(voice.fish_model(), "s3-pro")
+
     def test_wake_tolerates_mishearings(self):
         for heard in ("Jackvis, what's up?", "hey jacvis, what's up?", "Jhackvis. what's up?", "Jarvis, what's up?",
                       "ok jack vis, what's up?", "Javis, what's up?", "hey Hackvis, what's up?"):
