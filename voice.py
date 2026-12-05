@@ -38,6 +38,7 @@ def record_until_enter() -> Path | None:
     return wav
 
 
+STT_HINT = "Hey Jhacvis, what's on my calendar?"  # biases Whisper toward spelling the wake word as-is
 GROQ_MODEL = os.environ.get("JHACVIS_GROQ_MODEL", "whisper-large-v3-turbo")
 
 
@@ -49,7 +50,8 @@ def _transcribe_groq(wav: Path) -> str:
             "https://api.groq.com/openai/v1/audio/transcriptions",
             headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
             files={"file": (wav.name, f, "audio/wav")},
-            data={"model": GROQ_MODEL, "language": "en", "response_format": "json"},
+            data={"model": GROQ_MODEL, "language": "en", "response_format": "json",
+                  "prompt": STT_HINT},
             timeout=30,
         )
     r.raise_for_status()
@@ -59,7 +61,8 @@ def _transcribe_groq(wav: Path) -> str:
 def _transcribe_local(wav: Path) -> str:
     import mlx_whisper  # lazy: first call downloads the model and takes a few seconds
 
-    result = mlx_whisper.transcribe(str(wav), path_or_hf_repo=WHISPER_MODEL, language="en")
+    result = mlx_whisper.transcribe(str(wav), path_or_hf_repo=WHISPER_MODEL, language="en",
+                                   initial_prompt=STT_HINT)
     return result["text"].strip()
 
 
@@ -103,6 +106,7 @@ def stop_speaking() -> None:
 # ---------------------------------------------------------------- hands-free layer
 import queue
 import threading
+from difflib import SequenceMatcher
 
 import numpy as np
 
@@ -186,12 +190,36 @@ def listen_utterance(stop: threading.Event | None = None) -> Path | None:
     return None
 
 
+WAKE_ALIASES = tuple(a for a in os.environ.get("JHACVIS_WAKE_ALIASES", "jarvis").lower().split(",") if a)
+WAKE_FUZZ = float(os.environ.get("JHACVIS_WAKE_FUZZ", "0.78"))  # 0..1 similarity; higher = stricter
+_GREET = r"(?:(?:hey|hi|ok|okay|yo)[\s,]+)?"
+
+
+def _is_wake(token: str) -> bool:
+    tok = re.sub(r"[^a-z]", "", token.lower())
+    if not tok:
+        return False
+    return any(tok == w or SequenceMatcher(None, w, tok).ratio() >= WAKE_FUZZ for w in (WAKE, *WAKE_ALIASES))
+
+
+def _wake_prefix(t: str) -> int | None:
+    """Length of the opening wake phrase in t, tolerating Whisper mishearings and split words
+    ("jack vis"). Only the first one or two words are considered, so mid-sentence mentions never match."""
+    g = re.match(_GREET, t, re.I)
+    start = g.end() if g else 0
+    words = list(re.finditer(r"\S+", t[start:]))
+    for n in (1, 2):  # one word, then two words joined
+        if len(words) >= n and _is_wake("".join(w.group() for w in words[:n])):
+            return start + words[n - 1].end()
+    return None
+
+
 def strip_wake(text: str, last_reply_at: float) -> str | None:
     """Return the command if the text is addressed to Jhacvis (wake word or inside the conversation window)."""
     t = text.strip()
-    m = re.match(rf"^(?:(?:hey|hi|ok|okay|yo)[\s,]+)?{re.escape(WAKE)}\b[\s,.:;!?-]*", t, re.I)
-    if m:  # wake word must OPEN the sentence; mentions mid-sentence don't count
-        return t[m.end():] or "yes?"
+    end = _wake_prefix(t)
+    if end is not None:  # wake word must OPEN the sentence; mentions mid-sentence don't count
+        return t[end:].lstrip(" \t,.:;!?-") or "yes?"
     if time.time() - last_reply_at < CONVO_WINDOW and len(t) > 2:
         return t
     return None

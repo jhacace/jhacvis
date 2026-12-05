@@ -180,6 +180,17 @@ class VoiceTests(unittest.TestCase):
         self.assertIsNone(voice.strip_wake("tell me about jhacvis the movie from last night ok", 0))
         self.assertIsNone(voice.strip_wake("random chatter", 0))
 
+    def test_wake_tolerates_mishearings(self):
+        for heard in ("Jackvis, what's up?", "hey jacvis, what's up?", "Jhackvis. what's up?", "Jarvis, what's up?",
+                      "ok jack vis, what's up?", "Javis, what's up?", "hey Hackvis, what's up?"):
+            self.assertEqual(voice.strip_wake(heard, 0), "what's up?", heard)
+        self.assertEqual(voice.strip_wake("jackvis", 0), "yes?")
+
+    def test_wake_false_positives(self):
+        for heard in ("just tell me the time", "jack is here", "service is down", "chances are good",
+                      "gervais said hi", "what did jackvis say", "has this shipped", "jealous much"):
+            self.assertIsNone(voice.strip_wake(heard, 0), heard)
+
 
 class ProactiveTests(unittest.TestCase):
     def test_quiet_hours(self):

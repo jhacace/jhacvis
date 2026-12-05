@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (21 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (23 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -52,7 +52,7 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 6. **Permissions** (see Layer 4), then try `.venv/bin/python menubar.py` and press Ctrl+Option+Space, and `.venv/bin/python jhacvis.py --hands-free`.
 
 ### Needs your input on a real mic
-- Tune the loudness threshold in `Endpointer` (`max(floor*3, 350)`) and check that Whisper hears "Jhacvis" reliably. Mishearings of the wake word are not handled.
+- Tune the loudness threshold in `Endpointer` (`max(floor*3, 350)`) and check that Whisper hears "Jhacvis" reliably. Mishearings are now tolerated (fuzzy match, split words like "jack vis", alias "jarvis", Whisper spelling hint); real-mic accuracy is untested. Tune with `JHACVIS_WAKE_FUZZ` (default 0.78, higher = stricter) and `JHACVIS_WAKE_ALIASES` (comma list).
 
 ### Layer 4: Mac presence (built; GUI and hotkey untested by hand)
 - Tested live: `Brain` answers; `get_frontmost_app` ran without a prompt; `do_open_url` raised one approval and was denied, nothing opened. Unit-tested: tiers, AppleScript quoting, key parsing, http(s)-only URLs, approval gate (Always never applies to outward actions).
