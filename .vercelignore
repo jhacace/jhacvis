@@ -1,0 +1,13 @@
+# Only public/ is a website. Keep everything private or irrelevant out of any `vercel` CLI upload.
+.venv
+memory
+logs
+briefs
+state
+.env
+*.wav
+*.py
+tests
+launchd
+install_schedule.sh
+__pycache__
