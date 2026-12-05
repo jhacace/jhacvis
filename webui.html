@@ -60,8 +60,16 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .al.bad{border-color:rgba(255,77,94,.55);background:rgba(90,15,25,.3)}.al.info{border-color:var(--line);background:rgba(30,90,180,.15)}
 .al b{color:#fff;font-weight:600;display:block}.al span{color:#b5cde8;font-size:11.5px}
 /* center */
+#stage{flex:1;position:relative;min-height:260px;overflow:hidden}
+#orb{position:absolute;inset:0;width:100%;height:100%}
+#cs{position:absolute;left:14px;top:44px;display:flex;flex-direction:column;gap:7px;z-index:2;max-width:210px}
+#cs h3{margin:0 0 3px;font:700 20px var(--sans);color:#fff;letter-spacing:.04em;text-shadow:0 0 14px var(--cy)}#cs h3+div{font:10px var(--mono);color:var(--cy);letter-spacing:.2em;margin-bottom:5px}
 .cs{display:flex;gap:9px;align-items:center;padding:6px 9px;border:1px solid var(--line);border-radius:8px;background:rgba(10,40,90,.35);font-size:11.5px}
 .cs em{font-style:normal;color:#b5cde8;flex:1}.cs b{font:600 11px var(--mono);color:var(--cy2);text-align:right}
+#title{position:absolute;left:0;right:0;top:46%;transform:translateY(-50%);text-align:center;pointer-events:none;z-index:2}
+#title h1{margin:0;font:800 clamp(30px,4.4vw,56px) var(--sans);letter-spacing:.06em;color:#fff;text-shadow:0 0 20px var(--cy),0 0 50px var(--bl)}
+#title p{margin:2px 0 0;font:700 clamp(14px,1.8vw,22px) var(--sans);letter-spacing:.3em;color:var(--cy2);text-shadow:0 0 14px var(--bl)}
+#title small{display:block;margin-top:6px;font:10px var(--mono);letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
 #core{height:158px;flex:none;display:flex;flex-direction:row;gap:16px;align-items:center;padding:12px 18px}
 #core .l{flex:1;min-width:0;text-align:center}#core h2{margin:0;font:700 17px var(--mono);letter-spacing:.22em;color:#fff;text-shadow:0 0 12px var(--cy)}
 #core .l small{display:block;font:700 11px var(--mono);letter-spacing:.3em;color:var(--cy);margin:2px 0 4px}
@@ -142,12 +150,14 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   </div>
 
   <div class="col" id="center">
-    <div class="panel" style="flex:1"><div class="ph"><i>›_</i>Command console<small id="exc">0 exchanges</small></div>
-      <div id="log"></div>
-      <form id="cmd"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="send" type="submit" title="Send">➤</button></form></div>
+    <div class="panel" id="stage">
+      <canvas id="orb"></canvas>
+      <div id="cs"><h3>CORE STATUS</h3><div id="csd">DIAGNOSTICS</div><div id="csl"></div></div>
+      <div id="title"><h1>JHACVIS</h1><small id="tsub">awaiting instruction</small></div>
+    </div>
     <div class="panel" id="core">
       <div class="mk2">J</div>
-      <div class="l"><h2>J.H.A.C.V.I.S AI CORE</h2><small id="corest">STANDBY</small><canvas id="wave"></canvas><div class="sub" id="corehint">Tap the mic below, or type in the console.</div></div>
+      <div class="l"><h2>J.H.A.C.V.I.S</h2><small id="corest">STANDBY</small><canvas id="wave"></canvas><div class="sub" id="corehint">Tap the mic below, or type in the console.</div></div>
       <div id="states">
         <div class="stt" data-s="listening"><i>◉</i>Listening</div><div class="stt" data-s="thinking"><i>◌</i>Thinking</div>
         <div class="stt" data-s="executing"><i>▸</i>Executing</div><div class="stt alert" data-s="waiting"><i>!</i>Needs you</div>
@@ -156,7 +166,9 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   </div>
 
   <div class="col" id="mid">
-    <div class="panel" style="flex:.9"><div class="ph"><i>◈</i>Core status</div><div class="pb"><div id="csl" style="display:flex;flex-direction:column;gap:7px"></div></div></div>
+    <div class="panel" style="flex:2.2"><div class="ph"><i>›_</i>Command console<small id="exc">0 exchanges</small></div>
+      <div id="log"></div>
+      <form id="cmd"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="send" type="submit" title="Send">➤</button></form></div>
     <div class="panel" style="flex:.9"><div class="ph"><i>⚙</i>Current operations<small id="opc"></small></div><div class="pb" id="ops"></div></div>
     <div class="panel" style="flex:.8"><div class="ph"><i>!</i>Needs you<small id="ndc"></small></div><div class="pb" id="needs"></div></div>
   </div>
@@ -209,6 +221,7 @@ function sync(){
   $('#syssub').textContent=m==='idle'?'online · '+(sysd?sysd.voice:'ready'):'';
   $('#corest').textContent=m==='idle'?'STANDBY':m.toUpperCase();
   $('#corehint').textContent={idle:'Tap the mic below, or type in the console.',listening:'Listening… speak now.',thinking:'Working on it…',executing:'Using your connected tools…',waiting:'Waiting for your decision.'}[m];
+  $('#tsub').textContent={idle:'awaiting instruction',listening:'listening',thinking:'thinking',executing:'executing',waiting:'needs your approval'}[m];
   document.querySelectorAll('.stt').forEach(s=>s.classList.toggle('on',s.dataset.s===({idle:'',listening:'listening',thinking:'thinking',executing:'executing',waiting:'waiting'})[m]));
   $('#send').disabled=busy;$('#talk').disabled=busy&&!listening;$('#talk').classList.toggle('live',listening);
   $('#talk').textContent=listening?'● Listening…':'🎙 Talk to Jhacvis';
@@ -308,6 +321,31 @@ async function loadState(){
   s.audit.forEach(a=>{const r=el('div','li');r.append(el('span','tag '+a.decision,a.decision.replace('user-','')),document.createTextNode(a.tool.split('__').pop().replace(/_/g,' ')+'  '),el('span','mute',a.t.slice(11,16)));A.append(r)});
   renderCore();renderAlerts()}
 
+/* ---- orb ---- */
+const cv=$('#orb'),cx=cv.getContext('2d');let W=0,H=0,dpr=1;
+function size(){dpr=Math.min(devicePixelRatio||1,2);const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
+const pal={idle:[55,200,255],busy:[150,235,255],alert:[255,177,61],listen:[56,232,160]};
+const GL='0123456789ABCDEF<>/\\|+-:';let ph=0,speed=1,glow=1;
+function ring(x,y,r,a0,a1,w,al,col){cx.beginPath();cx.arc(x,y,r,a0,a1);cx.lineWidth=w;cx.strokeStyle=`rgba(${col},${al})`;cx.stroke()}
+function frame(){
+  const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':(m==='idle'?'idle':'busy');
+  const tS=m==='idle'?1:m==='waiting'?1.5:3,tG=m==='idle'?1:1.45;speed+=(tS-speed)*.05;glow+=(tG-glow)*.05;ph+=.012*speed;
+  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.min(W*.5,H)*.36,col=pal[key].join(',');
+  const g=cx.createRadialGradient(x,y,0,x,y,R*2);g.addColorStop(0,`rgba(${col},${.30*glow})`);g.addColorStop(.5,`rgba(${col},${.09*glow})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.lineCap='round';
+  for(let k=0;k<2;k++){cx.save();cx.translate(x,y);cx.rotate(-.5+k*1.1+ph*.15*(k?-1:1));cx.beginPath();cx.ellipse(0,0,R*1.55,R*.5,0,0,Math.PI*2);cx.strokeStyle=k?'rgba(255,177,61,.55)':`rgba(${col},.6)`;cx.lineWidth=1.6;cx.shadowColor=k?'#ffb13d':`rgb(${col})`;cx.shadowBlur=10;cx.stroke();cx.restore()}
+  for(let i=0;i<72;i++){const a=i/72*Math.PI*2+ph*.25,l=i%6?5:11,r0=R*1.2;cx.beginPath();cx.moveTo(x+Math.cos(a)*r0,y+Math.sin(a)*r0);cx.lineTo(x+Math.cos(a)*(r0+l),y+Math.sin(a)*(r0+l));cx.strokeStyle=`rgba(${col},${i%6?.22:.6})`;cx.lineWidth=i%6?1:1.6;cx.stroke()}
+  for(let k=0;k<3;k++){const dir=k%2?-1:1,r=R*(1.04-k*.16),n=3+k;for(let i=0;i<n;i++){const a=ph*dir*(.8+k*.5)+i*(Math.PI*2/n);ring(x,y,r,a,a+Math.PI*2/n*.62,2.4-k*.4,.85-k*.15,col)}}
+  const Rg=R*.82,spin=ph*.55;cx.lineWidth=1;
+  for(let i=-3;i<=3;i++){const lat=i/4,rx=Rg*Math.sqrt(1-lat*lat);cx.beginPath();cx.ellipse(x,y+lat*Rg,rx,rx*.26,0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.38-Math.abs(lat)*.2})`;cx.stroke()}
+  for(let i=0;i<6;i++){const a=spin+i*Math.PI/6;cx.beginPath();cx.ellipse(x,y,Math.abs(Math.cos(a))*Rg,Rg,0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.2+.26*Math.abs(Math.sin(a))})`;cx.stroke()}
+  cx.beginPath();cx.arc(x,y,Rg,0,Math.PI*2);cx.strokeStyle=`rgba(${col},.65)`;cx.lineWidth=1.4;cx.stroke();
+  cx.setLineDash([1,6]);ring(x,y,R*1.34,0,Math.PI*2,1.4,.5,col);cx.setLineDash([]);
+  cx.font='8px ui-monospace,Menlo,monospace';cx.textAlign='center';cx.textBaseline='middle';const off=Math.floor(ph*3);
+  for(let i=0;i<64;i++){const a=i/64*Math.PI*2-ph*.18;cx.save();cx.translate(x+Math.cos(a)*R*1.46,y+Math.sin(a)*R*1.46);cx.rotate(a+Math.PI/2);cx.fillStyle=`rgba(${col},${.25+.35*((i+off)%7===0)})`;cx.fillText(GL[(i*7+off)%GL.length],0,0);cx.restore()}
+  for(let k=0;k<3;k++){cx.beginPath();cx.ellipse(x,y+R*1.55+k*6,R*(1.5-k*.3),R*(.2-k*.04),0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.5-k*.13})`;cx.lineWidth=1.2;cx.stroke()}
+  requestAnimationFrame(frame)}
+
 /* ---- waveform (a state indicator, not a live audio level) ---- */
 const wv=$('#wave'),wx=wv.getContext('2d');let ww=0,wh=0;
 function wsize(){const r=wv.getBoundingClientRect(),p=Math.min(devicePixelRatio||1,2);ww=r.width;wh=r.height;wv.width=ww*p;wv.height=wh*p;wx.setTransform(p,0,0,p,0,0)}
@@ -317,9 +355,9 @@ function wave(){const m=mode();amp+=((m==='listening'?.9:m==='idle'?.07:m==='wai
   for(let i=0;i<n;i++){const t=i/n,env=Math.sin(t*Math.PI),v=Math.abs(Math.sin(i*.45+wt)*.55+Math.sin(i*.17-wt*1.3)*.45)*amp*env;
     const h=Math.max(1.5,v*wh*.95);wx.fillStyle=m==='waiting'?'rgba(255,177,61,.9)':m==='listening'?'rgba(56,232,160,.9)':'rgba(70,170,255,.9)';wx.fillRect(i*5,mid-h/2,3,h)}
   requestAnimationFrame(wave)}
-function layout(){wsize()}
+function layout(){size();wsize()}
 addEventListener('resize',layout);
-requestAnimationFrame(()=>{layout();wave()});
+requestAnimationFrame(()=>{layout();frame();wave()});
 
 renderNeeds();renderOps();sync();connect();loadState();loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();
 </script></body></html>
