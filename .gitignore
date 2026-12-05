@@ -6,3 +6,4 @@ logs/
 memory/
 .env
 *.wav
+brief/
