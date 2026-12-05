@@ -116,6 +116,10 @@ WAKE = os.environ.get("JHACVIS_WAKE", "jhacvis").lower()
 CONVO_WINDOW = float(os.environ.get("JHACVIS_CONVO_WINDOW", "45"))  # seconds wake-free after a reply
 
 
+START_MIN = float(os.environ.get("JHACVIS_MIN_RMS", "120"))  # lowest loudness that can START an utterance
+KEEP_RATIO = 1.6  # once speaking, anything above floor*1.6 counts as still talking (quiet syllables, tails)
+
+
 class Endpointer:
     """Energy-based speech start/stop detection. Feed 30 ms int16 frames; returns 'start'/'end'/None.
     Adapts to ambient noise; ends an utterance after `hang` seconds of quiet."""
@@ -132,7 +136,8 @@ class Endpointer:
         rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2))) + 1e-6
         if self.floor is None:
             self.floor = rms
-        loud = rms > max(self.floor * 3.0, 350.0)
+        loud = rms > max(self.floor * 3.0, START_MIN)
+        keep = rms > self.floor * KEEP_RATIO
         if not self.speaking:
             self.floor = 0.95 * self.floor + 0.05 * rms  # track ambient only while idle
             self.speech_n = self.speech_n + 1 if loud else 0
@@ -141,7 +146,7 @@ class Endpointer:
                 return "start"
             return None
         self.total_n += 1
-        self.quiet_n = 0 if loud else self.quiet_n + 1
+        self.quiet_n = 0 if (loud or keep) else self.quiet_n + 1
         if self.quiet_n >= self.hang_n or self.total_n >= self.max_n:
             self.speaking, self.speech_n = False, 0
             return "end" if self.total_n - self.quiet_n >= self.min_n else "discard"
