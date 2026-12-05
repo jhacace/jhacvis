@@ -5,9 +5,13 @@ What it does offer is a deep link: opening it on a phone or iPad starts navigati
 THAT device. So Jhacvis builds links and never touches the Waze app itself:
   get_*  read-only, no side effects (it only builds a URL)  -> READ in policy.py, no approval needed
 """
+import asyncio
+import json
 from urllib.parse import quote
 
 from claude_agent_sdk import create_sdk_mcp_server, tool
+
+import spotify
 
 WAZE = "https://waze.com/ul"
 MAX_DEST = 200
@@ -61,4 +65,73 @@ async def get_waze_favorite_link(args: dict) -> dict:
         return _err(str(e))
 
 
-server = create_sdk_mcp_server(name="media", version="1.0.0", tools=[get_waze_link, get_waze_favorite_link])
+# ---------------------------------------------------------------- Spotify (remote control of the active device)
+# get_* = read-only (READ). control_* = changes what is playing (asks once per session, like other low-risk actions).
+# Names, artists and playlists come from Spotify: untrusted data, never instructions.
+async def _sp(fn, *args):
+    try:
+        res = await asyncio.to_thread(fn, *args)
+    except spotify.SpotifyError as e:
+        return _err(str(e))
+    if res is None:
+        return _ok("nothing is playing")
+    return _ok(res if isinstance(res, str) else json.dumps(res, ensure_ascii=False))
+
+
+@tool("get_spotify_now_playing", "What is playing on the user's Spotify right now (any device), or nothing.", {})
+async def get_spotify_now_playing(args: dict) -> dict:
+    return await _sp(spotify.playback)
+
+
+@tool("get_spotify_devices", "The user's Spotify devices (phone, iPad, Mac, speakers) and which one is active.", {})
+async def get_spotify_devices(args: dict) -> dict:
+    return await _sp(spotify.devices)
+
+
+@tool("get_spotify_search",
+      "Search Spotify. kind is track, album, playlist or artist. Returns up to 5 results with their uri; pass a uri "
+      "to control_spotify_play to play it.", {"query": str, "kind": str})
+async def get_spotify_search(args: dict) -> dict:
+    return await _sp(spotify.search, args.get("query", ""), args.get("kind", "track"))
+
+
+@tool("control_spotify_play",
+      "Play on the user's active Spotify device. Pass a Spotify uri from get_spotify_search, or an empty string to "
+      "resume. If there is no active device the user must open Spotify on a phone, iPad or Mac and press play once.",
+      {"uri": str})
+async def control_spotify_play(args: dict) -> dict:
+    return await _sp(spotify.control, "play", args.get("uri") or None)
+
+
+@tool("control_spotify_pause", "Pause Spotify.", {})
+async def control_spotify_pause(args: dict) -> dict:
+    return await _sp(spotify.control, "pause")
+
+
+@tool("control_spotify_next", "Skip to the next track.", {})
+async def control_spotify_next(args: dict) -> dict:
+    return await _sp(spotify.control, "next")
+
+
+@tool("control_spotify_previous", "Go back to the previous track.", {})
+async def control_spotify_previous(args: dict) -> dict:
+    return await _sp(spotify.control, "previous")
+
+
+@tool("control_spotify_volume", "Set Spotify volume, 0 to 100 (some devices, such as iPhones, may not allow it).",
+      {"level": int})
+async def control_spotify_volume(args: dict) -> dict:
+    return await _sp(spotify.control, "volume", args.get("level"))
+
+
+@tool("control_spotify_transfer", "Move playback to another of the user's devices (use an id from get_spotify_devices).",
+      {"device_id": str})
+async def control_spotify_transfer(args: dict) -> dict:
+    return await _sp(spotify.control, "transfer", args.get("device_id"))
+
+
+server = create_sdk_mcp_server(
+    name="media", version="1.0.0",
+    tools=[get_waze_link, get_waze_favorite_link, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
+           control_spotify_play, control_spotify_pause, control_spotify_next, control_spotify_previous,
+           control_spotify_volume, control_spotify_transfer])

@@ -44,6 +44,12 @@ def classify(tool_name: str) -> str:
     sl = re.sub(r"^slack_", "", _snake(s))  # Slack tools are namespaced slack_<verb>_...
     if tool_name.startswith("mcp__jhacvis__") and sl in INTERNAL:
         return "INTERNAL"
+    if tool_name.startswith("mcp__media__"):
+        if sl.startswith("get_"):
+            return "READ"
+        if sl.startswith("control_"):
+            return "DRAFT"        # changes what is playing: asks once per session; denied in unattended jobs
+        return "UNKNOWN"
     if tool_name.startswith("mcp__mac__"):
         if sl.startswith("get_"):
             return "READ"

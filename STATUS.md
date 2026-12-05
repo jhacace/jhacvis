@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (67 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (84 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -100,10 +100,15 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - **What is not possible (checked in Waze's docs, Dec 2026):** no public API for traffic, ETAs or navigation state (the partner SDK is closed and past end of support), nothing can control the Waze app, and its screen can't be mirrored into a web page (iOS Safari can't capture screens either). Jhacvis cannot answer "how long is my drive" from Waze.
 - Sends your rounded location to embed.waze.com when you use "My location". Waze asks that its map not be mixed with other maps' branding; it is shown alone.
 
-### Spotify (decision pending)
-- Everything via Spotify's Web API needs the **app owner to have Premium** and a free developer app (Client ID); development-mode apps allow up to 5 users. Redirect URIs may use `http://127.0.0.1:PORT` (not `localhost`) or https.
-- Plan if you have Premium: a Now Playing card that remote-controls the Spotify app on whichever device is playing (iPhone, iPad, Mac, speaker) via Spotify Connect, plus search-and-play by voice or chat. Optional in-page player (Web Playback SDK; Spotify's docs list iOS Safari as supported, with a tap required to start audio; not tested by us).
-- Without Premium: only links that open the Spotify app on the device. Not verified: whether Spotify's embedded players give full songs, and whether volume can be set on iPhones.
+### Spotify (built; needs your Client ID; not yet connected, so untested against the real service)
+- **What it is:** a "Spotify" card (album art, progress, previous/play-pause/next, volume, "play on" device picker) that remote-controls the Spotify app on whichever device is playing (iPhone, iPad, Mac, speakers) via Spotify Connect. It does not play audio itself, so the Spotify app must be open on a device. Chat/voice too: "play Bohemian Rhapsody", "pause", "volume 30", "what's playing" (see Instant lane). Needs **Premium**; uses your own subscription.
+- **Setup (you):** 1) developer.spotify.com/dashboard > Create app (free). Redirect URI exactly `http://127.0.0.1:8765/api/spotify/callback` (Spotify rejects `localhost`); tick "Web API". 2) Paste the Client ID into `SPOTIFY_CLIENT_ID` in `~/.zshenv`, open a new terminal, restart `webui.py`. 3) Open Jhacvis **on the Mac**, Actions panel > Connect Spotify, approve. Phones/iPads then just use the card (they can't start the sign-in).
+- **Safety:** PKCE sign-in (no client secret anywhere); tokens in `state/spotify_tokens.json` (0600, gitignored); sign-in return protected by a single-use state; only playback read/modify scopes (cannot touch library, playlists, follows or account); album art only from i.scdn.co; chat playback tools ask once per session (tier DRAFT) and are denied in unattended jobs.
+- **Limits (from Spotify's docs):** development-mode apps work only while the app owner has Premium, up to 5 users. Not verified: setting volume on iPhones (the volume slider appears only if the device reports it), and an in-page player (Web Playback SDK) is not built.
+
+### Instant lane (no AI used)
+- `quick.py` handles clear whole-sentence commands directly, exactly like pressing the button, with **no Claude or Gemini call and so no AI usage**: pause/play/next/previous, "volume 30", "turn it up/down", "what's playing", "play <song>" (plays the top Spotify result), "navigate home/work", "navigate to <place>". Replies are tagged "INSTANT · NO AI USED". Ambiguous single words ("next", "pause") count only when Spotify is connected; anything that is not a clear command goes to the AI as before ("play something relaxing", "what is the next meeting").
+- **What uses AI usage:** only requests that need thinking. The buttons, the Waze map and the Home/Work/Navigate controls never do. Speech-to-text uses Groq's free tier (or local Whisper) and the voice uses Fish's free tier, neither of which are Claude usage.
 
 ### Improvements
 - Better TTS than `say` (Daniel Enhanced/Premium via System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or a neural TTS service); a larger local Whisper model.

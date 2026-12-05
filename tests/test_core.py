@@ -739,5 +739,237 @@ class NavigationTests(unittest.TestCase):
         self.assertNotIn("frame-src *", csp)
         self.assertIn('href="https://waze.com/ul?favorite=home&navigate=yes"', webui.PAGE)
 
+
+class SpotifyTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        from unittest import mock
+        import spotify
+        self.sp, self.mock = spotify, mock
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.patches = [mock.patch.object(spotify, "STATE_DIR", self.tmp),
+                        mock.patch.dict(os.environ, {"SPOTIFY_CLIENT_ID": "cid123"})]
+        for p in self.patches:
+            p.start()
+        spotify._pending.clear()
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    class R:
+        def __init__(self, code=200, body=None): self.status_code, self._b = code, body if body is not None else {}
+        def json(self): return self._b
+
+    def test_login_url_uses_pkce_and_a_single_use_state(self):
+        from urllib.parse import urlparse, parse_qs
+        q = parse_qs(urlparse(self.sp.begin_login(8765)).query)
+        self.assertEqual(q["code_challenge_method"], ["S256"])
+        self.assertEqual(q["redirect_uri"], ["http://127.0.0.1:8765/api/spotify/callback"])   # loopback IP, not localhost
+        self.assertEqual(set(q["scope"][0].split()), set(self.sp.SCOPES.split()))              # playback scopes only
+        self.assertNotIn("client_secret", q)
+        state = q["state"][0]
+        with self.mock.patch("httpx.post", return_value=self.R(200, {"access_token": "AT", "refresh_token": "RT", "expires_in": 3600})) as post:
+            self.sp.finish_login("code1", state, 8765)
+        self.assertIn("code_verifier", post.call_args.kwargs["data"])
+        with self.assertRaises(self.sp.SpotifyError):                                         # replay / forged state refused
+            self.sp.finish_login("code1", state, 8765)
+        with self.assertRaises(self.sp.SpotifyError):
+            self.sp.finish_login("code1", "forged", 8765)
+        import stat
+        self.assertEqual(stat.S_IMODE((self.tmp / "spotify_tokens.json").stat().st_mode), 0o600)
+
+    def test_login_needs_a_client_id_and_state_expires(self):
+        import os, time
+        with self.mock.patch.dict(os.environ, {"SPOTIFY_CLIENT_ID": ""}):
+            with self.assertRaises(self.sp.SpotifyError):
+                self.sp.begin_login(8765)
+        from urllib.parse import urlparse, parse_qs
+        state = parse_qs(urlparse(self.sp.begin_login(8765)).query)["state"][0]
+        self.sp._pending[state]["t"] = time.time() - 9999
+        with self.assertRaises(self.sp.SpotifyError):
+            self.sp.finish_login("c", state, 8765)
+
+    def test_token_refresh_and_failure_never_leaks_tokens(self):
+        import json, time
+        (self.tmp / "spotify_tokens.json").write_text(json.dumps({"access_token": "OLD", "refresh_token": "RT", "expires_at": time.time() - 10}))
+        with self.mock.patch("httpx.post", return_value=self.R(200, {"access_token": "NEW", "expires_in": 3600})):
+            self.assertEqual(self.sp._access_token(), "NEW")
+        self.assertEqual(json.loads((self.tmp / "spotify_tokens.json").read_text())["refresh_token"], "RT")   # kept
+        (self.tmp / "spotify_tokens.json").write_text(json.dumps({"access_token": "OLD", "refresh_token": "SECRETRT", "expires_at": 0}))
+        with self.mock.patch("httpx.post", return_value=self.R(400, {"error": "invalid_grant"})):
+            with self.assertRaises(self.sp.SpotifyError) as cm:
+                self.sp._access_token()
+        self.assertNotIn("SECRETRT", str(cm.exception))
+
+    def test_control_validates_everything_before_calling_spotify(self):
+        calls = []
+        with self.mock.patch.object(self.sp, "_api", lambda *a, **k: calls.append((a, k))):
+            self.assertEqual(self.sp.control("volume", 250), "volume set to 100")
+            self.assertEqual(calls[-1][1]["params"], {"volume_percent": 100})                  # clamped
+            self.sp.control("volume", -5)
+            self.assertEqual(calls[-1][1]["params"], {"volume_percent": 0})
+            self.sp.control("play", "spotify:track:" + "a" * 22)
+            self.assertEqual(calls[-1][1]["body"], {"uris": ["spotify:track:" + "a" * 22]})
+            self.sp.control("play", "spotify:playlist:" + "b" * 22)
+            self.assertEqual(calls[-1][1]["body"], {"context_uri": "spotify:playlist:" + "b" * 22})
+            n = len(calls)
+            for bad in ("https://evil.com", "spotify:track:short", "spotify:user:" + "c" * 22):
+                with self.assertRaises(self.sp.SpotifyError):
+                    self.sp.control("play", bad)
+            for bad in ("../x", "a b", "x" * 100, ""):
+                with self.assertRaises(self.sp.SpotifyError):
+                    self.sp.control("transfer", bad)
+            with self.assertRaises(self.sp.SpotifyError):
+                self.sp.control("delete_playlist")
+            with self.assertRaises(self.sp.SpotifyError):
+                self.sp.control("volume", "loud")
+            self.assertEqual(len(calls), n)                                                    # nothing bad reached Spotify
+
+    def test_error_messages_are_helpful(self):
+        import json, time
+        (self.tmp / "spotify_tokens.json").write_text(json.dumps({"access_token": "A", "refresh_token": "R", "expires_at": time.time() + 999}))
+        cases = [(404, {"error": {"reason": "NO_ACTIVE_DEVICE"}}, "No active Spotify device"),
+                 (403, {"error": {"reason": "PREMIUM_REQUIRED"}}, "Premium"),
+                 (429, {}, "rate limit"), (401, {}, "expired"), (500, {}, "HTTP 500")]
+        for code, body, text in cases:
+            with self.mock.patch("httpx.request", return_value=self.R(code, body)):
+                with self.assertRaises(self.sp.SpotifyError) as cm:
+                    self.sp.control("pause")
+            self.assertIn(text, str(cm.exception))
+            self.assertNotIn("Bearer", str(cm.exception))
+
+    def test_playback_is_normalised_and_only_spotify_art_is_used(self):
+        payload = {"is_playing": True, "progress_ms": 1000, "device": {"id": "d1", "name": "iPhone", "type": "Smartphone", "volume_percent": 40},
+                   "item": {"name": "Song", "duration_ms": 200000, "uri": "u", "artists": [{"name": "A"}, {"name": "B"}],
+                            "album": {"name": "Alb", "images": [{"url": "https://evil.example/x.jpg"}, {"url": "https://i.scdn.co/image/abc"}]}}}
+        import json, time
+        (self.tmp / "spotify_tokens.json").write_text(json.dumps({"access_token": "A", "refresh_token": "R", "expires_at": time.time() + 999}))
+        with self.mock.patch("httpx.request", return_value=self.R(200, payload)):
+            p = self.sp.playback()
+        self.assertEqual((p["track"], p["artists"], p["art"], p["device"]["name"]), ("Song", "A, B", "https://i.scdn.co/image/abc", "iPhone"))
+        with self.mock.patch("httpx.request", return_value=self.R(204)):
+            self.assertIsNone(self.sp.playback())
+
+    def test_chat_tool_tiers(self):
+        for n in ("get_spotify_now_playing", "get_spotify_devices", "get_spotify_search"):
+            self.assertEqual(policy.classify("mcp__media__" + n), "READ")
+        for n in ("play", "pause", "next", "previous", "volume", "transfer"):
+            self.assertEqual(policy.classify("mcp__media__control_spotify_" + n), "DRAFT")   # asks once per session
+
+
+class SpotifyEndpointTests(unittest.TestCase):
+    def setUp(self):
+        import webui, spotify
+        from unittest import mock
+        from starlette.testclient import TestClient
+        self.w, self.sp, self.mock = webui, spotify, mock
+        self.base = f"http://127.0.0.1:{webui.PORT}"
+        self.c = TestClient(webui.app, base_url=self.base, follow_redirects=False)
+        self.c.get(f"/?token={webui.TOKEN}")
+        self.O = {"origin": self.base}
+
+    def test_state_needs_login(self):
+        from starlette.testclient import TestClient
+        anon = TestClient(self.w.app, base_url=self.base, follow_redirects=False)
+        self.assertEqual(anon.get("/api/spotify").status_code, 401)
+        self.assertEqual(anon.post("/api/spotify/control", json={"action": "pause"}, headers=self.O).status_code, 401)
+
+    def test_control_rejects_unknown_actions_and_foreign_origins(self):
+        self.assertEqual(self.c.post("/api/spotify/control", json={"action": "delete_everything"}, headers=self.O).status_code, 400)
+        self.assertEqual(self.c.post("/api/spotify/control", json={"action": "pause"}, headers={"origin": "http://evil.example"}).status_code, 403)
+        with self.mock.patch.object(self.sp, "control", lambda a, v=None: "paused"):
+            r = self.c.post("/api/spotify/control", json={"action": "pause"}, headers=self.O)
+        self.assertEqual(r.json()["ok"], True)
+
+    def test_callback_refuses_forged_state_and_foreign_hosts(self):
+        self.assertEqual(self.c.get("/api/spotify/callback?code=x&state=forged").status_code, 400)
+        self.assertEqual(self.c.get("/api/spotify/callback?code=x&state=forged", headers={"host": "evil.example"}).status_code, 403)
+        self.assertEqual(self.c.get("/api/spotify/callback?error=access_denied").status_code, 400)
+        with self.mock.patch.object(self.sp, "finish_login", lambda *a: None):
+            r = self.c.get("/api/spotify/callback?code=x&state=ok")
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Spotify connected", r.text)
+
+    def test_callback_error_text_is_escaped(self):
+        def boom(*a):
+            raise self.sp.SpotifyError("<script>alert(1)</script>")
+        with self.mock.patch.object(self.sp, "finish_login", boom):
+            r = self.c.get("/api/spotify/callback?code=x&state=y")
+        self.assertNotIn("<script>alert(1)", r.text)
+
+    def test_login_start_only_from_the_mac(self):
+        with self.mock.patch.object(self.sp, "begin_login", lambda port: "https://accounts.spotify.com/authorize?x=1"):
+            self.assertEqual(self.c.post("/api/spotify/login", headers=self.O).json()["url"][:8], "https://")
+        self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
+
+
+class InstantCommandTests(unittest.TestCase):
+    def test_clear_commands_are_recognised(self):
+        import quick
+        r = lambda t, c=True: quick.route(t, c)
+        self.assertEqual(r("Pause the music"), {"kind": "spotify", "action": "pause"})
+        self.assertEqual(r("hey jhacvis, please skip"), {"kind": "spotify", "action": "next"})
+        self.assertEqual(r("Next song", False), {"kind": "spotify", "action": "next"})
+        self.assertEqual(r("volume 30"), {"kind": "spotify", "action": "volume", "value": 30})
+        self.assertEqual(r("set the volume to 400")["value"], 100)
+        self.assertEqual(r("turn it down"), {"kind": "spotify", "action": "volume_rel", "value": -10})
+        self.assertEqual(r("take me home"), {"kind": "waze_fav", "value": "home"})
+        self.assertEqual(r("Navigate to 12 Oak Street!"), {"kind": "waze", "value": "12 oak street"})
+        self.assertEqual(r("play Bohemian Rhapsody"), {"kind": "spotify_search_play", "value": "bohemian rhapsody"})
+        self.assertEqual(r("what's playing?"), {"kind": "spotify_now"})
+
+    def test_normal_sentences_still_go_to_the_ai(self):
+        import quick
+        for t in ("what is the next meeting", "skip the intro of my email", "drive me crazy", "go to bed",
+                  "pause the meeting notes and summarize them", "navigate to a good coffee shop", "play it again",
+                  "play something relaxing", "can you correct my grammar: me and him goes", "next week looks busy",
+                  "I want to play with the new design", "stop the presses on that email draft", "x" * 300):
+            self.assertIsNone(quick.route(t, True), t)
+
+    def test_ambiguous_one_word_commands_need_spotify_connected(self):
+        import quick
+        for t in ("pause", "next", "play", "resume", "turn it up", "play Hello Adele", "what's playing"):
+            self.assertIsNone(quick.route(t, False), t)
+            self.assertIsNotNone(quick.route(t, True), t)
+
+    def test_run_builds_links_and_reports_errors_without_raising(self):
+        import quick, spotify
+        from unittest import mock
+        out = quick.run({"kind": "waze_fav", "value": "home"})
+        self.assertIn("(https://waze.com/ul?favorite=home&navigate=yes)", out)
+        out = quick.run({"kind": "waze", "value": "Café & Bar #1"})
+        self.assertIn("https://waze.com/ul?q=Caf%C3%A9%20%26%20Bar%20%231&navigate=yes", out)
+        with mock.patch.object(spotify, "control", side_effect=spotify.SpotifyError("No active Spotify device.")):
+            self.assertEqual(quick.run({"kind": "spotify", "action": "pause"}), "No active Spotify device.")
+        calls = []
+        with mock.patch.object(spotify, "search", lambda q, k="track": [{"name": "Song", "by": "Art", "uri": "spotify:track:" + "a" * 22, "kind": "track"}]), \
+             mock.patch.object(spotify, "control", lambda a, v=None: calls.append((a, v)) or "ok"):
+            self.assertIn("Playing **Song** by Art", quick.run({"kind": "spotify_search_play", "value": "song"}))
+        self.assertEqual(calls, [("play", "spotify:track:" + "a" * 22)])
+
+    def test_web_chat_uses_the_instant_lane_without_calling_the_ai(self):
+        import webui, spotify
+        from unittest import mock
+
+        class Boom:
+            def __init__(self, *a, **k): raise AssertionError("the AI must not be called for an instant command")
+
+        async def go():
+            hub = webui.Hub(); q = asyncio.Queue(); hub.subs.add(q)
+            with mock.patch.object(webui.jhacvis, "ClaudeSDKClient", Boom), \
+                 mock.patch.object(spotify, "status", lambda: {"configured": True, "connected": True}), \
+                 mock.patch.object(spotify, "control", lambda a, v=None: "paused"):
+                hub.ask("pause the music", False)
+                evs = []
+                while True:
+                    ev = await asyncio.wait_for(q.get(), 5); evs.append(ev)
+                    if ev["type"] == "done": break
+            return evs
+        evs = asyncio.run(go())
+        a = [e for e in evs if e["type"] == "assistant"]
+        self.assertEqual((a[0]["text"], a[0]["via"]), ("Paused.", "local"))
+        self.assertIsNone(None if not [e for e in evs if e["type"] == "error"] else 1)
+
 if __name__ == "__main__":
     unittest.main()

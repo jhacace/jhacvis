@@ -41,6 +41,8 @@ import jhacvis
 import mac_tools
 import memory_tools
 import policy
+import quick
+import spotify
 
 HOME = Path(__file__).parent
 PORT = int(os.environ.get("JHACVIS_PORT", "8765"))
@@ -411,8 +413,28 @@ class Hub:
             self.listening = False
             self.emit({"type": "listening", "on": False})
 
+    async def _quick(self, cmd: dict, speak: bool, origin: str) -> None:
+        """Instant lane: a clear music/navigation command is carried out directly, with no AI call and no AI usage."""
+        try:
+            reply = await asyncio.to_thread(quick.run, cmd)
+            policy.audit("quick_" + cmd["kind"], "DRAFT", "user-command", {"action": cmd.get("action", "")},
+                         "web-remote" if origin == "remote" else "web")
+            self.emit({"type": "assistant", "text": reply, "via": "local"})
+            if speak:
+                _speak(re.sub(r"\(https?://[^)]*\)", "", reply))
+        except Exception as e:  # noqa: BLE001
+            self.emit({"type": "error", "text": f"{type(e).__name__}: {e}"})
+        finally:
+            self.emit({"type": "done"})
+
     def ask(self, text: str, speak: bool, origin: str = "local") -> None:
         self.origin = origin
+        cmd = quick.route(text, spotify.status()["connected"])
+        if cmd:
+            self.emit({"type": "user", "text": text})
+            self.emit({"type": "busy"})
+            asyncio.get_running_loop().create_task(self._quick(cmd, speak, origin))
+            return
         if self.worker is None or self.worker.done():
             self.worker = asyncio.get_running_loop().create_task(self.run())
         self.emit({"type": "user", "text": text})
@@ -518,7 +540,7 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 
 # ---------------------------------------------------------------- routes
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https://embed.waze.com"}
+                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https://embed.waze.com; img-src 'self' data: https://i.scdn.co"}
 
 
 async def index(request):
@@ -618,6 +640,79 @@ async def signout(request):
     else:
         r.delete_cookie("jhacvis", path="/")
     return r
+
+
+def _sp_call(fn, *args):
+    try:
+        return {"ok": True, "data": fn(*args)}
+    except spotify.SpotifyError as e:
+        return {"ok": False, "error": str(e)}
+
+
+async def spotify_state(request):
+    if (err := _guard(request)):
+        return err
+    st = spotify.status()
+    if not (st["configured"] and st["connected"]):
+        return JSONResponse({**st, "playback": None})
+    r = await asyncio.to_thread(_sp_call, spotify.playback)
+    return JSONResponse({**st, "playback": r.get("data"), "error": r.get("error")})
+
+
+async def spotify_devices(request):
+    if (err := _guard(request)):
+        return err
+    r = await asyncio.to_thread(_sp_call, spotify.devices)
+    return JSONResponse({"devices": r.get("data") or [], "error": r.get("error")})
+
+
+async def spotify_control(request):
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    body = await request.json()
+    action = str(body.get("action", ""))
+    if action not in ("play", "pause", "next", "previous", "volume", "transfer"):
+        return JSONResponse({"ok": False, "error": "unknown action"}, status_code=400)
+    r = await asyncio.to_thread(_sp_call, spotify.control, action, body.get("value"))
+    who = "web-remote" if request.state.ident["remote"] else "web"
+    policy.audit("spotify_" + action, "DRAFT", "user-click" if r["ok"] else "failed", {"action": action}, who)
+    return JSONResponse({"ok": r["ok"], "message": r.get("data"), "error": r.get("error")})
+
+
+async def spotify_login(request):
+    """Start Spotify sign-in. Only from the Mac itself: the browser that opens the link must be the Mac's."""
+    if (err := _guard(request, post=True, admin=True, local_only=True)):
+        return err
+    try:
+        return JSONResponse({"url": spotify.begin_login(PORT)})
+    except spotify.SpotifyError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+
+
+async def spotify_logout(request):
+    if (err := _guard(request, post=True, admin=True, local_only=True)):
+        return err
+    spotify.logout()
+    return JSONResponse({"ok": True})
+
+
+async def spotify_callback(request):
+    """Spotify sends the browser back here. The login cookie is SameSite=Strict, so it is NOT sent on this
+    cross-site redirect; the single-use `state` we issued is what proves the request is ours."""
+    if request.headers.get("host", "").lower() not in LOCAL_HOSTS:
+        return PlainTextResponse("bad host", status_code=403)
+    q = request.query_params
+    if q.get("error"):
+        return _note_page("<b>Spotify sign-in was cancelled.</b><br>You can close this tab.", status=400)
+    try:
+        await asyncio.to_thread(spotify.finish_login, q.get("code", ""), q.get("state", ""), PORT)
+    except spotify.SpotifyError as e:
+        return _note_page(f"<b>Spotify could not be connected.</b><br><span style='color:#6f8db3'>{_html.escape(str(e))}</span>", status=400)
+    policy.audit("spotify_connect", "DRAFT", "user-allow", {}, "web")
+    return HTMLResponse("<!doctype html><meta charset=utf-8><title>Jhacvis</title><body style='background:#010610;color:#dcecff;"
+                        "font:16px -apple-system,sans-serif;display:grid;place-items:center;min-height:100vh'>"
+                        "<div>Spotify connected. <a style='color:#a4ecff' href='/'>Back to Jhacvis</a>"
+                        "<script>location.replace('/')</script></div>", headers={"Cache-Control": "no-store"})
 
 
 async def me(request):
@@ -756,7 +851,9 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/signout", signout, methods=["POST"]), Route("/api/devices", devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
+    Route("/api/spotify/logout", spotify_logout, methods=["POST"]), Route("/api/spotify/callback", spotify_callback), Route("/api/signout", signout, methods=["POST"]), Route("/api/devices", devices),
     Route("/api/devices/revoke", revoke_device, methods=["POST"]), Route("/api/listen", listen, methods=["POST"]),
 ])
 

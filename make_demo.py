@@ -16,7 +16,7 @@ const subs=new Set();let approvalResolve=null,aid=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const emit=ev=>subs.forEach(s=>s._send(ev));
 const j=o=>new Response(JSON.stringify(o),{headers:{'Content-Type':'application/json'}});
-let cpu=24,mem=61;
+let cpu=24,mem=61,spPlaying=true,spPos=62000,spDur=213000;
 const STATE={
   briefs:[
     {name:'2026-12-05',text:'**Saturday: sample brief**\n\n**Calendar**\n- 10:00 Design review with the product team\n- 14:30 Customer call (prep note ready)\n\n**Inbox**\n- 3 messages need a reply; none urgent\n\n**Top 3 for today**\n1. Finish the Q3 report draft\n2. Reply to the supplier quote\n3. Book flights for the offsite'},
@@ -51,6 +51,9 @@ async function ask(text){
 window.fetch=(url,opts={})=>{const u=String(url);if(!u.startsWith('/api/'))return realFetch(url,opts);
   const body=opts.body?JSON.parse(opts.body):{};
   if(u==='/api/state')return Promise.resolve(j(STATE));
+  if(u==='/api/spotify'){if(spPlaying)spPos=Math.min(spDur,spPos+5000);return Promise.resolve(j({configured:true,connected:true,playback:{playing:spPlaying,track:'Sample Song',artists:'Demo Artist',album:'Demo Album',art:null,progress_ms:spPos,duration_ms:spDur,device:{id:'demo1',name:'iPhone (demo)',type:'Smartphone',volume:40,supports_volume:true}}}))}
+  if(u==='/api/spotify/devices')return Promise.resolve(j({devices:[{id:'demo1',name:'iPhone (demo)',type:'Smartphone',active:true,volume:40},{id:'demo2',name:'MacBook (demo)',type:'Computer',active:false,volume:50}]}));
+  if(u==='/api/spotify/control'){if(body.action==='play')spPlaying=true;if(body.action==='pause')spPlaying=false;if(body.action==='next'||body.action==='previous')spPos=0;return Promise.resolve(j({ok:true}))}
   if(u==='/api/sys')return Promise.resolve(j(sys()));
   if(u==='/api/me')return Promise.resolve(j({login:'demo visitor',role:'admin',remote:false}));
   if(u==='/api/devices')return Promise.resolve(j({devices:[]}));

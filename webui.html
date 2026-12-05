@@ -31,8 +31,18 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .who{font:700 10px var(--mono);letter-spacing:.08em;color:var(--cy2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}.who:empty{display:none}
 .signout{font:700 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;padding:6px 10px;cursor:pointer}.signout:hover{color:#fff;border-color:var(--b2)}
 .acct{display:flex;align-items:center;gap:10px;padding:8px 0 10px;border-bottom:1px solid var(--line);margin-bottom:6px;font-size:13px}.acct b{color:var(--cy2)}.acct .btn{flex:none;padding:6px 12px;min-height:40px}
-.via{font:700 9px var(--mono);letter-spacing:.14em;color:var(--warn);margin-bottom:4px}.m.live{opacity:.92}
+.via.ok{color:var(--ok)}.via{font:700 9px var(--mono);letter-spacing:.14em;color:var(--warn);margin-bottom:4px}.m.live{opacity:.92}
 .caption{display:none;padding:2px 14px 0;font:italic 12.5px var(--sans);color:var(--cy2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;direction:rtl;text-align:left}
+.spt{display:flex;gap:10px;align-items:center}.spt img,.spt .noart{width:54px;height:54px;border-radius:7px;object-fit:cover;background:#0a2a52;flex:none;display:grid;place-items:center;color:var(--mute);font-size:22px}
+.spt .meta{min-width:0;flex:1}.spt .meta b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13.5px}.spt .meta span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a9c4de;font-size:12px}
+.sbar{height:3px;background:rgba(60,160,255,.2);border-radius:2px;margin:9px 0 2px;overflow:hidden}.sbar i{display:block;height:100%;background:linear-gradient(90deg,var(--bl),var(--cy))}
+.stime{display:flex;justify-content:space-between;font:9px var(--mono);color:var(--mute)}
+.sctl{display:flex;justify-content:center;align-items:center;gap:10px;margin:6px 0}.sctl button{width:44px;height:44px;border-radius:50%;border:1px solid var(--b);background:rgba(30,100,200,.3);color:#fff;font-size:16px;cursor:pointer;padding:0}
+.sctl button.big{width:52px;height:52px;font-size:20px;background:linear-gradient(180deg,rgba(30,110,230,.6),rgba(10,50,130,.6));border-color:var(--b2)}
+.sctl button:hover{box-shadow:0 0 14px rgba(55,150,255,.5)}
+.svol{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.svol input{flex:1;accent-color:var(--cy);min-width:0}
+#spdev{width:100%;margin-top:6px;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:8px;font:16px var(--sans)}
+.smsg{color:#ffb4bb;font-size:12px;margin-top:6px}
 .wzmap{height:150px;border:1px solid var(--line);border-radius:9px;overflow:hidden;display:grid;place-items:center;text-align:center;padding:0;font-size:12px;color:var(--mute);flex:1;min-height:120px}
 .wzmap iframe{width:100%;height:100%;border:0;display:block}.wzmap span{padding:8px}
 .wzrow{display:flex;gap:6px}.wzrow .btn,.wzrow input{min-width:0}
@@ -230,6 +240,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 
   <div class="col" id="right">
     <div class="panel"><div class="ph"><i>»</i>Quick actions</div><div class="pb" id="qa"></div></div>
+    <div class="panel" style="flex:none"><div class="ph"><i>♪</i>Spotify<small id="spstat"></small></div><div class="pb" id="spb"><div class="mute">Loading…</div></div></div>
     <div class="panel" style="flex:1.5"><div class="ph"><i>◎</i>Traffic · Waze<small>live map</small></div><div class="pb" style="display:flex;flex-direction:column;gap:7px">
       <div class="wzmap" id="wzmap"><span>Tap "My location" to see live traffic around you.</span></div>
       <div class="wzrow"><button class="btn" id="wzloc" type="button">My location</button></div>
@@ -297,7 +308,7 @@ let liveEl=null;
 function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';log.append(liveEl)}liveEl.dataset.raw+=t;liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
 function removeLive(){if(liveEl){liveEl.remove();liveEl=null}}
 function caption(t){const c=$('#caption');c.style.display=t?'block':'none';c.textContent=t?'🎙 '+t:''}
-function add(kind,text,via){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · GEMINI (chat only)'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
+function add(kind,text,via){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · GEMINI (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
   m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
@@ -469,12 +480,46 @@ $('#wzloc').onclick=()=>{if(!navigator.geolocation){$('#wzmap').firstChild.textC
     ()=>{const m=$('#wzmap');m.replaceChildren(el('span','','Location is off for this page. Allow it in your browser settings to see traffic near you.'))},{timeout:12000,maximumAge:600000})};
 $('#wzform').onsubmit=e=>{e.preventDefault();const q=$('#wzq').value.trim().slice(0,200);if(!q)return;
   window.open('https://waze.com/ul?q='+encodeURIComponent(q)+'&navigate=yes','_blank','noopener');$('#wzq').value=''};
+/* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
+let meRemote=false,spDevs=[],spTick=0;
+const spImg=u=>typeof u==='string'&&u.startsWith('https://i.scdn.co/');
+const mmss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+async function spCtl(action,value){const r=await post('/api/spotify/control',{action,value});const m=$('#spmsg');if(m)m.textContent=r.ok?'':(r.error||'Spotify did not respond');setTimeout(spLoad,600)}
+async function spDevices(){try{const r=await fetch('/api/spotify/devices').then(x=>x.json());spDevs=r.devices||[]}catch(e){}}
+function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textContent='';
+  if(!s.configured){B.append(el('div','mute','Add your Spotify Client ID to ~/.zshenv (steps in STATUS.md), then restart Jhacvis.'));return}
+  if(!s.connected){B.append(el('div','mute','Connect once to control the Spotify app on your phone, iPad or Mac. Spotify Premium required.'));
+    if(meRemote)B.append(el('div','mute','Open Jhacvis on the Mac to connect.'));
+    else{const b=el('button','btn','Connect Spotify');b.style.marginTop='8px';b.style.width='100%';
+      b.onclick=async()=>{const r=await post('/api/spotify/login');if(r.url)window.open(r.url,'_blank','noopener');else{const m=el('div','smsg',r.error||'Could not start sign-in');B.append(m)}};B.append(b)}return}
+  $('#spstat').textContent='connected';
+  const p=s.playback;
+  if(!p){B.append(el('div','mute','Nothing is playing. Open Spotify on a device and press play, or ask Jhacvis to play something.'))}
+  else{const top=el('div','spt');
+    if(spImg(p.art)){const i=document.createElement('img');i.src=p.art;i.alt='Album art';i.referrerPolicy='no-referrer';top.append(i)}else top.append(el('div','noart','♪'));
+    const m=el('div','meta');m.append(el('b','',p.track),el('span','',p.artists||p.album||''));top.append(m);B.append(top);
+    const bar=el('div','sbar'),fill=el('i');fill.style.width=(p.duration_ms?Math.min(100,p.progress_ms/p.duration_ms*100):0)+'%';bar.append(fill);B.append(bar);
+    const t=el('div','stime');t.append(el('span','',mmss(p.progress_ms)),el('span','',mmss(p.duration_ms)));B.append(t);
+    const c=el('div','sctl');const mk=(g,l,fn,cls)=>{const b=el('button',cls||'',g);b.setAttribute('aria-label',l);b.onclick=fn;c.append(b)};
+    mk('⏮','Previous',()=>spCtl('previous'));mk(p.playing?'⏸':'▶',p.playing?'Pause':'Play',()=>spCtl(p.playing?'pause':'play'),'big');mk('⏭','Next',()=>spCtl('next'));B.append(c);
+    const d=p.device;if(d&&d.volume!=null&&d.supports_volume!==false){const v=el('div','svol');v.append(document.createTextNode('🔈'));
+      const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=d.volume;r.setAttribute('aria-label','Volume');r.onchange=()=>spCtl('volume',+r.value);v.append(r);B.append(v)}}
+  if(spDevs.length){const sel=document.createElement('select');sel.id='spdev';sel.setAttribute('aria-label','Play on device');
+    const act=spDevs.find(x=>x.active);const o0=el('option','',act?'Playing on: '+act.name:'Choose a device to play on…');o0.value='';sel.append(o0);
+    spDevs.forEach(x=>{if(x.id&&!x.active){const o=el('option','',x.name+' ('+x.type+')');o.value=x.id;sel.append(o)}});
+    sel.onchange=()=>{if(sel.value)spCtl('transfer',sel.value)};B.append(sel)}
+  else if(p&&p.device)B.append(el('div','mute','Playing on '+p.device.name));
+  const sm=el('div','smsg');sm.id='spmsg';B.append(sm);
+  if(s.error)$('#spmsg').textContent=s.error}
+async function spLoad(){if(document.hidden)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
+  if(s.connected&&(spTick++%6===0))await spDevices();spRender(s)}
 function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>location.reload())}
 fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
-  const so=$('#signout');so.hidden=false;so.onclick=signOut;
+  meRemote=!!m.remote;const so=$('#signout');so.hidden=false;so.onclick=signOut;
   const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
   const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
   if(m.remote){$('#talk').style.display='none';$('#speak').closest('label').style.display='none'}
   if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
+spLoad();setInterval(spLoad,5000);
 renderNeeds();renderOps();sync();connect();loadState();loadDevices();setInterval(loadDevices,30000);loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();
 </script></body></html>
