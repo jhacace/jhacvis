@@ -1,0 +1,70 @@
+# Jarvis: status and next steps
+
+Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (21 pass).
+
+## Setup
+- Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
+- Brain: `claude-agent-sdk`, using your Claude Code login. **No API key needed.**
+- Installed: claude-agent-sdk, mlx-whisper, httpx, numpy. ffmpeg comes from Homebrew.
+
+## Layout
+| File | Purpose |
+|---|---|
+| `jarvis.py` | REPL. Flags: `--voice` (push-to-talk), `--hands-free` (wake word "Jarvis"), `--resume`. Commands: `/memory`, `/prune [days]`, `/restore <name>`, `/audit`, `/forget-session`, `/quit`. |
+| `policy.py` | Tiered permission policy shared by REPL and unattended jobs: READ, INTERNAL, DRAFT, OUTWARD, UNKNOWN (fails closed). Audit log: `logs/audit.jsonl`. |
+| `memory_tools.py` | `remember` / `recall` / `forget` as in-process tools, confined to `memory/`. Updating a name replaces the entry. Pruning (`stale`/`archive`/`restore`/`reconcile`) is user-driven only, not a tool. |
+| `agents.py` | Subagents: `inbox-triage`, `researcher`, `scheduler`, `drafter`. |
+| `voice.py` | Mic capture, STT (Groq or local Whisper), TTS (`say`), plus hands-free: `Endpointer`, `listen_utterance`, `strip_wake`, queued speech. |
+| `proactive.py` | Unattended read-only jobs: `brief`, `watch`, `prep`, `wrap`. `--speak` reads aloud. |
+| `launchd/*.plist`, `install_schedule.sh` | Schedules (see below). Plists use `__JARVIS_HOME__` / `__HOME__` placeholders; the installer fills them in. **Installed** (all four loaded in launchd; `.err` logs empty as of 2026-12-05). |
+| `mac_tools.py` | Mac presence tools (`mcp__mac__*`): `get_frontmost_app`, `get_browser_tab` (free); `see_screen`, `do_open_url`, `do_open_app`, `do_type`, `do_key` (always ask). Not registered in unattended jobs. |
+| `menubar.py` | Menu-bar app: global hotkey, Ask box, native approval dialogs (default Deny), background-jobs switch. Run: `.venv/bin/python menubar.py`. |
+| `tests/test_core.py` | Policy, unattended gate, memory, endpointer, wake word, quiet hours, Mac tools, menubar gate. |
+
+## Schedules (installed)
+| Job | When | What |
+|---|---|---|
+| `brief` | weekdays 07:30, weekends 09:00 | Morning brief, saved to `briefs/` |
+| `watch` | hourly, skipped 22:00-07:00 | Urgent items, notifies only on new ones |
+| `prep` | every 30 min, weekdays, skipped in quiet hours | Prep note for meetings starting in 10-40 min |
+| `wrap` | weekdays 17:30 | End-of-day wrap-up, saved to `briefs/` |
+
+Each run that reaches the agent is a full session, so cost scales with frequency. Quiet-hour and weekend runs exit before calling the agent.
+
+## Done
+- **Memory pruning (unit-tested):** age = file mtime; `recall` hits refresh it. `/prune [days]` (default 90) repairs index drift, lists stale memories and archives them to `memory/archive/` only after a `y`. `/restore <name>` undoes it. Nothing is deleted or auto-archived, and the agent has no prune tool. Not yet tried in a live REPL.
+- **Brain (tested live):** REPL answers over your Claude login, loads connectors, memory index, subagents, and resumes sessions.
+- **Policy (unit-tested):** classified ~30 real tool names. Outward-facing actions ask by typing only, never by voice. Unattended runs allow reads and `recall` only; they cannot `remember`, so untrusted email or Slack text can't write to memory.
+- **Hands-free (unit-tested logic only):** endpointing, wake word (must open the sentence, optional "hey/ok"), 45 s wake-free follow-up window. The mic is deliberately deaf while Jarvis speaks, so there is no true barge-in. Say "stop" between replies to hush.
+- **Voice push-to-talk:** TTS to Whisper round trip works; mic opens.
+- **Groq STT:** used when `GROQ_API_KEY` is set, falls back to local on any error. Fallback tested; a real call is not.
+- **Proactive:** `brief` and `watch` ran on real accounts earlier. `prep` and `wrap` are new and have not run against live accounts.
+
+## Pending
+
+### Needs your action
+1. **Google Calendar** not authorized, so brief/watch/prep can't see your schedule. Fix in claude.ai connector settings.
+2. **Gmail** returns an insufficient-scope error. Re-authorize with the right scopes.
+3. **Atlassian** is on the deprecated V1 endpoint. Official connector: remove and re-add from the directory. Custom: recreate at `https://mcp.atlassian.com/v2/mcp`. Admin-managed: ask them to switch.
+4. **Groq key (optional):** `export GROQ_API_KEY=...` in `~/.zshenv`. Never paste it into chat or commit it. Use `JARVIS_STT=local` for always-listening so every utterance doesn't hit the free tier or leave your machine.
+5. **Schedules:** installed (undo: `./install_schedule.sh uninstall`). `brief` and `wrap` have produced real output; `prep` has only hit quiet hours; `watch` has not been checked by hand. Without Calendar/Gmail auth (items 1-2) their output is thin.
+6. **Permissions** (see Layer 4), then try `.venv/bin/python menubar.py` and press Ctrl+Option+Space, and `.venv/bin/python jarvis.py --hands-free`.
+
+### Needs your input on a real mic
+- Tune the loudness threshold in `Endpointer` (`max(floor*3, 350)`) and check that Whisper hears "Jarvis" reliably. Mishearings of the wake word are not handled.
+
+### Layer 4: Mac presence (built; GUI and hotkey untested by hand)
+- Tested live: `Brain` answers; `get_frontmost_app` ran without a prompt; `do_open_url` raised one approval and was denied, nothing opened. Unit-tested: tiers, AppleScript quoting, key parsing, http(s)-only URLs, approval gate (Always never applies to outward actions).
+- Not tested by a human: the menu-bar icon and menu, the hotkey, spoken replies from the hotkey path, the native dialog appearance, `see_screen`, `do_type`, `do_key`.
+- Permissions (System Settings > Privacy & Security, for the app that launches it: Terminal/VS Code/iTerm): **Microphone**, **Accessibility + Input Monitoring** (hotkey, typing), **Screen Recording** (`see_screen`), **Notifications**. Without Accessibility the hotkey is off but the menu and Ask box still work.
+- Hotkey default Ctrl+Option+Space; override with `JARVIS_HOTKEY='<cmd>+<shift>+j'`. Press again to cancel.
+- Not built: mouse clicks (no safe built-in), launching the menu-bar app at login, a Chrome-DOM-level browser tool (Claude in Chrome lives only in Claude Code sessions, not in Jarvis's SDK connectors).
+
+### Improvements
+- Better TTS than `say`; a larger local Whisper model.
+- Subagent tool calls go through the same gate; confirm that in a live run with `/audit`.
+
+## Safety notes
+- Anything outward-facing must stay behind typed approval interactively and be denied unattended.
+- `.gitignore` exists (venv, briefs, state, logs, memory, keys). There is no git repo yet.

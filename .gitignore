@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+briefs/
+state/
+logs/
+memory/
+.env
+*.wav

@@ -1,0 +1,193 @@
+"""Run: .venv/bin/python -m unittest discover -s tests -t . -v"""
+import asyncio
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
+import numpy as np
+
+import memory_tools
+import policy
+import voice
+
+G = "mcp__claude_ai_%s__%s"
+policy.LOG = pathlib.Path(tempfile.mkdtemp()) / "audit.jsonl"  # never pollute the real audit log
+
+
+class PolicyTests(unittest.TestCase):
+    def check(self, expected, *names):
+        for n in names:
+            self.assertEqual(policy.classify(n), expected, n)
+
+    def test_reads(self):
+        self.check("READ", G % ("Gmail", "search_threads"), G % ("Atlassian", "getJiraIssue"),
+                   G % ("Slack", "slack_read_thread"), G % ("Slack", "slack_search_public"),
+                   G % ("Google_Drive", "read_file_content"), G % ("Google_Calendar", "list_events"),
+                   G % ("Google_Calendar", "suggest_time"), "Read", "WebFetch", "Agent")
+
+    def test_outward(self):
+        self.check("OUTWARD", G % ("Gmail", "send_message"), G % ("Gmail", "trash_thread"),
+                   G % ("Atlassian", "editJiraIssue"), G % ("Atlassian", "addCommentToJiraIssue"),
+                   G % ("Slack", "slack_send_message"), G % ("Slack", "slack_add_reaction"),
+                   G % ("Google_Drive", "share_file"), G % ("Lightdash", "run_ai_writeback"),
+                   G % ("Google_Calendar", "authenticate"), G % ("Google_Calendar", "create_event"),
+                   G % ("Google_Calendar", "delete_event"), G % ("Google_Calendar", "respond_to_event"), "Bash", "Write", "Edit")
+
+    def test_drafts_and_unknown(self):
+        self.check("DRAFT", G % ("Gmail", "create_draft"), G % ("Gmail", "label_thread"))
+        self.check("UNKNOWN", G % ("Figma", "use_figma"), "mcp__ide__executeCode")
+
+    def test_internal_only_from_our_server(self):
+        self.check("INTERNAL", "mcp__jarvis__remember", "mcp__jarvis__recall")
+        self.assertNotEqual(policy.classify("mcp__evil__remember"), "INTERNAL")  # spoofed server name
+
+    def test_unattended_gate_is_read_only(self):
+        import proactive
+        allow = lambda t: type(asyncio.run(proactive.read_only_gate(t, {}, None))).__name__ == "PermissionResultAllow"
+        self.assertTrue(allow(G % ("Gmail", "search_threads")))
+        self.assertTrue(allow("mcp__jarvis__recall"))
+        for t in (G % ("Gmail", "send_message"), G % ("Gmail", "create_draft"), "mcp__jarvis__remember",
+                  "mcp__jarvis__forget", "Bash", G % ("Figma", "use_figma")):
+            self.assertFalse(allow(t), t)
+
+
+class MacToolsTests(unittest.TestCase):
+    def test_tiers_by_name(self):
+        M = "mcp__mac__"
+        self.assertEqual([policy.classify(M + t) for t in ("get_frontmost_app", "get_browser_tab")], ["READ"] * 2)
+        for t in ("do_open_url", "do_open_app", "do_type", "do_key"):
+            self.assertEqual(policy.classify(M + t), "OUTWARD", t)
+        self.assertEqual(policy.classify(M + "see_screen"), "UNKNOWN")  # never auto-allowed, denied unattended
+        self.assertEqual(policy.classify(M + "brand_new_tool"), "UNKNOWN")
+
+    def test_applescript_quoting_blocks_injection(self):
+        import mac_tools
+        q = mac_tools.as_str('a" & (do shell script "rm -rf ~") & "')
+        self.assertTrue(q.startswith('"a\\"') and q.endswith('\\""'))
+        self.assertNotIn("\x07", mac_tools.as_str("x\x07y"))
+
+    def test_key_parsing(self):
+        import mac_tools
+        self.assertEqual(mac_tools.parse_key("cmd+shift+t"), ("t", ["command down", "shift down"]))
+        for bad in ("hyper+t", "cmd+", "", "cmd+nope"):
+            with self.assertRaises(ValueError):
+                mac_tools.parse_key(bad)
+
+    def test_url_scheme_restricted(self):
+        import mac_tools
+        out = asyncio.run(mac_tools.do_open_url.handler({"url": "file:///etc/passwd"}))
+        self.assertTrue(out.get("is_error"))
+
+
+class MenubarTests(unittest.TestCase):
+    def test_dialog_parser_and_deny_default(self):
+        import menubar
+        self.assertEqual(menubar.parse_dialog("button returned:Allow, gave up:false"), ("Allow", False))
+        self.assertEqual(menubar.parse_dialog("button returned:, gave up:true"), ("", True))
+        self.assertEqual(menubar.parse_dialog("garbage"), (None, False))
+
+    def test_gate_asks_for_outward_and_honours_deny(self):
+        import menubar
+        asked = []
+        b = menubar.Brain(dialog=lambda t, tier, i: asked.append(tier) or "Deny")
+        read = asyncio.run(b.gate("mcp__mac__get_frontmost_app", {}, None))
+        out = asyncio.run(b.gate("mcp__mac__do_type", {"text": "x"}, None))
+        self.assertEqual(type(read).__name__, "PermissionResultAllow")
+        self.assertEqual(type(out).__name__, "PermissionResultDeny")
+        self.assertEqual(asked, ["OUTWARD"])
+
+    def test_always_never_applies_to_outward(self):
+        import menubar
+        b = menubar.Brain(dialog=lambda t, tier, i: "Always")
+        asyncio.run(b.gate("mcp__mac__do_type", {}, None))
+        self.assertNotIn("mcp__mac__do_type", b.session_allow)
+        asyncio.run(b.gate("mcp__claude_ai_Gmail__create_draft", {}, None))
+        self.assertIn("mcp__claude_ai_Gmail__create_draft", b.session_allow)
+
+
+class MemoryTests(unittest.TestCase):
+    def setUp(self):
+        d = pathlib.Path(tempfile.mkdtemp())
+        memory_tools.MEMORY_DIR, memory_tools.INDEX = d, d / "MEMORY.md"
+        self.d = d
+
+    def call(self, tool, **a):
+        return asyncio.run(tool.handler(a))["content"][0]["text"]
+
+    def test_upsert_recall_forget(self):
+        mk = lambda desc: self.call(memory_tools.remember, name="Style", description=desc, type="feedback", body="b")
+        mk("one"); mk("two")
+        self.assertEqual(memory_tools.index_text().count("(style.md)"), 1)
+        self.assertIn("two", memory_tools.index_text())
+        self.assertIn("name: style", self.call(memory_tools.recall, query="b"))
+        self.call(memory_tools.forget, name="style")
+        self.assertIn("empty", memory_tools.index_text())
+
+    def test_prune_archive_restore(self):
+        import os, time
+        for n in ("old", "new"):
+            self.call(memory_tools.remember, name=n, description=n, type="user", body="zzz")
+        past = time.time() - 200 * 86400
+        os.utime(self.d / "old.md", (past, past))
+        self.assertEqual([s for s, _ in memory_tools.stale(90)], ["old"])
+        self.call(memory_tools.recall, query="zzz")  # recall refreshes both
+        self.assertEqual(memory_tools.stale(90), [])
+        os.utime(self.d / "old.md", (past, past))
+        self.assertEqual(memory_tools.archive(["old"]), ["old"])
+        self.assertNotIn("(old.md)", memory_tools.index_text())
+        self.assertTrue((self.d / "archive" / "old.md").exists())
+        self.assertNotIn("name: old", self.call(memory_tools.recall, query="zzz"))
+        self.assertTrue(memory_tools.restore("old"))
+        self.assertIn("(old.md)", memory_tools.index_text())
+
+    def test_reconcile(self):
+        self.call(memory_tools.remember, name="a", description="d", type="user", body="b")
+        (self.d / "b.md").write_text("---\nname: b\ndescription: bee\ntype: user\n---\n\nx\n")
+        (self.d / "a.md").unlink()
+        r = memory_tools.reconcile()
+        self.assertEqual(r["added"], ["b"])
+        self.assertNotIn("(a.md)", memory_tools.index_text())
+        self.assertIn("(b.md)", memory_tools.index_text())
+
+    def test_confined_to_dir(self):
+        self.call(memory_tools.remember, name="../../x", description="d", type="user", body="b")
+        self.assertEqual({p.parent for p in self.d.rglob("*.md")}, {self.d})
+
+    def test_bad_type_rejected(self):
+        self.assertIn("error", self.call(memory_tools.remember, name="x", description="d", type="nope", body="b"))
+
+
+class VoiceTests(unittest.TestCase):
+    def frames(self, n, amp, seed=0):
+        return list((np.random.default_rng(seed).standard_normal(n * voice.FRAME) * amp)
+                    .astype(np.int16).reshape(n, -1))
+
+    def events(self, fs):
+        ep = voice.Endpointer()
+        return [e for e in map(ep.feed, fs) if e]
+
+    def test_utterance(self):
+        self.assertEqual(self.events(self.frames(30, 40) + self.frames(20, 3000) + self.frames(40, 40)), ["start", "end"])
+
+    def test_click_and_silence_ignored(self):
+        self.assertEqual(self.events(self.frames(30, 40) + self.frames(2, 3000) + self.frames(40, 40)), [])
+        self.assertEqual(self.events(self.frames(100, 40)), [])
+
+    def test_wake_word(self):
+        self.assertEqual(voice.strip_wake("Hey Jarvis, what's up?", 0), "what's up?")
+        self.assertIsNone(voice.strip_wake("tell me about jarvis the movie from last night ok", 0))
+        self.assertIsNone(voice.strip_wake("random chatter", 0))
+
+
+class ProactiveTests(unittest.TestCase):
+    def test_quiet_hours(self):
+        import proactive
+        from datetime import datetime
+        got = [proactive.in_quiet_hours(datetime(2026, 12, 7, h)) for h in (23, 3, 6, 7, 12, 21)]
+        self.assertEqual(got, [True, True, True, False, False, False])
+
+
+if __name__ == "__main__":
+    unittest.main()

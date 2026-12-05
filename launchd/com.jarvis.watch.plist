@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.jarvis.watch</string>
+  <key>ProgramArguments</key><array>
+    <string>__JARVIS_HOME__/.venv/bin/python</string>
+    <string>__JARVIS_HOME__/proactive.py</string>
+    <string>watch</string>
+  </array>
+  <key>WorkingDirectory</key><string>__JARVIS_HOME__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartInterval</key><integer>3600</integer>
+  <key>StandardOutPath</key><string>__JARVIS_HOME__/logs/watch.log</string>
+  <key>StandardErrorPath</key><string>__JARVIS_HOME__/logs/watch.err</string>
+</dict></plist>

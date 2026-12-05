@@ -1,0 +1,236 @@
+"""Voice I/O for Jarvis: push-to-talk capture (ffmpeg), local STT (mlx-whisper), TTS (macOS say)."""
+import os
+import re
+import signal
+import subprocess
+import tempfile
+import time
+from pathlib import Path
+
+MIC = os.environ.get("JARVIS_MIC", ":default")  # e.g. ":2" for a specific avfoundation device
+WHISPER_MODEL = os.environ.get("JARVIS_WHISPER", "mlx-community/whisper-small-mlx")
+VOICE = os.environ.get("JARVIS_VOICE", "Samantha")  # `say -v ?` lists voices
+RATE = os.environ.get("JARVIS_RATE", "190")  # words per minute
+
+_speaker: subprocess.Popen | None = None
+
+
+def record_until_enter() -> Path | None:
+    """Record from the mic until the user presses Enter. Returns a wav path, or None if too short."""
+    wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jarvis_")[1])
+    proc = subprocess.Popen(
+        ["ffmpeg", "-y", "-loglevel", "error", "-f", "avfoundation", "-i", MIC,
+         "-ac", "1", "-ar", "16000", str(wav)],
+        stdin=subprocess.DEVNULL,
+    )
+    started = time.time()
+    try:
+        input("  🎙  listening... press Enter to stop ")
+    finally:
+        proc.send_signal(signal.SIGINT)  # lets ffmpeg finalize the wav header
+        try:
+            proc.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+    if time.time() - started < 0.4 or not wav.exists() or wav.stat().st_size < 2000:
+        wav.unlink(missing_ok=True)
+        return None
+    return wav
+
+
+GROQ_MODEL = os.environ.get("JARVIS_GROQ_MODEL", "whisper-large-v3-turbo")
+
+
+def _transcribe_groq(wav: Path) -> str:
+    import httpx
+
+    with open(wav, "rb") as f:
+        r = httpx.post(
+            "https://api.groq.com/openai/v1/audio/transcriptions",
+            headers={"Authorization": f"Bearer {os.environ['GROQ_API_KEY']}"},
+            files={"file": (wav.name, f, "audio/wav")},
+            data={"model": GROQ_MODEL, "language": "en", "response_format": "json"},
+            timeout=30,
+        )
+    r.raise_for_status()
+    return r.json()["text"].strip()
+
+
+def _transcribe_local(wav: Path) -> str:
+    import mlx_whisper  # lazy: first call downloads the model and takes a few seconds
+
+    result = mlx_whisper.transcribe(str(wav), path_or_hf_repo=WHISPER_MODEL, language="en")
+    return result["text"].strip()
+
+
+def transcribe(wav: Path) -> str:
+    """Groq Whisper if GROQ_API_KEY is set (fast, but audio leaves the machine); else local.
+    Falls back to local on any Groq failure (rate limit, network). Set JARVIS_STT=local to force local."""
+    try:
+        if os.environ.get("GROQ_API_KEY") and os.environ.get("JARVIS_STT") != "local":
+            try:
+                return _transcribe_groq(wav)
+            except Exception as e:  # 429s, timeouts, bad key
+                print(f"  (groq STT failed: {type(e).__name__}; using local whisper)")
+        return _transcribe_local(wav)
+    finally:
+        wav.unlink(missing_ok=True)
+
+
+def _speakable(text: str) -> str:
+    text = re.sub(r"```.*?```", " code omitted. ", text, flags=re.S)
+    text = re.sub(r"https?://\S+", "link", text)
+    text = re.sub(r"[*_`#>|]", "", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def speak(text: str) -> None:
+    """Speak asynchronously; a new call interrupts the previous one."""
+    global _speaker
+    stop_speaking()
+    clean = _speakable(text)
+    if clean:
+        _speaker = subprocess.Popen(["say", "-v", VOICE, "-r", RATE, clean])
+
+
+def stop_speaking() -> None:
+    global _speaker
+    if _speaker and _speaker.poll() is None:
+        _speaker.terminate()
+    _speaker = None
+
+
+# ---------------------------------------------------------------- hands-free layer
+import queue
+import threading
+
+import numpy as np
+
+SR = 16000
+FRAME = 480  # 30 ms @ 16 kHz
+WAKE = os.environ.get("JARVIS_WAKE", "jarvis").lower()
+CONVO_WINDOW = float(os.environ.get("JARVIS_CONVO_WINDOW", "45"))  # seconds wake-free after a reply
+
+
+class Endpointer:
+    """Energy-based speech start/stop detection. Feed 30 ms int16 frames; returns 'start'/'end'/None.
+    Adapts to ambient noise; ends an utterance after `hang` seconds of quiet."""
+
+    def __init__(self, hang: float = 0.9, min_speech: float = 0.25, max_len: float = 30.0):
+        self.floor = None
+        self.hang_n = int(hang * SR / FRAME)
+        self.min_n = int(min_speech * SR / FRAME)
+        self.max_n = int(max_len * SR / FRAME)
+        self.speaking = False
+        self.speech_n = self.quiet_n = self.total_n = 0
+
+    def feed(self, frame: np.ndarray) -> str | None:
+        rms = float(np.sqrt(np.mean(frame.astype(np.float32) ** 2))) + 1e-6
+        if self.floor is None:
+            self.floor = rms
+        loud = rms > max(self.floor * 3.0, 350.0)
+        if not self.speaking:
+            self.floor = 0.95 * self.floor + 0.05 * rms  # track ambient only while idle
+            self.speech_n = self.speech_n + 1 if loud else 0
+            if self.speech_n >= 3:  # ~90 ms of sustained energy
+                self.speaking, self.total_n, self.quiet_n = True, self.speech_n, 0
+                return "start"
+            return None
+        self.total_n += 1
+        self.quiet_n = 0 if loud else self.quiet_n + 1
+        if self.quiet_n >= self.hang_n or self.total_n >= self.max_n:
+            self.speaking, self.speech_n = False, 0
+            return "end" if self.total_n - self.quiet_n >= self.min_n else "discard"
+        return None
+
+
+def _write_wav(path: Path, pcm: np.ndarray) -> None:
+    import wave
+    with wave.open(str(path), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR)
+        w.writeframes(pcm.astype(np.int16).tobytes())
+
+
+def listen_utterance(stop: threading.Event | None = None) -> Path | None:
+    """Block until one spoken utterance is captured (auto start/stop); returns wav path.
+    Mic is only read while not speaking, so Jarvis never hears itself."""
+    proc = subprocess.Popen(
+        ["ffmpeg", "-loglevel", "error", "-f", "avfoundation", "-i", MIC, "-ac", "1", "-ar", str(SR),
+         "-f", "s16le", "-"], stdout=subprocess.PIPE, stdin=subprocess.DEVNULL)
+    ep, buf, pre = Endpointer(), [], []
+    try:
+        while not (stop and stop.is_set()):
+            raw = proc.stdout.read(FRAME * 2)
+            if len(raw) < FRAME * 2:
+                return None
+            frame = np.frombuffer(raw, dtype=np.int16)
+            if _speaker and _speaker.poll() is None:  # drop audio while we talk
+                ep = Endpointer(); buf, pre = [], []
+                continue
+            ev = ep.feed(frame)
+            if ep.speaking:
+                if ev == "start":
+                    buf = pre[-10:] + [frame]  # keep ~300 ms lead-in
+                else:
+                    buf.append(frame)
+            else:
+                pre.append(frame); pre = pre[-10:]
+            if ev == "end":
+                wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jarvis_")[1])
+                _write_wav(wav, np.concatenate(buf))
+                return wav
+            if ev == "discard":
+                buf = []
+    finally:
+        proc.terminate()
+    return None
+
+
+def strip_wake(text: str, last_reply_at: float) -> str | None:
+    """Return the command if the text is addressed to Jarvis (wake word or inside the conversation window)."""
+    t = text.strip()
+    m = re.match(rf"^(?:(?:hey|hi|ok|okay|yo)[\s,]+)?{re.escape(WAKE)}\b[\s,.:;!?-]*", t, re.I)
+    if m:  # wake word must OPEN the sentence; mentions mid-sentence don't count
+        return t[m.end():] or "yes?"
+    if time.time() - last_reply_at < CONVO_WINDOW and len(t) > 2:
+        return t
+    return None
+
+
+# ---------------------------------------------------------------- queued speech
+_q: "queue.Queue[str | None]" = queue.Queue()
+
+
+def _speech_worker() -> None:
+    global _speaker
+    while True:
+        text = _q.get()
+        if text is None:
+            continue
+        clean = _speakable(text)
+        if clean:
+            _speaker = subprocess.Popen(["say", "-v", VOICE, "-r", RATE, clean])
+            _speaker.wait()
+
+
+threading.Thread(target=_speech_worker, daemon=True).start()
+
+
+def say_queued(text: str) -> None:
+    """Speak after anything already queued (multi-part replies stay in order)."""
+    _q.put(text)
+
+
+def hush() -> None:
+    """Barge-in: drop queued speech and stop the current utterance."""
+    while not _q.empty():
+        try:
+            _q.get_nowait()
+        except queue.Empty:
+            break
+    stop_speaking()
+
+
+def wait_until_quiet() -> None:
+    while not _q.empty() or (_speaker and _speaker.poll() is None):
+        time.sleep(0.05)
