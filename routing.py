@@ -43,12 +43,19 @@ def _get(url: str, params: dict | None = None) -> object:
         raise RouteError("unreadable answer from the map service") from None
 
 
-def geocode(query: str) -> dict:
-    """Place text -> {'name','lat','lon'}. Cached, and never faster than the geocoder allows."""
+def _km(a: tuple[float, float], b: tuple[float, float]) -> float:
+    from math import asin, cos, radians, sin, sqrt
+    dl, dn = radians(b[0] - a[0]), radians(b[1] - a[1])
+    return 12742 * asin(sqrt(sin(dl / 2) ** 2 + cos(radians(a[0])) * cos(radians(b[0])) * sin(dn / 2) ** 2))
+
+
+def geocode(query: str, near: tuple[float, float] | None = None) -> dict:
+    """Place text -> {'name','lat','lon'}. Cached, and never faster than the geocoder allows.
+    With `near`, only places in a box of about 15 km around that point count, and the closest one wins ("gas station near me")."""
     q = " ".join(str(query).split())[:120]
     if not q:
         raise RouteError("where to?")
-    key = q.lower()
+    key = q.lower() + (f"@{near[0]:.2f},{near[1]:.2f}" if near else "")
     if key in _cache:
         _cache.move_to_end(key)
         return _cache[key]
@@ -57,10 +64,19 @@ def geocode(query: str) -> dict:
         if wait > 0:
             time.sleep(wait)
         _last_call[0] = time.time()
-        data = _get(NOMINATIM, {"q": q, "format": "jsonv2", "limit": 1})
+        prm = {"q": q, "format": "jsonv2", "limit": 1}
+        if near:
+            la, lo = near
+            prm.update({"limit": 8, "bounded": 1, "viewbox": f"{lo - .15:.4f},{la + .15:.4f},{lo + .15:.4f},{la - .15:.4f}"})
+        data = _get(NOMINATIM, prm)
     if not isinstance(data, list) or not data:
-        raise RouteError(f"I could not find “{q}”. Try adding the city.")
+        raise RouteError(f"I could not find “{q}” near you." if near else f"I could not find “{q}”. Try adding the city.")
     hit = data[0]
+    if near:
+        try:
+            hit = min(data, key=lambda h: _km(near, (float(h["lat"]), float(h["lon"]))))
+        except (KeyError, ValueError, TypeError):
+            hit = data[0]
     try:
         res = {"name": str(hit.get("display_name", q))[:160], "lat": float(hit["lat"]), "lon": float(hit["lon"])}
     except (KeyError, ValueError, TypeError):
@@ -125,14 +141,14 @@ def route(frm: tuple[float, float], to: tuple[float, float]) -> dict:
             "steps": steps[:MAX_STEPS], "truncated": len(steps) > MAX_STEPS}
 
 
-def directions(destination: str, frm: tuple[float, float] | None = None, from_place: str | None = None) -> dict:
+def directions(destination: str, frm: tuple[float, float] | None = None, from_place: str | None = None, nearby: bool = False) -> dict:
     """Destination text (+ a start: coordinates, or a place name) -> a route with its turn list."""
     if frm is None:
         if not from_place:
             raise RouteError("I need a starting point: allow your location, or type where you are starting from")
         s = geocode(from_place)
         frm = (s["lat"], s["lon"])
-    dest = geocode(destination)
+    dest = geocode(destination, frm if nearby else None)
     out = route(frm, (dest["lat"], dest["lon"]))
     out["destination"] = dest
     out["traffic"] = "none: free-flow estimate; open the destination in Waze for live traffic"

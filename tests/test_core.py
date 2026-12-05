@@ -1094,6 +1094,27 @@ class DirectionsTests(unittest.TestCase):
     def tearDown(self):
         self.sleep.stop()
 
+    def test_nearby_search_is_boxed_and_picks_the_closest(self):
+        hits = [{"display_name": "Far Gas", "lat": "40.90", "lon": "-73.90"}, {"display_name": "Close Gas", "lat": "40.751", "lon": "-73.981"}]
+        seen = {}
+        def fake(url, params=None):
+            seen.update(params or {})
+            return hits
+        with self.mock.patch.object(self.r, "_get", fake):
+            res = self.r.geocode("gas station", (40.75, -73.98))
+        self.assertEqual(res["name"], "Close Gas")
+        self.assertEqual(seen.get("bounded"), 1)
+        self.assertIn("viewbox", seen)
+
+    def test_plain_search_is_not_boxed(self):
+        seen = {}
+        def fake(url, params=None):
+            seen.update(params or {})
+            return [{"display_name": "X", "lat": "1", "lon": "2"}]
+        with self.mock.patch.object(self.r, "_get", fake):
+            self.r.geocode("some place")
+        self.assertNotIn("bounded", seen)
+
     class R:
         def __init__(self, code=200, body=None): self.status_code, self._b = code, body
         def json(self): return self._b

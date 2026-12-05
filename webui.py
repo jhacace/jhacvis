@@ -791,9 +791,9 @@ async def spotify_callback(request):
                         "<script>location.replace('/')</script></div>", headers={"Cache-Control": "no-store"})
 
 
-def _route_call(to: str, frm, from_text: str | None) -> dict:
+def _route_call(to: str, frm, from_text: str | None, nearby: bool = False) -> dict:
     try:
-        d = routing.directions(to, frm, from_text)
+        d = routing.directions(to, frm, from_text, nearby)
     except routing.RouteError as e:
         return {"ok": False, "error": str(e)}
     dest = d["destination"]
@@ -814,7 +814,7 @@ async def route_endpoint(request):
         frm = (float(q["lat"]), float(q["lon"]))
     except (KeyError, ValueError):
         pass
-    res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None)
+    res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None, q.get("nearby") == "1" and frm is not None)
     policy.audit("directions", "READ", "user-click" if res["ok"] else "failed", {}, "web-remote" if request.state.ident["remote"] else "web")
     return JSONResponse(res, status_code=200 if res["ok"] else 400)
 

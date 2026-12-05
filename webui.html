@@ -88,6 +88,16 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .dsteps{margin:8px 0 0;padding-left:22px;font-size:12.5px}.dsteps li{padding:6px 4px;border-bottom:1px solid var(--line)}.dsteps li:last-child{border:0}.dsteps li em{display:block;font-style:normal;color:var(--mute);font-size:11px}.dsteps li.on{color:#fff;background:rgba(55,150,255,.16);border-radius:6px}
 .dattr{font-size:10.5px;color:var(--mute);margin-top:8px}
 
+.sform .btn{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;flex:none}.sform .btn svg{width:18px;height:18px;fill:currentColor}
+.sdev .nm{white-space:normal;overflow:visible;text-overflow:clip}.sdev .nm small{white-space:normal}
+.wzchips .half{flex:1 1 40%;min-height:38px;font-size:10px}
+
+.wzchips{display:flex;flex-wrap:wrap;gap:8px}
+.wzchips button{border-radius:99px;min-height:42px;padding:8px 14px;border:1px solid rgba(127,216,255,.35);background:rgba(55,160,255,.14);color:#fff;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.wzchips button.big{flex:1 1 40%;min-height:50px;font-size:12px;background:linear-gradient(180deg,rgba(80,170,255,.45),rgba(30,100,220,.45));border-color:#7fd8ff}
+.wzchips .lbl{flex:1 0 100%;font:700 9.5px var(--mono);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin-top:4px}
+.wzadr{display:flex;flex-direction:column;gap:8px}.wzadr input{background:rgba(150,200,255,.08);border:1px solid rgba(127,216,255,.3);border-radius:99px;color:var(--text);padding:10px 16px;font:16px var(--sans);outline:0}
+
 button,a.btn,.btn,summary,input[type=range],.qa *{touch-action:manipulation}
 button:active,a.btn:active{transform:scale(.96);filter:brightness(1.25)}
 
@@ -319,9 +329,9 @@ html.scroll .sctl button.big{width:52px;height:52px}
   <div class="col" id="right">
     <div class="panel" style="flex:none"><div class="ph"><i>♪</i>Spotify<small id="spstat"></small></div><div class="pb"><div id="spb"><div class="mute">Loading…</div></div><div id="spx" style="display:none"></div></div></div>
     <div class="panel" id="wazep" style="flex:1 1 0;min-height:260px"><div class="ph"><i>➤</i>Navigation<small id="navsm">turn by turn</small></div><div class="pb" style="display:flex;flex-direction:column;gap:8px">
-      <form id="wzform" style="display:flex;flex-direction:column;gap:6px"><div class="wzrow"><input id="wzq" maxlength="120" placeholder="Where to?" aria-label="Destination" autocomplete="off"><button class="btn" type="submit" style="flex:none">Go</button></div>
-        <input id="wzfrom" maxlength="120" placeholder="Your location is blocked: type where you are" aria-label="Starting point" style="display:none"></form>
-      <div class="dres" id="dres"><div class="mute">Say or type a place and Jhacvis shows the next turn, then the next, as you go.</div></div></div></div>
+      <form id="wzform" style="display:none"><input id="wzq" maxlength="120" aria-label="Destination"><input id="wzfrom" maxlength="120" aria-label="Starting point"></form>
+      <div id="wzchips" class="wzchips"></div>
+      <div class="dres" id="dres"><div class="mute">Tap Home, Work or something near you. Or say “directions to …”. Jhacvis then shows each turn as you go.</div></div></div></div>
     <div class="panel emg" style="flex:none"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">⏻ Emergency stop</button></div></div>
   </div>
 
@@ -591,13 +601,14 @@ function turnIcon(t){t=(t||'').toLowerCase();const d=document.createElement('div
   d.innerHTML=ARR;const sv=d.firstChild;let deg=0;const side=/left/.test(t)?-1:/right/.test(t)?1:0;
   if(/u-turn|around/.test(t))deg=180;else if(side)deg=side*(/sharp/.test(t)?135:/slight|keep/.test(t)?45:90);sv.style.transform='rotate('+deg+'deg)';return d}
 function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
-function navShow(on){$('#wzform').style.display=on?'none':'flex';$('#navsm').textContent=on?'driving':'turn by turn'}
-async function getRoute(to){
-  to=(to||'').trim().slice(0,120);if(!to)return;stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
+function navShow(on){$('#wzchips').style.display=on?'none':'flex';$('#navsm').textContent=on?'driving':'turn by turn'}
+async function getRoute(to,opt){
+  to=(to||'').trim().slice(0,120);const k=to.toLowerCase();if((k==='home'||k==='work')&&!(opt&&opt.nearby)){const a=savedPlace(k);if(!a){askAddr(k);return}to=a}
+  if(!to)return;stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
   const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
   if(from)qs.set('from',from);
-  else{try{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());qs.set('lat',p.coords.latitude.toFixed(5));qs.set('lon',p.coords.longitude.toFixed(5))}
-    catch(e){$('#wzfrom').style.display='';dMsg('Location is off for this page. Allow it in your browser settings, or type where you are below and press Go again.','smsg');return}}
+  else{try{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());qs.set('lat',p.coords.latitude.toFixed(5));qs.set('lon',p.coords.longitude.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
+    catch(e){dMsg('Location is off for this page. Allow location for Jhacvis in your browser settings, then try again.','smsg');return}}
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
   if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
   rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow()}
@@ -620,7 +631,23 @@ function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)re
   watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
     while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000})}
 function stopFollow(quiet){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
-function endNav(){stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Where to next?')}
+function endNav(){stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Tap Home, Work or something near you.')}
+
+const savedPlace=k=>{try{return localStorage.getItem('jhacvis_'+k)||''}catch(e){return''}};
+function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('#dres');D.replaceChildren();
+  const w=el('div','wzadr');w.append(el('div','mute','Type your '+k+' address once. It is kept only in this browser.'));
+  const i=document.createElement('input');i.maxLength=120;i.placeholder=k==='home'?'Home address':'Work address';i.value=savedPlace(k);i.setAttribute('aria-label',k+' address');i.autocomplete='street-address';
+  const r=el('div','srow'),ok=el('button','btn main','Save and go'),no=el('button','btn','Cancel');ok.type=no.type='button';
+  const done=()=>{endNav()};
+  ok.onclick=()=>{const v=i.value.trim().slice(0,120);if(!v)return;try{localStorage.setItem('jhacvis_'+k,v)}catch(e){}getRoute(v)};
+  no.onclick=done;i.onkeydown=e=>{if(e.key==='Enter')ok.click()};r.append(ok,no);w.append(i,r);D.append(w);setTimeout(()=>i.focus(),50)}
+function renderChips(){const C=$('#wzchips');C.replaceChildren();
+  const mk=(t,fn,cls)=>{const b=el('button',cls||'',t);b.type='button';b.onclick=fn;C.append(b)};
+  mk('Home',()=>getRoute('home'),'big');mk('Work',()=>getRoute('work'),'big');
+  C.append(el('div','lbl','Near me'));
+  [['Gas','gas station'],['Food','restaurant'],['Coffee','cafe'],['Parking','parking']].forEach(([t,q])=>mk(t,()=>getRoute(q,{nearby:true})));
+  C.append(el('div','lbl','Addresses'));mk('Change home',()=>askAddr('home'),'half');mk('Change work',()=>askAddr('work'),'half')}
+renderChips();
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
@@ -646,8 +673,8 @@ function spEnablePlayer(){
   spPlayer.connect().then(ok=>{if(!ok)spNote('Could not start the player in this browser.',1)})}
 async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spWebId);
   const r=await post('/api/spotify/control',{action:'play',value:uri,device_id:(spWebId&&!other)?spWebId:undefined});spNote(r.ok?'Starting…':(r.error||'Spotify did not respond'),!r.ok);setTimeout(()=>spLoad(true),900)}
-(function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search a song or artist';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
-  const b=el('button','btn','Search');b.type='submit';f.append(i,b);const out=el('div','sres');
+(function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search music';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
+  const b=el('button','btn');b.type='submit';b.setAttribute('aria-label','Search');b.innerHTML='<svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>';f.append(i,b);const out=el('div','sres');
   f.onsubmit=async e=>{e.preventDefault();const q=i.value.trim();if(!q)return;out.replaceChildren(el('div','mute','Searching…'));let r;
     try{r=await fetch('/api/spotify/search?q='+encodeURIComponent(q)).then(x=>x.json())}catch(x){out.replaceChildren(el('div','smsg','Could not reach Jhacvis'));return}
     out.replaceChildren();if(!r.ok||!(r.results||[]).length){out.append(el('div','mute',r.error||'Nothing found.'));return}
