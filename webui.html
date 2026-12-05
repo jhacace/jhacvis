@@ -388,7 +388,7 @@ function sync(){
   $('#corehint').textContent={idle:'Tap the mic below, or type in the console.',listening:'Listening… speak now.',thinking:'Working on it…',executing:'Using your connected tools…',waiting:'Waiting for your decision.'}[m];
   $('#tsub').textContent={idle:'awaiting instruction',listening:'listening',thinking:'thinking',executing:'executing',waiting:'needs your approval'}[m];
   document.querySelectorAll('.stt').forEach(s=>s.classList.toggle('on',s.dataset.s===({idle:'',listening:'listening',thinking:'thinking',executing:'executing',waiting:'waiting'})[m]));
-  $('#send').disabled=busy;$('#talk').disabled=busy&&!listening;$('#talk').classList.toggle('live',listening);
+  $('#send').disabled=busy;$('#talk').disabled=false;$('#talk').classList.toggle('live',listening);
   $('#talk').textContent=listening?'■ Listening · tap to stop':'🎙 Talk to Jhacvis';
   $('#exc').textContent=exchanges+' exchanges'+(lastLat?' · '+lastLat.toFixed(1)+' s last':'')}
 function clock(){const n=new Date();$('#d1').textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('#d2').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
@@ -437,12 +437,17 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
-function send(t){t=t.trim();if(!t||busy)return;post('/api/ask',{text:t,speak:$('#speak').checked||(forced&&!meRemote)}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+function send(t,force){t=t.trim();if(!t||(busy&&!force))return;post('/api/ask',{text:t,speak:$('#speak').checked||(forced&&!meRemote)}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
 addEventListener('keydown',e=>{if(e.key==='/'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
-$('#talk').onclick=()=>{if(meRemote||(!serverMic&&SR))phoneTalk();else if(listening||micStarting)post('/api/listen');else if(!busy){micStarting=true;post('/api/listen').finally(()=>setTimeout(()=>{micStarting=false},1500))}};
+$('#talk').onclick=async()=>{
+  if(meRemote||(!serverMic&&SR)){phoneTalk();return}          /* phoneTalk() also stops any speech on this device first */
+  if(listening||micStarting){post('/api/listen');return}        /* tap again = stop listening */
+  /* Jhacvis is talking (or still writing): stop the voice, then listen. It needs your next input. */
+  vMuted=true;vStop();try{await post('/api/hush')}catch(e){}
+  micStarting=true;post('/api/listen').finally(()=>setTimeout(()=>{micStarting=false},1500))};
 $('#stop').onclick=()=>{vStop();post('/api/stop')};
 $('#stop2').onclick=()=>{vStop();post('/api/stop')};
 /* ---- Voice on THIS device: talk with its microphone, hear Jhacvis from its speaker (iPhone, iPad, any browser) ----
@@ -484,7 +489,7 @@ function phoneTalk(){
   r.onresult=e=>{let tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}caption((fin+tmp).trim())};
   r.onerror=e=>{const m={'not-allowed':'The microphone is blocked. Allow it for this site in your browser or iOS settings.','service-not-allowed':'Speech recognition is off. On iPhone and iPad turn on Settings > General > Keyboard > Enable Dictation.','no-speech':'I did not hear anything. Tap the microphone and try again.','audio-capture':'No microphone was found.','network':'Speech recognition needs an internet connection.'};
     if(e.error!=='aborted')add('e',m[e.error]||('Speech recognition problem: '+e.error))};
-  r.onend=()=>{rec=null;listening=false;caption('');sync();const t=fin.trim(),c=recCancel;recCancel=false;if(t&&!c){forced=true;send(t)}};
+  r.onend=()=>{rec=null;listening=false;caption('');sync();const t=fin.trim(),c=recCancel;recCancel=false;if(t&&!c){forced=true;send(t,true)}};
   try{r.start()}catch(e){rec=null;listening=false;sync()}}
 [['◔','Brief me','Give me my morning brief for today.'],['⚑','Urgent','Check for anything urgent across email, Slack and Jira right now.'],
  ['▦','Prep meeting','Prep me for my next meeting.'],['◑','Wrap up','Give me an end-of-day wrap-up.']].forEach(([i,l,p])=>{
