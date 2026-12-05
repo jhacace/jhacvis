@@ -52,6 +52,8 @@ window.fetch=(url,opts={})=>{const u=String(url);if(!u.startsWith('/api/'))retur
   const body=opts.body?JSON.parse(opts.body):{};
   if(u==='/api/state')return Promise.resolve(j(STATE));
   if(u==='/api/sys')return Promise.resolve(j(sys()));
+  if(u==='/api/me')return Promise.resolve(j({login:'demo visitor',role:'admin',remote:false}));
+  if(u==='/api/devices')return Promise.resolve(j({devices:[]}));
   if(u==='/api/ask'){ask(String(body.text||''));return Promise.resolve(j({ok:true}))}
   if(u==='/api/approve'){if(approvalResolve){approvalResolve(body.decision!=='deny');approvalResolve=null}return Promise.resolve(j({ok:true}))}
   if(u==='/api/stop'){emit({type:'error',text:'Demo: emergency stop would cancel the running task here.'});return Promise.resolve(j({ok:true}))}

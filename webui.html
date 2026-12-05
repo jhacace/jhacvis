@@ -27,6 +27,9 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .ph{padding:9px 12px 7px;font:700 10.5px var(--mono);letter-spacing:.16em;color:var(--cy2);text-transform:uppercase;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line)}
 .ph i{font-style:normal;color:var(--cy);font-size:12px}.ph small{margin-left:auto;color:var(--mute);font-weight:500;letter-spacing:.08em;text-transform:none}
 .ph .pill-ok{margin-left:auto;color:var(--ok);font-weight:600}
+.seg{margin-left:auto;display:flex;border:1px solid var(--line);border-radius:7px;overflow:hidden}.seg button{background:none;border:0;color:var(--mute);font:700 9px var(--mono);letter-spacing:.08em;padding:4px 8px;cursor:pointer;text-transform:uppercase}.seg button.on{background:rgba(55,150,255,.35);color:#fff}
+.who{font:700 10px var(--mono);letter-spacing:.08em;color:var(--cy2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-left:auto}.who:empty{display:none}
+.sec2{font:700 9.5px var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin:8px 0 6px}
 .pb{flex:1;overflow:auto;padding:8px 12px 10px;min-height:0}
 .pb::-webkit-scrollbar,#log::-webkit-scrollbar{width:5px}.pb::-webkit-scrollbar-thumb,#log::-webkit-scrollbar-thumb{background:var(--b);border-radius:3px}
 .col{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
@@ -149,7 +152,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   #app[data-t=chat] #mid,#app[data-t=core] #center,#app[data-t=status] #left,#app[data-t=actions] #right{display:flex}
   #app[data-t=mem] #v-mem,#app[data-t=aud] #v-aud{display:flex}
   #top{padding:6px 10px;gap:8px}.date,nav,.logo span{display:none}.logo b{font-size:14px;letter-spacing:.2em}.logo .mk{width:30px;height:30px}
-  #stop2{display:block;margin-left:auto}.sysok{padding:4px 9px}.sysok small{display:none}
+  #stop2{display:block;margin-left:auto}.who{display:none}.sysok{padding:4px 9px}.sysok small{display:none}
   #left,#right{overflow-y:auto;-webkit-overflow-scrolling:touch}#left .panel,#right .panel{flex:none!important}#left .pb,#right .pb{overflow:visible}
   #mid .panel:not(:first-child){flex:0 0 auto!important;max-height:24%}
   #mid .panel:first-child{flex:1 1 auto!important}
@@ -173,14 +176,15 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
     <div class="date"><span id="d1"></span><b id="d2"></b></div>
     <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
     <button class="stop2" id="stop2" type="button" title="Emergency stop">⏻ Stop</button>
+    <div class="who" id="who"></div>
     <div class="sysok" id="sysok"><span class="led"></span><div><span id="sysst">All systems operational</span><small id="syssub">connecting</small></div></div>
   </header>
 
   <div class="col" id="left">
-    <div class="panel"><div class="ph"><i>◈</i>System overview<span class="pill-ok" id="ovlive">LIVE</span></div>
+    <div class="panel"><div class="ph"><i>◈</i>Overview<span class="seg" id="seg"><button data-sv="mac" class="on">Mac</button><button data-sv="dev">This device</button></span></div>
       <div class="pb"><div class="ov"><div class="ovl" id="ovl"></div>
         <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(60,160,255,.2)" stroke-width="8"/><circle id="rg" cx="50" cy="50" r="42" fill="none" stroke="#38e8a0" stroke-width="8" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" style="transition:stroke-dashoffset .8s;filter:drop-shadow(0 0 5px #38e8a0)"/></svg>
-        <div class="v"><div><span id="rgv">–</span><small>HEALTH</small></div></div></div></div></div></div>
+        <div class="v"><div><span id="rgv">–</span><small id="ringlbl">HEALTH</small></div></div></div></div></div></div>
     <div class="panel" style="flex:.8"><div class="ph"><i>⇄</i>Services<small>from your activity</small></div><div class="pb" id="svc"></div></div>
     <div class="panel" style="flex:1.4"><div class="ph"><i>▤</i>Today<small id="bdate"></small></div><div class="pb brief" id="brief"></div></div>
     <div class="panel" style="flex:.9"><div class="ph"><i>⚠</i>Alerts<small id="alc"></small></div><div class="pb" id="alerts"></div></div>
@@ -218,7 +222,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   </div>
 
   <div class="panel view" id="v-mem"><div class="ph"><i>◈</i>Memory<small id="memc"></small></div><div class="pb" id="memv"></div></div>
-  <div class="panel view" id="v-aud"><div class="ph"><i>▤</i>Activity<small>permission decisions</small></div><div class="pb" id="audv"></div></div>
+  <div class="panel view" id="v-aud"><div class="ph"><i>▤</i>Activity<small>permission decisions</small></div><div class="pb"><div id="devv"></div><div id="audv"></div></div></div>
 
   <footer id="bot">
     <div class="os">JHACVIS OS<small>local · private</small></div>
@@ -249,6 +253,8 @@ function md(text){const root=el('div','md');let list=null,para=null;const flush=
     if(!para){para=el('p');root.append(para)}else para.append(el('br'));inline(para,l.trim())});return root}
 
 /* ---- state ---- */
+let sv='mac',linkMs=null,battObj=null;
+if(navigator.getBattery)navigator.getBattery().then(b=>{battObj=b}).catch(()=>{});
 let busy=false,listening=false,alerts=0,exchanges=0,busyAt=0,lastLat=null,tools=[],sysd=null,lastState=null;
 const pending={};
 function mode(){return alerts?'waiting':listening?'listening':busy?(tools.length?'executing':'thinking'):'idle'}
@@ -271,7 +277,7 @@ function add(kind,text){const m=el('div','m '+kind);if(kind==='a')m.append(md(te
 
 /* ---- approvals ---- */
 function decide(id,dc){post('/api/approve',{id,decision:dc})}
-function btns(ev){const r=el('div','btns');const b=(l,c,dc)=>{const x=el('button','btn '+c,l);x.onclick=()=>decide(ev.id,dc);r.append(x)};
+function btns(ev){if(ev.mac_only)return el('div','mute','Approve this on your Mac. Remote devices cannot approve outward actions.');const r=el('div','btns');const b=(l,c,dc)=>{const x=el('button','btn '+c,l);x.onclick=()=>decide(ev.id,dc);r.append(x)};
   b('Approve','go','allow');if(ev.tier!=='OUTWARD')b('Always','','always');b('Decline','no','deny');return r}
 function showCard(ev){if(pending[ev.id])return;pending[ev.id]=ev;
   const c=el('div','card '+ev.tier);c.id='c'+ev.id;
@@ -325,8 +331,24 @@ const pct=n=>n==null?'–':Math.round(n)+'%';
 function row(label,val,p,warn){const r=el('div');const t=el('div','row2');t.append(el('span','',label),el('b','',val));r.append(t);
   if(p!=null){const b=el('div','bar'+(warn?' w':''));const i=el('i');i.style.width=Math.min(100,p)+'%';b.append(i);r.append(b)}return r}
 const fmtUp=s=>{if(s==null)return'–';const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60);return d?d+'d '+h+'h':h?h+'h '+m+'m':m+'m'};
+function devInfo(){const ua=navigator.userAgent,touch=navigator.maxTouchPoints||0,ipad=/iPad/.test(ua)||(/Macintosh/.test(ua)&&touch>1);
+  const kind=/iPhone/.test(ua)?'iPhone':ipad?'iPad':/Android/.test(ua)?'Android':/Macintosh/.test(ua)?'Mac':/Windows/.test(ua)?'Windows PC':'Device';
+  const m=ua.match(/OS (\d+)[_.](\d+)/),os=m&&/iPhone|iPad/.test(ua)?'iOS '+m[1]+'.'+m[2]:'';
+  const br=/Edg\//.test(ua)?'Edge':/CriOS|Chrome\//.test(ua)?'Chrome':/Firefox|FxiOS/.test(ua)?'Firefox':/Safari/.test(ua)?'Safari':'Browser';return{kind,os,br}}
+async function renderDevice(){const O=$('#ovl');O.replaceChildren();const d=devInfo(),c=navigator.connection;
+  O.append(row('Device',d.kind+(d.os?' · '+d.os:'')),row('Browser',d.br),row('Screen',screen.width+'×'+screen.height+' @'+(devicePixelRatio||1)+'x'),
+    row('Viewport',innerWidth+'×'+innerHeight),row('CPU cores',navigator.hardwareConcurrency?String(navigator.hardwareConcurrency):'n/a'),
+    row('Memory',navigator.deviceMemory?'≈ '+navigator.deviceMemory+' GB':'hidden by browser'),
+    battObj?row('Battery',Math.round(battObj.level*100)+'%'+(battObj.charging?' ⚡':''),battObj.level*100,battObj.level<.2):row('Battery','hidden by browser'),
+    row('Network',(navigator.onLine?'online':'offline')+(c&&c.effectiveType?' · '+c.effectiveType:'')),row('Link to Mac',linkMs==null?'–':linkMs+' ms'));
+  try{if(navigator.storage&&navigator.storage.estimate){const e=await navigator.storage.estimate();if(e.quota)O.append(row('Browser storage',(e.usage/1048576).toFixed(1)+' MB',e.usage/e.quota*100))}}catch(e){}
+  const b=battObj?Math.round(battObj.level*100):null,rg=$('#rg');$('#rgv').textContent=b==null?'–':b;$('#ringlbl').textContent='BATTERY';
+  rg.style.strokeDashoffset=264*(1-(b||0)/100);rg.style.stroke=b==null?'#6f8db3':b>=40?'#38e8a0':b>=20?'#ffb13d':'#ff4d5e';rg.style.filter='none'}
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{sv=b.dataset.sv;document.querySelectorAll('#seg button').forEach(x=>x.classList.toggle('on',x===b));loadSys()});
 async function loadSys(){
-  try{sysd=await fetch('/api/sys').then(r=>r.json())}catch(e){return}
+  const t0=performance.now();try{sysd=await fetch('/api/sys').then(r=>r.json())}catch(e){return}linkMs=Math.round(performance.now()-t0);
+  if(sv==='dev'){renderCore();renderAlerts();renderDevice();sync();return}
+  $('#ringlbl').textContent='HEALTH';
   const O=$('#ovl');O.replaceChildren();
   O.append(row('CPU load',pct(sysd.cpu),sysd.cpu,sysd.cpu>85),row('Memory',pct(sysd.mem),sysd.mem,sysd.mem>90),row('Disk',pct(sysd.disk),sysd.disk,sysd.disk>85),
     row('Power',sysd.batt==null?'AC':sysd.batt+'%',sysd.batt,sysd.batt!=null&&sysd.batt<20),row('Uptime',fmtUp(sysd.host_uptime)));
@@ -346,6 +368,14 @@ function renderAlerts(){const A=$('#alerts');A.replaceChildren();const list=[];
   $('#alc').textContent=list.length?list.length:'';
   if(!list.length)A.append(el('div','mute','No alerts. All clear.'));
   list.forEach(([c,t,s])=>{const a=el('div','al '+c);const w=el('div');w.append(el('b','',t),el('span','',s));a.append(el('span','','⚠'),w);A.append(a)})}
+async function loadDevices(){const D=$('#devv');if(!D)return;let r;
+  try{r=await fetch('/api/devices');if(!r.ok){D.replaceChildren();return}r=await r.json()}catch(e){return}
+  D.replaceChildren();D.append(el('div','sec2','Signed-in devices'));
+  if(!r.devices.length)D.append(el('div','mute','Only this Mac so far. Phones and iPads you approve will appear here.'));
+  r.devices.forEach(x=>{const w=el('div','li');w.append(el('span','tag '+(x.status==='approved'?'user-allow':x.status==='pending'?'':'user-deny'),x.status),
+    document.createTextNode(x.summary+' · '+x.login+' · seen '+(x.last_seen||'never')+'  '));
+    if(x.status!=='revoked'){const b=el('button','btn no','Revoke');b.style.cssText='flex:none;padding:3px 9px;margin-left:6px';b.onclick=async()=>{await post('/api/devices/revoke',{id:x.id});loadDevices()};w.append(b)}D.append(w)});
+  D.append(el('div','sec2','Permission activity'))}
 async function loadState(){
   lastState=await fetch('/api/state').then(r=>r.json());const s=lastState;
   const B=$('#brief');B.replaceChildren();if(!s.briefs.length)B.append(el('div','mute','No briefs yet. They appear after the scheduled jobs run.'));
@@ -400,5 +430,8 @@ function layout(){size();wsize()}
 addEventListener('resize',layout);
 requestAnimationFrame(()=>{layout();frame();wave()});
 
-renderNeeds();renderOps();sync();connect();loadState();loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();
+fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
+  if(m.remote){$('#talk').style.display='none';$('#speak').closest('label').style.display='none'}
+  if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
+renderNeeds();renderOps();sync();connect();loadState();loadDevices();setInterval(loadDevices,30000);loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();
 </script></body></html>

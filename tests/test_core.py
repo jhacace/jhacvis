@@ -332,5 +332,131 @@ class WebUITests(unittest.TestCase):
             self.assertIsInstance(r, self.w.jhacvis.PermissionResultDeny)
         asyncio.run(go())
 
+
+class RemoteAuthTests(unittest.TestCase):
+    """Tailscale path: allowlisted Google login + per-device approval on the Mac. No real dialogs are shown."""
+    HOST = "mac.tail1234.ts.net"
+
+    def setUp(self):
+        import webui
+        from unittest import mock
+        from starlette.testclient import TestClient
+        self.w, self.mock = webui, mock
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.patches = [mock.patch.object(webui, "STATE_DIR", self.tmp),
+                        mock.patch.object(webui, "_ts_hosts", lambda: {self.HOST}),
+                        mock.patch.object(webui, "_approve_device", self._noop)]
+        for p in self.patches:
+            p.start()
+        self.c = TestClient(webui.app, base_url=f"https://{self.HOST}", follow_redirects=False)
+        (self.tmp / "webui_users.json").write_text('{"admin@example.com": "admin"}')
+        self.H = {"tailscale-user-login": "admin@example.com"}
+        self.O = {"origin": f"https://{self.HOST}"}
+
+    async def _noop(self, *a, **k):
+        return None
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def approve_device(self):
+        r = self.c.get("/", headers=self.H)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Waiting for approval", r.text)
+        (did,) = self.w._devs().keys()
+        self.w._set_device(did, "approved")
+        return did
+
+    def test_no_users_file_means_nobody_gets_in(self):
+        (self.tmp / "webui_users.json").unlink()
+        self.assertEqual(self.w._users(), {})
+        self.assertEqual(self.c.get("/", headers=self.H).status_code, 403)
+
+    def test_login_header_and_allowlist_required(self):
+        self.assertEqual(self.c.get("/").status_code, 403)                                  # no Tailscale identity
+        self.assertEqual(self.c.get("/", headers={"tailscale-user-login": "x@gmail.com"}).status_code, 403)
+        self.assertEqual(self.c.get("/api/state", headers={"tailscale-user-login": "x@gmail.com"}).status_code, 403)
+        self.assertEqual(self.c.get("/", headers={"tailscale-user-login": "ADMIN@example.com"}).status_code, 200)  # case-insensitive
+
+    def test_new_device_must_be_approved_on_the_mac(self):
+        r = self.c.get("/", headers=self.H)
+        self.assertIn("Waiting for approval", r.text)
+        self.assertIn("jhacvis_dev=", r.headers["set-cookie"])
+        self.assertIn("secure", r.headers["set-cookie"].lower())
+        self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 401)     # pending device sees nothing
+        (did,) = self.w._devs().keys()
+        self.w._set_device(did, "approved")
+        self.assertEqual(self.c.get("/api/me", headers=self.H).json(),
+                         {"login": "admin@example.com", "role": "admin", "remote": True})
+        self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 200)
+        self.w._set_device(did, "revoked")
+        self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 401)
+
+    def test_cookie_forgery_and_other_login_rejected(self):
+        self.approve_device()
+        other = {"tailscale-user-login": "someone@gmail.com"}
+        self.assertEqual(self.c.get("/api/state", headers=other).status_code, 403)
+        self.c.cookies.clear()
+        self.c.cookies.set("jhacvis_dev", "abcd.1234")  # forged: bad signature
+        self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 401)
+
+    def test_viewer_is_read_only(self):
+        (self.tmp / "webui_users.json").write_text('{"admin@example.com": "viewer"}')
+        self.approve_device()
+        self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 200)
+        self.assertEqual(self.c.post("/api/ask", json={"text": "hi"}, headers={**self.H, **self.O}).status_code, 403)
+        self.assertEqual(self.c.post("/api/stop", headers={**self.H, **self.O}).status_code, 403)
+
+    def test_remote_limits(self):
+        self.approve_device()
+        HO = {**self.H, **self.O}
+        self.assertEqual(self.c.post("/api/listen", headers=HO).status_code, 403)       # Mac mic is Mac-only
+        self.assertEqual(self.c.post("/api/ask", json={"text": "hi"}, headers=self.H).status_code, 403)  # no Origin
+        self.assertEqual(self.c.post("/api/ask", json={"text": "hi"}, headers={**self.H, "origin": "https://evil.example"}).status_code, 403)
+        calls = []
+        with self.mock.patch.object(self.w.hub, "ask", lambda *a, **k: calls.append(a)):
+            self.assertEqual(self.c.post("/api/ask", json={"text": "hi", "speak": True}, headers=HO).status_code, 200)
+        self.assertEqual(calls, [("hi", False, "remote")])                               # speech forced off, origin recorded
+
+    def test_rebinding_host_with_forged_header_rejected(self):
+        self.assertEqual(self.c.get("/", headers={**self.H, "host": "evil.example"}).status_code, 403)
+
+    def test_forged_tailscale_header_ignored_on_local_host(self):
+        from starlette.testclient import TestClient
+        local = TestClient(self.w.app, base_url=f"http://127.0.0.1:{self.w.PORT}", follow_redirects=False)
+        self.assertEqual(local.get("/api/state", headers=self.H).status_code, 401)       # header alone grants nothing
+
+    def test_outward_from_remote_is_approvable_only_on_the_mac(self):
+        async def go():
+            hub = self.w.Hub()
+            hub.origin = "remote"
+            q = asyncio.Queue(); hub.subs.add(q)
+            with self.mock.patch.object(self.w, "_mac_dialog", lambda *a, **k: "Deny"):
+                t = asyncio.create_task(hub.gate("mcp__claude_ai_Gmail__send_message", {"to": "x"}, None))
+                await asyncio.sleep(0.05)
+                ev = [q.get_nowait() for _ in range(q.qsize())]
+                ap = next(e for e in ev if e["type"] == "approval")
+                self.assertTrue(ap["mac_only"])
+                self.assertFalse(hub.resolve(ap["id"], "allow", remote=True))             # remote page cannot approve it
+                self.assertIsInstance(await t, self.w.jhacvis.PermissionResultDeny)       # Mac dialog said Deny
+            with self.mock.patch.object(self.w, "_mac_dialog", lambda *a, **k: "Allow"):
+                t = asyncio.create_task(hub.gate("mcp__claude_ai_Gmail__send_message", {"to": "x"}, None))
+                self.assertIsInstance(await t, self.w.jhacvis.PermissionResultAllow)       # Mac dialog said Allow
+            hub.origin = "local"                                                          # local keeps web approval
+            t = asyncio.create_task(hub.gate("mcp__claude_ai_Gmail__send_message", {"to": "x"}, None))
+            await asyncio.sleep(0.05)
+            (aid,) = hub.pending
+            self.assertTrue(hub.resolve(aid, "allow", remote=False))
+            await t
+        asyncio.run(go())
+
+    def test_revoke_endpoint(self):
+        did = self.approve_device()
+        HO = {**self.H, **self.O}
+        self.assertEqual(len(self.c.get("/api/devices", headers=self.H).json()["devices"]), 1)
+        self.assertTrue(self.c.post("/api/devices/revoke", json={"id": did}, headers=HO).json()["ok"])
+        self.assertEqual(self.w._devs()[did]["status"], "revoked")
+
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (34 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (44 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -68,6 +68,16 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - Permissions (System Settings > Privacy & Security, for the app that launches it: Terminal/VS Code/iTerm): **Microphone**, **Accessibility + Input Monitoring** (hotkey, typing), **Screen Recording** (`see_screen`), **Notifications**. Without Accessibility the hotkey is off but the menu and Ask box still work.
 - Hotkey default Ctrl+Option+Space; override with `JHACVIS_HOTKEY='<cmd>+<shift>+j'`. Press again to cancel.
 - Not built: mouse clicks (no safe built-in), launching the menu-bar app at login, a Chrome-DOM-level browser tool (Claude in Chrome lives only in Claude Code sessions, not in Jhacvis's SDK connectors).
+
+### Remote access from iPhone/iPad (private, over Tailscale; built, not yet used live)
+- **Why not Vercel:** Vercel only hosts files. `jhacvis.vercel.app` is a static DEMO with sample data (built by `make_demo.py` into `public/`); your real data lives on this Mac.
+- **How it works:** `tailscale serve` publishes the local web UI to your private tailnet (`https://<mac>.<tailnet>.ts.net`). Tailscale signs you in with Google and Serve adds your verified login in `Tailscale-User-Login` (it strips client-supplied copies; Funnel/public traffic has no such header and is not used).
+- **Allowlist:** `state/webui_users.json` (private, gitignored), e.g. `{"you@gmail.com": "admin"}`. Roles: `admin` (full), `viewer` (read-only). Missing/invalid file = nobody gets in. Your admin login is already set there.
+- **Device approval:** the first time a phone/iPad opens the page it shows "Waiting for approval"; a dialog pops up on the Mac (default Deny). Approved devices get a signed 30-day cookie. Revoke any device in the Activity tab. Registry: `state/devices.json`.
+- **Remote limits:** remote sessions cannot use the Mac mic/speakers, cannot run push-to-talk, and outward-facing actions (send, post, delete...) can only be approved by a dialog on the Mac, never from the remote page.
+- **Setup (you do this):** (1) install Tailscale on the Mac, iPhone and iPad; sign in with your Google account on all three; on the Mac enable CLI integration and, in the Tailscale admin console, turn on HTTPS certificates (the first `tailscale serve` walks you through it). (2) Start the UI: `.venv/bin/python webui.py`. (3) `./tailscale_serve.sh on` and open the printed URL on your phone. (4) Approve the device on the Mac. `./tailscale_serve.sh off` turns it off.
+- **Not verified live:** the Host header Tailscale Serve forwards (docs don't say). If the page says "bad host", set `JHACVIS_TS_HOST` to the name shown by `./tailscale_serve.sh status`. The Mac must be awake with `webui.py` running; starting it at login is not built.
+- **Phone/iPad layout:** tab bar, safe-area padding, 44 px touch targets, no iOS zoom-on-type, always-visible Stop. "This device" toggle in Overview shows what the browser allows (iOS Safari hides battery, memory and CPU load).
 
 ### Improvements
 - Better TTS than `say` (Daniel Enhanced/Premium via System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or a neural TTS service); a larger local Whisper model.

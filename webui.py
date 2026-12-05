@@ -4,14 +4,21 @@
   .venv/bin/python webui.py            starts on http://127.0.0.1:8765 and opens your browser
 
 Security model (a web page that can drive an agent with tools is an attack surface):
-  - binds to 127.0.0.1 only
-  - a random per-launch token; the opening URL sets an HttpOnly SameSite=Strict cookie, then redirects
-  - Host header must be 127.0.0.1/localhost:<port> (blocks DNS rebinding)
+  - binds to 127.0.0.1 only; remote devices come in through `tailscale serve` (private tailnet, no public URL)
+  - LOCAL (on the Mac): a saved token; the opening URL sets an HttpOnly SameSite=Strict cookie, then redirects
+  - REMOTE (iPhone/iPad over Tailscale): Tailscale signs you in with Google and Serve adds your verified login
+    in the Tailscale-User-Login header (Serve strips any client-supplied copy). Only logins listed in
+    state/webui_users.json get in (roles: admin, viewer). Each NEW device must then be approved
+    by a dialog on the Mac before it sees anything; devices can be revoked from the Activity tab.
+  - remote sessions cannot use the Mac's mic or speakers, and OUTWARD actions (send, post, delete...) can only be
+    approved on the Mac itself, never from the remote page
+  - Host must be 127.0.0.1/localhost:<port> or this Mac's tailnet name (blocks DNS rebinding)
   - every POST must carry a same-origin Origin header (blocks cross-site requests)
   - approvals use the same tier policy as the REPL; OUTWARD actions never get "Always"
   - all text from the agent, briefs and memory is rendered with textContent (never as HTML)
 """
 import asyncio
+import hmac
 import json
 import os
 import re
@@ -29,6 +36,7 @@ from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, R
 from starlette.routing import Route
 
 import jhacvis
+import mac_tools
 import memory_tools
 import policy
 
@@ -54,6 +62,140 @@ def _load_token() -> str:
 
 
 TOKEN = _load_token()
+STATE_DIR = HOME / "state"
+LOCAL_HOSTS = (f"127.0.0.1:{PORT}", f"localhost:{PORT}")
+ROLES = ("admin", "viewer")
+
+
+def _write_private(path: Path, text: str) -> None:
+    path.parent.mkdir(exist_ok=True)
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(text)
+
+
+def _users() -> dict[str, str]:
+    """Allowed Google logins -> role, from state/webui_users.json (private, gitignored), e.g.
+    {"you@gmail.com": "admin"}. Missing or unreadable file fails closed: nobody can sign in remotely."""
+    f = STATE_DIR / "webui_users.json"
+    try:
+        return {str(k).strip().lower(): v for k, v in json.loads(f.read_text()).items() if v in ROLES}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
+def _secret() -> str:
+    f = STATE_DIR / "webui_secret"
+    try:
+        t = f.read_text().strip()
+        if len(t) >= 32:
+            return t
+    except OSError:
+        pass
+    t = secrets.token_hex(32)
+    _write_private(f, t)
+    return t
+
+
+def _sign(did: str) -> str:
+    return did + "." + hmac.new(_secret().encode(), did.encode(), "sha256").hexdigest()[:32]
+
+
+def _unsign(v: str) -> str | None:
+    did, _, sig = v.partition(".")
+    if did and sig and hmac.compare_digest(sig, _sign(did).partition(".")[2]):
+        return did
+    return None
+
+
+_dev_lock = threading.Lock()
+
+
+def _devs() -> dict[str, dict]:
+    try:
+        return json.loads((STATE_DIR / "devices.json").read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def _new_device(login: str, ua: str) -> str:
+    did = secrets.token_hex(8)
+    with _dev_lock:
+        d = _devs()
+        d[did] = {"login": login, "ua": ua[:200], "status": "pending", "created": time.strftime("%Y-%m-%d %H:%M"),
+                  "last_seen": None}
+        _write_private(STATE_DIR / "devices.json", json.dumps(d, indent=1))
+    return did
+
+
+def _set_device(did: str, status: str) -> None:
+    with _dev_lock:
+        d = _devs()
+        if did in d:
+            d[did]["status"] = status
+            _write_private(STATE_DIR / "devices.json", json.dumps(d, indent=1))
+
+
+def _touch_device(did: str) -> None:
+    with _dev_lock:
+        d = _devs()
+        if did in d:
+            d[did]["last_seen"] = time.strftime("%Y-%m-%d %H:%M")
+            _write_private(STATE_DIR / "devices.json", json.dumps(d, indent=1))
+
+
+def _device(request) -> tuple[str | None, dict | None]:
+    did = _unsign(request.cookies.get("jhacvis_dev", ""))
+    rec = _devs().get(did) if did else None
+    return (did, rec) if rec else (None, None)
+
+
+def _ua_summary(ua: str) -> str:
+    dev = ("iPhone" if "iPhone" in ua else "iPad" if "iPad" in ua else "Android" if "Android" in ua
+           else "Mac" if "Macintosh" in ua else "Windows" if "Windows" in ua else "device")
+    br = ("Edge" if "Edg/" in ua else "Chrome" if "Chrome/" in ua or "CriOS" in ua else "Firefox" if "Firefox" in ua
+          else "Safari" if "Safari" in ua else "browser")
+    return f"{dev} · {br}"
+
+
+_ts_cache: set[str] | None = None
+
+
+def _ts_hosts() -> set[str]:
+    """This Mac's tailnet hostnames. JHACVIS_TS_HOST (comma list) overrides; else read from the Tailscale CLI."""
+    global _ts_cache
+    env = os.environ.get("JHACVIS_TS_HOST", "")
+    if env:
+        return {h.strip().lower().rstrip(".") for h in env.split(",") if h.strip()}
+    if _ts_cache is None:
+        names: set[str] = set()
+        for cli in ("tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"):
+            out = _run(cli, "status", "--json")
+            try:
+                n = json.loads(out)["Self"]["DNSName"].lower().rstrip(".")
+                if n:
+                    names.add(n)
+                    break
+            except (ValueError, KeyError, TypeError):
+                continue
+        _ts_cache = names
+    return _ts_cache
+
+
+def _mac_dialog(title: str, message: str, timeout: int = 300) -> str:
+    """Native Mac dialog, default Deny. Returns 'Allow', 'Deny' or 'timeout'."""
+    script = (f'display dialog {mac_tools.as_str(message[:900])} with title {mac_tools.as_str(title)} '
+              f'buttons {{"Deny", "Allow"}} default button "Deny" cancel button "Deny" '
+              f'with icon caution giving up after {int(timeout)}')
+    try:
+        r = subprocess.run(["osascript", "-e", script], capture_output=True, text=True, timeout=timeout + 15)
+    except (OSError, subprocess.SubprocessError):
+        return "Deny"
+    if r.returncode != 0:
+        return "Deny"  # clicking Deny/Cancel exits non-zero
+    if "gave up:true" in r.stdout:
+        return "timeout"
+    return "Allow" if "button returned:Allow" in r.stdout else "Deny"
 APPROVAL_TIMEOUT = 300  # seconds; no answer = Deny
 EXTRA_PROMPT = ("\n\nInterface: you are in a local web chat. Normal chat replies are fine (a short paragraph or a "
                 "few bullets). Approvals appear as cards the user clicks.\n")
@@ -66,6 +208,8 @@ class Hub:
         self.subs: set[asyncio.Queue] = set()
         self.history: list[dict] = []
         self.pending: dict[str, asyncio.Future] = {}
+        self.tiers: dict[str, str] = {}
+        self.origin = "local"  # who asked last: 'local' (on the Mac) or 'remote' (tailnet device)
         self.session_allow: set[str] = set()
         self.inbox: asyncio.Queue = asyncio.Queue()
         self.worker: asyncio.Task | None = None
@@ -91,16 +235,22 @@ class Hub:
         aid = secrets.token_hex(4)
         fut = asyncio.get_running_loop().create_future()
         self.pending[aid] = fut
+        self.tiers[aid] = tier
         preview = json.dumps(tool_input, default=str)
-        self.emit({"type": "approval", "id": aid, "tool": tool_name, "tier": tier,
+        # Outward-facing actions requested from a remote device can only be approved ON THE MAC.
+        mac_only = tier == "OUTWARD" and self.origin == "remote"
+        self.emit({"type": "approval", "id": aid, "tool": tool_name, "tier": tier, "mac_only": mac_only,
                    "name": policy.short(tool_name).replace("_", " "),
                    "preview": preview[:600] + ("..." if len(preview) > 600 else "")})
+        if mac_only:
+            asyncio.get_running_loop().create_task(self._mac_decide(aid, tool_name, preview))
         try:
             ans = await asyncio.wait_for(fut, APPROVAL_TIMEOUT)
         except asyncio.TimeoutError:
             ans = "deny"
         finally:
             self.pending.pop(aid, None)
+            self.tiers.pop(aid, None)
             self.emit({"type": "approval_done", "id": aid})
         if ans == "always" and tier != "OUTWARD":
             self.session_allow.add(tool_name)
@@ -108,10 +258,21 @@ class Hub:
         policy.audit(tool_name, tier, "user-allow" if ok else "user-deny", tool_input, "web")
         return jhacvis.PermissionResultAllow() if ok else jhacvis.PermissionResultDeny(message="User declined.")
 
-    def resolve(self, aid: str, decision: str) -> bool:
+    async def _mac_decide(self, aid: str, tool_name: str, preview: str) -> None:
+        ans = await asyncio.to_thread(
+            _mac_dialog, "Jhacvis: approve remote request?",
+            f"A remote device asked Jhacvis to run:\n\n{policy.short(tool_name).replace('_', ' ')}\n\n{preview[:500]}",
+            APPROVAL_TIMEOUT)
+        fut = self.pending.get(aid)
+        if fut and not fut.done():
+            fut.set_result("allow" if ans == "Allow" else "deny")
+
+    def resolve(self, aid: str, decision: str, remote: bool = False) -> bool:
         fut = self.pending.get(aid)
         if not fut or fut.done() or decision not in ("allow", "always", "deny"):
             return False
+        if remote and self.tiers.get(aid) == "OUTWARD" and decision != "deny":
+            return False  # a remote page may refuse, but never approve, an outward-facing action
         fut.set_result(decision)
         return True
 
@@ -192,7 +353,8 @@ class Hub:
             self.listening = False
             self.emit({"type": "listening", "on": False})
 
-    def ask(self, text: str, speak: bool) -> None:
+    def ask(self, text: str, speak: bool, origin: str = "local") -> None:
+        self.origin = origin
         if self.worker is None or self.worker.done():
             self.worker = asyncio.get_running_loop().create_task(self.run())
         self.emit({"type": "user", "text": text})
@@ -209,37 +371,119 @@ hub = Hub()
 
 
 # ---------------------------------------------------------------- auth
-def _guard(request, post: bool = False):
-    """Return an error response, or None if the request is allowed."""
-    host = request.headers.get("host", "")
-    if host not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
-        return PlainTextResponse("bad host", status_code=403)
-    cookie = request.cookies.get("jhacvis", "")
-    if not secrets.compare_digest(cookie, TOKEN):
-        return PlainTextResponse("unauthorized: open the URL printed by webui.py", status_code=401)
-    if post:
-        origin = request.headers.get("origin", "")
-        if origin not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
-            return PlainTextResponse("bad origin", status_code=403)
+def _identify(request, post: bool = False):
+    """-> (identity, error_response). Local: token cookie. Remote: allowlisted Google login via Tailscale."""
+    host = request.headers.get("host", "").lower()
+    if host in LOCAL_HOSTS:  # on the Mac itself; Tailscale headers are ignored on this path
+        if not secrets.compare_digest(request.cookies.get("jhacvis", ""), TOKEN):
+            return None, PlainTextResponse("unauthorized: open the URL printed by webui.py", status_code=401)
+        if post and request.headers.get("origin", "") not in (f"http://127.0.0.1:{PORT}", f"http://localhost:{PORT}"):
+            return None, PlainTextResponse("bad origin", status_code=403)
+        return {"remote": False, "login": "this Mac", "role": "admin"}, None
+    hostname = host.split(":")[0].rstrip(".")
+    if hostname and hostname in _ts_hosts():  # over the tailnet via `tailscale serve`
+        login = request.headers.get("tailscale-user-login", "").strip().lower()
+        if not login:
+            return None, PlainTextResponse("open this page through your Tailscale network", status_code=403)
+        role = _users().get(login)
+        if not role:
+            policy.audit("remote_login", "READ", "denied-not-allowlisted", {"login": login}, "web-remote")
+            return None, PlainTextResponse("This account is not allowed.", status_code=403)
+        if post and request.headers.get("origin", "") != f"https://{host}":
+            return None, PlainTextResponse("bad origin", status_code=403)
+        return {"remote": True, "login": login, "role": role}, None
+    return None, PlainTextResponse("bad host", status_code=403)
+
+
+def _guard(request, post: bool = False, admin: bool = False, local_only: bool = False):
+    """Return an error response, or None if allowed. Sets request.state.ident."""
+    ident, err = _identify(request, post)
+    if err:
+        return err
+    if ident["remote"]:
+        did, rec = _device(request)
+        if not rec or rec["status"] != "approved" or rec["login"] != ident["login"]:
+            return JSONResponse({"error": "device not approved"}, status_code=401)
+        _touch_device(did)
+        if (admin or post) and ident["role"] != "admin":
+            return JSONResponse({"error": "read-only account"}, status_code=403)
+        if local_only:
+            return JSONResponse({"error": "only available on the Mac"}, status_code=403)
+    request.state.ident = ident
     return None
 
 
+_asking: set[str] = set()
+
+
+async def _approve_device(did: str, login: str, ua: str) -> None:
+    """Pop a dialog on the Mac for a new device. Allow -> approved, Deny -> revoked, timeout -> asks again later."""
+    if did in _asking:
+        return
+    _asking.add(did)
+    try:
+        ans = await asyncio.to_thread(
+            _mac_dialog, "Jhacvis: new device",
+            f"Allow this device to open Jhacvis?\n\nSigned in as: {login}\nDevice: {_ua_summary(ua)}\n\n"
+            "Only allow it if this is you.", APPROVAL_TIMEOUT)
+        if ans in ("Allow", "Deny"):
+            _set_device(did, "approved" if ans == "Allow" else "revoked")
+        policy.audit("device_login", "READ", {"Allow": "user-allow", "Deny": "user-deny"}.get(ans, "timeout"),
+                     {"login": login, "device": _ua_summary(ua)}, "web-remote")
+    finally:
+        _asking.discard(did)
+
+
+def _note_page(msg: str, refresh: bool = False) -> HTMLResponse:
+    meta = '<meta http-equiv="refresh" content="3">' if refresh else ""
+    return HTMLResponse(
+        f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{meta}'
+        '<title>Jhacvis</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#010610;'
+        'color:#dcecff;font:16px -apple-system,sans-serif;text-align:center;padding:24px">'
+        f'<div><div style="font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.3em;color:#a4ecff;margin-bottom:14px">'
+        f'J.H.A.C.V.I.S</div>{msg}</div>', headers={"Cache-Control": "no-store"})
+
+
 # ---------------------------------------------------------------- routes
+PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
+                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"}
+
+
 async def index(request):
-    host = request.headers.get("host", "")
-    if host not in (f"127.0.0.1:{PORT}", f"localhost:{PORT}"):
-        return PlainTextResponse("bad host", status_code=403)
-    tok = request.query_params.get("token")
-    if tok is not None:
-        if not secrets.compare_digest(tok, TOKEN):
-            return PlainTextResponse("bad token", status_code=401)
-        r = RedirectResponse("/", status_code=303)
-        r.set_cookie("jhacvis", TOKEN, httponly=True, samesite="strict", path="/", max_age=30 * 86400)
-        return r
-    if (err := _guard(request)):
+    ident, err = _identify(request)
+    host = request.headers.get("host", "").lower()
+    if host in LOCAL_HOSTS:
+        tok = request.query_params.get("token")
+        if tok is not None:
+            if not secrets.compare_digest(tok, TOKEN):
+                return PlainTextResponse("bad token", status_code=401)
+            r = RedirectResponse("/", status_code=303)
+            r.set_cookie("jhacvis", TOKEN, httponly=True, samesite="strict", path="/", max_age=30 * 86400)
+            return r
+        if err:
+            return err
+        return HTMLResponse(PAGE, headers=PAGE_HEADERS)
+    if err:
         return err
-    return HTMLResponse(PAGE, headers={"Cache-Control": "no-store", "Content-Security-Policy":
-                                       "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'"})
+    # remote: signed in with an allowlisted Google login; now the device must be approved on the Mac
+    did, rec = _device(request)
+    if rec and rec["login"] == ident["login"]:
+        if rec["status"] == "approved":
+            return HTMLResponse(PAGE, headers=PAGE_HEADERS)
+        if rec["status"] == "revoked":
+            return _note_page("This device was not approved.<br><span style='color:#6f8db3'>Ask on your Mac, or "
+                              "revoke and retry from the Activity tab there.</span>")
+    ua = request.headers.get("user-agent", "")
+    new_cookie = None
+    if not rec or rec["login"] != ident["login"]:
+        did = _new_device(ident["login"], ua)
+        new_cookie = _sign(did)
+    asyncio.get_running_loop().create_task(_approve_device(did, ident["login"], ua))
+    r = _note_page("Waiting for approval on your Mac…<br><span style='color:#6f8db3;font-size:13px'>"
+                   f"Signed in as {ident['login']}. A dialog is open on the Mac.</span>", refresh=True)
+    if new_cookie:
+        r.set_cookie("jhacvis_dev", new_cookie, httponly=True, secure=True, samesite="strict", path="/", max_age=30 * 86400)
+    return r
 
 
 async def events(request):
@@ -266,21 +510,48 @@ async def events(request):
 
 
 async def ask(request):
-    if (err := _guard(request, post=True)):
+    if (err := _guard(request, post=True, admin=True)):
         return err
     body = await request.json()
     text = str(body.get("text", "")).strip()
     if not text:
         return JSONResponse({"error": "empty"}, status_code=400)
-    hub.ask(text[:8000], bool(body.get("speak")))
+    ident = request.state.ident
+    # remote sessions can't make the Mac talk; voice replies only for requests made on the Mac
+    hub.ask(text[:8000], bool(body.get("speak")) and not ident["remote"], "remote" if ident["remote"] else "local")
     return JSONResponse({"ok": True})
 
 
 async def approve(request):
-    if (err := _guard(request, post=True)):
+    if (err := _guard(request, post=True, admin=True)):
         return err
     body = await request.json()
-    return JSONResponse({"ok": hub.resolve(str(body.get("id", "")), str(body.get("decision", "")))})
+    ok = hub.resolve(str(body.get("id", "")), str(body.get("decision", "")), remote=request.state.ident["remote"])
+    return JSONResponse({"ok": ok})
+
+
+async def me(request):
+    if (err := _guard(request)):
+        return err
+    i = request.state.ident
+    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"]})
+
+
+async def devices(request):
+    if (err := _guard(request, admin=True)):
+        return err
+    return JSONResponse({"devices": [{"id": k, **v, "summary": _ua_summary(v.get("ua", ""))}
+                                     for k, v in _devs().items()]})
+
+
+async def revoke_device(request):
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    did = str((await request.json()).get("id", ""))
+    if did in _devs():
+        _set_device(did, "revoked")
+        policy.audit("device_revoke", "READ", "user-deny", {"device": did}, "web")
+    return JSONResponse({"ok": did in _devs()})
 
 
 def _state() -> dict:
@@ -368,14 +639,14 @@ async def sysinfo(request):
 
 
 async def stop(request):
-    if (err := _guard(request, post=True)):
+    if (err := _guard(request, post=True, admin=True)):
         return err
     hub.stop()
     return JSONResponse({"ok": True})
 
 
 async def listen(request):
-    if (err := _guard(request, post=True)):
+    if (err := _guard(request, post=True, admin=True, local_only=True)):
         return err
     if hub.listening:
         return JSONResponse({"ok": False})
@@ -384,7 +655,7 @@ async def listen(request):
 
 
 async def prune(request):
-    if (err := _guard(request, post=True)):
+    if (err := _guard(request, post=True, admin=True)):
         return err
     body = await request.json()
     slugs = [str(s) for s in body.get("slugs", [])][:200]
@@ -395,7 +666,8 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/listen", listen, methods=["POST"]),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/devices", devices),
+    Route("/api/devices/revoke", revoke_device, methods=["POST"]), Route("/api/listen", listen, methods=["POST"]),
 ])
 
 PAGE = (HOME / "webui.html").read_text() if (HOME / "webui.html").exists() else "webui.html missing"
