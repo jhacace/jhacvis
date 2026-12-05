@@ -43,6 +43,10 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .svol{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--mute)}.svol input{flex:1;accent-color:var(--cy);min-width:0;height:34px;margin:0}
 #spdev{width:100%;margin-top:6px;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:8px;font:16px var(--sans)}
 .smsg{color:#ffb4bb;font-size:12px;margin-top:6px}
+.sdev{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.sdev:last-of-type{border:0}
+.sdev .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sdev .nm small{display:block;color:var(--mute);font-size:10.5px}
+.sdev .btn{flex:none;padding:6px 12px;min-height:40px}.sdev .on{color:var(--ok);font:700 10px var(--mono);letter-spacing:.1em}
+.shelp{font-size:12px;color:#a9c4de;margin:6px 0}.srow{display:flex;gap:8px;margin-top:8px}.srow .btn{flex:1;min-height:44px}
 .qa{display:flex;gap:6px;overflow-x:auto;padding:6px 10px 2px;scrollbar-width:none}.qa::-webkit-scrollbar{display:none}
 .qchip{flex:none;border:1px solid var(--b);background:rgba(20,80,170,.22);color:var(--text);border-radius:999px;padding:6px 12px;font:600 10px var(--mono);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .qchip:hover{border-color:var(--b2);box-shadow:0 0 12px rgba(55,150,255,.45)}
@@ -167,38 +171,38 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .card{max-height:90vh;max-height:90dvh;overflow:auto}
 /* iPad landscape / small laptops: tighten columns, move Emergency stop into the top bar */
 @media(max-width:1300px){#app{grid-template-columns:240px minmax(0,1fr) 320px 220px}}
-@media(max-width:1100px){#app{grid-template-columns:205px minmax(0,1fr) 285px 205px}.logo span,.date,#cs{display:none}nav button{padding:8px 12px}}
-/* phones and iPad portrait: one screen at a time + bottom tab bar */
-@media(max-width:950px){
-  .wzmap{height:260px;flex:none}
-  body{overflow:hidden}
-  #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "main" "bot" "tabs";gap:8px;
-       padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
-  #left,#center,#mid,#right,.view{grid-area:main;display:none}
-  #app[data-t=chat] #mid,#app[data-t=core] #center,#app[data-t=status] #left,#app[data-t=actions] #right{display:flex}
-  #app[data-t=mem] #v-mem,#app[data-t=aud] #v-aud{display:flex}
-  #top{padding:6px 10px;gap:8px}.date,nav,.logo span{display:none}.logo b{font-size:14px;letter-spacing:.2em}.logo .mk{width:30px;height:30px}
-  #stop2{display:block;margin-left:auto}.who,.signout{display:none}.sysok{padding:4px 9px}.sysok small{display:none}
-  #left,#right{overflow-y:auto;-webkit-overflow-scrolling:touch}#left .panel,#right .panel{flex:none!important}#left .pb,#right .pb{overflow:visible}
-  #mid .panel:not(:first-child){flex:0 0 auto!important;max-height:24%}
-  #mid .panel:first-child{flex:1 1 auto!important}
-  #stage{min-height:0}#cs{left:8px;top:36px;max-width:150px}.cs{padding:4px 7px;font-size:10.5px}#cs h3{font-size:15px}
-  #core{height:auto;padding:8px 12px}.mk2,#states{display:none}#wave{height:44px}#core h2{font-size:13px}
+@media(max-width:1180px){#app{grid-template-columns:205px minmax(0,1fr) 285px 205px}.logo span,.date,#cs{display:none}nav button{padding:8px 12px}}
+/* tablets and phones (under 1100px): ONE scrolling page, every panel visible, nothing hidden behind tabs.
+   iPad: two columns. iPhone: one column. The top bar and the Talk bar stay pinned. */
+@media(max-width:1099px){
+  html,body{height:auto;min-height:100%}
+  body{overflow-x:hidden;overflow-y:auto}
+  #app{height:auto;min-height:100vh;min-height:100dvh;align-items:start;gap:12px;
+       grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;
+       grid-template-areas:"top top" "mid right" "center left" "vmem vaud" "bot bot";
+       padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+  #v-mem{grid-area:vmem}#v-aud{grid-area:vaud}
+  #app[data-t] .col{display:flex}.view{display:flex!important}
+  #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;padding:6px 10px;gap:8px}
+  .date,nav,.logo span,.who,.signout,#cs{display:none}.logo b{font-size:14px;letter-spacing:.2em}.logo .mk{width:30px;height:30px}
+  #stop2{display:block;margin-left:auto}.sysok{padding:4px 9px}.sysok small{display:none}
+  #left,#center,#mid,#right{min-height:0}
+  #left .panel,#center .panel,#mid .panel,#right .panel,.view{flex:none!important;min-height:0}
+  .pb{overflow:visible}#brief{max-height:340px;overflow:auto}#v-mem .pb,#v-aud .pb{max-height:360px;overflow:auto}
+  #log{flex:none;height:min(58vh,520px);min-height:240px}
+  #stage{height:340px;min-height:0}
+  #core{height:auto;padding:10px 14px}#wave{height:48px}
+  .wzmap{height:300px;flex:none}#wazep{min-height:0!important}
   #q{font-size:16px;padding:9px 11px}
-  #bot{padding:6px 10px;gap:8px;flex-wrap:nowrap}#bot .os,.tg[title]{display:none}#talk{height:44px;font-size:12.5px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}.tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
-  #tabs{grid-area:tabs;display:flex;margin:0;width:100%;gap:4px;padding:5px;border:1px solid var(--b);border-radius:11px;background:var(--glass);box-shadow:0 0 14px rgba(40,140,255,.28)}
-  #tabs button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:6px 2px;border:0;border-radius:8px;background:none;color:var(--mute);font:700 9px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-  #tabs button i{font-style:normal;font-size:16px;line-height:1.1}
-  #tabs button.on{color:#fff;background:linear-gradient(180deg,rgba(40,130,255,.5),rgba(20,70,160,.4));box-shadow:0 0 12px rgba(55,150,255,.5)}
+  #bot{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:30;padding:6px 10px;gap:8px;flex-wrap:nowrap}
+  #bot .os,.tg[title]{display:none}#talk{height:46px;font-size:13px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}.tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
+  .qchip{padding:10px 14px;min-height:40px}.btn,#right .btn,#right a.btn,#wzq{min-height:44px}.svol input{height:44px}.sctl button{width:44px;height:44px}.sctl button.big{width:52px;height:52px}
 }
-@media(max-width:950px){.qchip{padding:10px 14px;min-height:40px}#right .btn,#right button.btn,#right a.btn,#wzq{min-height:44px}.sctl button{width:44px;height:44px}.sctl button.big{width:52px;height:52px}}
-/* short phones (iPhone SE): the chat needs the room; approvals still appear as a full-screen card */
-@media(max-width:950px) and (max-height:720px){#mid .panel:not(:first-child){display:none}}
-/* phone held sideways: shrink the chrome so the chat keeps room, hide the low-value status panels */
-@media(max-width:950px) and (max-height:520px){#top{padding:3px 8px}.logo .mk{width:24px;height:24px}.logo b{font-size:12px}.stop2,#stop2{padding:5px 10px}#bot{padding:3px 8px}#talk{height:40px}#send{width:40px;height:40px}
-  #tabs{padding:3px}#tabs button{flex-direction:row;justify-content:center;gap:5px;min-height:40px;padding:2px}#tabs button i{font-size:13px}
-  #mid .panel:not(:first-child){display:none}#mid .panel:first-child>.ph{display:none}#app{gap:5px}.qa{display:none}}
-@media(max-width:480px){.logo b{letter-spacing:.12em}.sysok #sysst{font-size:9px}#tabs button{font-size:8.5px}}
+/* phones: a single column, the panels in the order you reach for them */
+@media(max-width:699px){
+  #app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "mid" "right" "center" "left" "vmem" "vaud" "bot"}
+  .mk2,#states{display:none}#core h2{font-size:13px}#stage{height:300px}#log{height:min(52vh,460px)}
+}
 @media(max-width:1300px){#send{width:42px;height:42px}}
 @media(max-width:430px){#top{gap:6px;padding:6px 8px}.logo{gap:7px}.logo b{letter-spacing:.08em;font-size:13px}.sysok{padding:4px 7px;gap:6px}#sysst{display:block;max-width:82px;white-space:normal;line-height:1.15}#stop2{padding:9px 10px}}
 /* touch devices: comfortable targets, no hover-only affordances */
@@ -491,6 +495,7 @@ $('#wzform').onsubmit=e=>{e.preventDefault();const q=$('#wzq').value.trim().slic
   window.open('https://waze.com/ul?q='+encodeURIComponent(q)+'&navigate=yes','_blank','noopener');$('#wzq').value=''};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
+function spLikely(){const ua=navigator.userAgent,t=navigator.maxTouchPoints||0;if(/iPhone|Android.*Mobile/.test(ua))return'Smartphone';if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&t>1)||/Android/.test(ua))return'Tablet';if(/Macintosh|Windows|Linux/.test(ua))return'Computer';return''}
 const spImg=u=>typeof u==='string'&&u.startsWith('https://i.scdn.co/');
 const mmss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 async function spCtl(action,value){const r=await post('/api/spotify/control',{action,value});const m=$('#spmsg');if(m)m.textContent=r.ok?'':(r.error||'Spotify did not respond');setTimeout(spLoad,600)}
@@ -502,7 +507,7 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
     else{const b=el('button','btn','Connect Spotify');b.style.marginTop='8px';b.style.width='100%';
       b.onclick=async()=>{const r=await post('/api/spotify/login');if(r.url)window.open(r.url,'_blank','noopener');else{const m=el('div','smsg',r.error||'Could not start sign-in');B.append(m)}};B.append(b)}return}
   $('#spstat').textContent='connected';
-  const p=s.playback;
+  const p=s.playback;if(p&&p.device&&p.device.name)$('#spstat').textContent='on '+p.device.name;
   if(!p){B.append(el('div','mute','Nothing is playing. Open Spotify on a device and press play, or ask Jhacvis to play something.'))}
   else{const top=el('div','spt');
     if(spImg(p.art)){const i=document.createElement('img');i.src=p.art;i.alt='Album art';i.referrerPolicy='no-referrer';top.append(i)}else top.append(el('div','noart','♪'));
@@ -513,15 +518,18 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
     mk('⏮','Previous',()=>spCtl('previous'));mk(p.playing?'⏸':'▶',p.playing?'Pause':'Play',()=>spCtl(p.playing?'pause':'play'),'big');mk('⏭','Next',()=>spCtl('next'));B.append(c);
     const d=p.device;if(d&&d.volume!=null&&d.supports_volume!==false){const v=el('div','svol');v.append(document.createTextNode('🔈'));
       const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=d.volume;r.setAttribute('aria-label','Volume');r.onchange=()=>spCtl('volume',+r.value);v.append(r);B.append(v)}}
-  if(spDevs.length){const sel=document.createElement('select');sel.id='spdev';sel.setAttribute('aria-label','Play on device');
-    const act=spDevs.find(x=>x.active);const o0=el('option','',act?'Playing on: '+act.name:'Choose a device to play on…');o0.value='';sel.append(o0);
-    spDevs.forEach(x=>{if(x.id&&!x.active){const o=el('option','',x.name+' ('+x.type+')');o.value=x.id;sel.append(o)}});
-    sel.onchange=()=>{if(sel.value)spCtl('transfer',sel.value)};B.append(sel)}
-  else if(p&&p.device)B.append(el('div','mute','Playing on '+p.device.name));
+  /* devices: Spotify only lists apps that are open and awake, so say so and make waking one a single tap */
+  const here=spLikely(),devs=spDevs||[];
+  if(!devs.length){B.append(el('div','shelp','No Spotify app is awake right now. Spotify only shows apps that are open: open it on this device, play anything for a second, then tap Check again.'));
+    const r=el('div','srow'),o=el('a','btn','Open Spotify');o.href='https://open.spotify.com/';o.target='_blank';o.rel='noopener';
+    const c=el('button','btn','Check again');c.type='button';c.onclick=()=>spLoad(true);r.append(o,c);B.append(r)}
+  else{devs.filter(d=>!d.active).forEach(d=>{const row=el('div','sdev'),nm=el('div','nm',d.name||'Device'),sm2=el('small','',(d.type||'')+(here&&d.type===here?' · probably this device':''));nm.append(sm2);row.append(nm);
+      const b=el('button','btn','Play here');b.type='button';b.onclick=()=>spCtl('transfer',d.id);row.append(b);B.append(row)})}
   const sm=el('div','smsg');sm.id='spmsg';B.append(sm);
   if(s.error)$('#spmsg').textContent=s.error}
-async function spLoad(){if(document.hidden)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
-  if(s.connected&&(spTick++%6===0))await spDevices();spRender(s)}
+async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
+  if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();spRender(s)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)spLoad(true)});
 function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>location.reload())}
 fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
   meRemote=!!m.remote;const so=$('#signout');so.hidden=false;so.onclick=signOut;

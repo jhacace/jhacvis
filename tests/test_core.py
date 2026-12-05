@@ -351,9 +351,11 @@ class RemoteAuthTests(unittest.TestCase):
         from starlette.testclient import TestClient
         self.w, self.mock = webui, mock
         self.tmp = pathlib.Path(tempfile.mkdtemp())
+        import os
         self.patches = [mock.patch.object(webui, "STATE_DIR", self.tmp),
                         mock.patch.object(webui, "_ts_hosts", lambda: {self.HOST}),
-                        mock.patch.object(webui, "_approve_device", self._noop)]
+                        mock.patch.object(webui, "_approve_device", self._noop),
+                        mock.patch.dict(os.environ, {"JHACVIS_DEVICE_APPROVAL": "1"})]  # these tests cover STRICT mode
         for p in self.patches:
             p.start()
         self.c = TestClient(webui.app, base_url=f"https://{self.HOST}", follow_redirects=False)
@@ -970,6 +972,101 @@ class InstantCommandTests(unittest.TestCase):
         a = [e for e in evs if e["type"] == "assistant"]
         self.assertEqual((a[0]["text"], a[0]["via"]), ("Paused.", "local"))
         self.assertIsNone(None if not [e for e in evs if e["type"] == "error"] else 1)
+
+
+class AutoLoginTests(unittest.TestCase):
+    """Default mode: the Google login Tailscale verifies is the sign-in. No dialog on the Mac, ever, for a new device."""
+    HOST = "mac.tail1234.ts.net"
+
+    def setUp(self):
+        import os, webui
+        from unittest import mock
+        from starlette.testclient import TestClient
+        self.w, self.mock, self.TestClient = webui, mock, TestClient
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        (self.tmp / "webui_users.json").write_text('{"admin@example.com": "admin"}')
+        self.notified = []
+        env = {k: v for k, v in os.environ.items() if k != "JHACVIS_DEVICE_APPROVAL"}
+        self.patches = [mock.patch.object(webui, "STATE_DIR", self.tmp),
+                        mock.patch.object(webui, "_ts_hosts", lambda: {self.HOST}),
+                        mock.patch.object(webui, "_notify_new_device", lambda login, ua: self.notified.append((login, ua))),
+                        mock.patch.object(webui, "_mac_dialog", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no dialog expected"))),
+                        mock.patch.dict(os.environ, env, clear=True)]
+        for p in self.patches:
+            p.start()
+        self.H = {"tailscale-user-login": "admin@example.com", "user-agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) Safari", "accept": "text/html"}
+
+    def client(self):
+        return self.TestClient(self.w.app, base_url=f"https://{self.HOST}", follow_redirects=False)
+
+    def tearDown(self):
+        for p in self.patches:
+            p.stop()
+
+    def test_first_visit_signs_in_straight_away(self):
+        c = self.client()
+        r = c.get("/", headers=self.H)
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("Command console", r.text)                       # the real page, not a waiting screen
+        self.assertNotIn("Waiting for approval", r.text)
+        cookie = r.headers["set-cookie"].lower()
+        self.assertIn("samesite=lax", cookie)                          # survives arriving from the Vercel launcher
+        self.assertIn("secure", cookie)
+        self.assertIn("httponly", cookie)
+        self.assertEqual(c.get("/api/me", headers=self.H).json()["remote"], True)
+        self.assertEqual(len(self.w._devs()), 1)
+        self.assertEqual(len(self.notified), 1)                        # one quiet banner, no question
+
+    def test_lost_cookie_does_not_create_a_new_device_or_a_new_banner(self):
+        for _ in range(4):                                             # e.g. four cross-site arrivals without the cookie
+            self.client().get("/", headers=self.H)
+        self.assertEqual(len(self.w._devs()), 1)
+        self.assertEqual(len(self.notified), 1)
+
+    def test_a_different_browser_is_its_own_device(self):
+        self.client().get("/", headers=self.H)
+        self.client().get("/", headers={**self.H, "user-agent": "Mozilla/5.0 (iPad; CPU OS 17_0) Safari"})
+        self.assertEqual(len(self.w._devs()), 2)
+        self.assertEqual(len(self.notified), 2)
+
+    def test_still_needs_the_google_allowlist(self):
+        self.assertEqual(self.client().get("/", headers={"user-agent": "x"}).status_code, 403)            # no Tailscale identity
+        r = self.client().get("/", headers={**self.H, "tailscale-user-login": "stranger@example.com"})
+        self.assertEqual(r.status_code, 403)
+        self.assertEqual(self.w._devs(), {})
+
+    def test_leftover_pending_device_is_let_in(self):
+        did = self.w._new_device("admin@example.com", self.H["user-agent"])
+        c = self.client()
+        c.cookies.set("jhacvis_dev", self.w._sign(did))
+        self.assertIn("Command console", c.get("/", headers=self.H).text)
+        self.assertEqual(self.w._devs()[did]["status"], "approved")
+
+    def test_a_revoked_device_stays_out(self):
+        c = self.client()
+        c.get("/", headers=self.H)
+        (did,) = self.w._devs()
+        self.w._set_device(did, "revoked")
+        r = c.get("/", headers=self.H)
+        self.assertIn("removed", r.text)
+        self.assertEqual(c.get("/api/state", headers=self.H).status_code, 401)
+
+    def test_remote_still_cannot_approve_outward_actions_or_use_the_mic(self):
+        c = self.client()
+        c.get("/", headers=self.H)
+        HO = {**self.H, "origin": f"https://{self.HOST}"}
+        self.assertEqual(c.post("/api/listen", headers=HO).status_code, 403)
+
+    def test_strict_mode_makes_one_pending_record_however_often_the_page_reloads(self):
+        import os
+        async def noop(*a, **k):
+            return None
+        with self.mock.patch.dict(os.environ, {"JHACVIS_DEVICE_APPROVAL": "1"}), self.mock.patch.object(self.w, "_approve_device", noop):
+            for _ in range(5):
+                r = self.client().get("/", headers=self.H)
+                self.assertIn("Waiting for approval", r.text)
+        recs = list(self.w._devs().values())
+        self.assertEqual((len(recs), recs[0]["status"]), (1, "pending"))
 
 if __name__ == "__main__":
     unittest.main()

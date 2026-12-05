@@ -8,8 +8,9 @@ Security model (a web page that can drive an agent with tools is an attack surfa
   - LOCAL (on the Mac): a saved token; the opening URL sets an HttpOnly SameSite=Strict cookie, then redirects
   - REMOTE (iPhone/iPad over Tailscale): Tailscale signs you in with Google and Serve adds your verified login
     in the Tailscale-User-Login header (Serve strips any client-supplied copy). Only logins listed in
-    state/webui_users.json get in (roles: admin, viewer). Each NEW device must then be approved
-    by a dialog on the Mac before it sees anything; devices can be revoked from the Activity tab.
+    state/webui_users.json get in (roles: admin, viewer). A new device is registered automatically and shows up
+    in the Activity tab (revocable, with a quiet notification on the Mac). Set JHACVIS_DEVICE_APPROVAL=1 to make
+    every NEW device wait for a Yes dialog on the Mac instead.
   - remote sessions cannot use the Mac's mic or speakers, and OUTWARD actions (send, post, delete...) can only be
     approved on the Mac itself, never from the remote page
   - Host must be 127.0.0.1/localhost:<port> or this Mac's tailnet name (blocks DNS rebinding)
@@ -159,6 +160,30 @@ def _device(request) -> tuple[str | None, dict | None]:
     did = _unsign(request.cookies.get("jhacvis_dev", ""))
     rec = _devs().get(did) if did else None
     return (did, rec) if rec else (None, None)
+
+
+def _strict() -> bool:
+    """JHACVIS_DEVICE_APPROVAL=1 makes every NEW device wait for a Yes on the Mac. Off by default: the Google login
+    Tailscale verifies (plus the allowlist) is the sign-in, and new devices just show up in the Activity tab."""
+    return os.environ.get("JHACVIS_DEVICE_APPROVAL") == "1"
+
+
+def _find_device(login: str, ua: str, statuses: tuple[str, ...]) -> str | None:
+    """Same login + same browser = same device, even when its cookie did not make it (e.g. arriving from another site)."""
+    for did, rec in _devs().items():
+        if rec.get("login") == login and rec.get("ua") == ua[:200] and rec.get("status") in statuses:
+            return did
+    return None
+
+
+def _notify_new_device(login: str, ua: str) -> None:
+    """A quiet banner on the Mac. Never blocks and never asks anything."""
+    msg = f"{_ua_summary(ua)} signed in as {login}. Revoke it in the Activity tab if that was not you."
+    try:
+        subprocess.Popen(["osascript", "-e", f"display notification {mac_tools.as_str(msg)} with title \"Jhacvis: new device\""],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        pass
 
 
 def _ua_summary(ua: str) -> str:
@@ -559,24 +584,41 @@ async def index(request):
         return HTMLResponse(PAGE, headers=PAGE_HEADERS)
     if err:
         return err
-    # remote: signed in with an allowlisted Google login; now the device must be approved on the Mac
+    # remote: signed in with an allowlisted Google login
     did, rec = _device(request)
     if rec and rec["login"] == ident["login"]:
         if rec["status"] == "approved":
             return HTMLResponse(PAGE, headers=PAGE_HEADERS)
         if rec["status"] == "revoked":
-            return _note_page("This device was not approved.<br><span style='color:#6f8db3'>Ask on your Mac, or "
-                              "revoke and retry from the Activity tab there.</span>")
+            return _note_page("This device was removed.<br><span style='color:#6f8db3'>Open the Activity tab on your Mac to "
+                              "see why, or sign in again from a different browser.</span>")
+        if rec["status"] == "pending" and not _strict():
+            _set_device(did, "approved")  # left over from when approval was required
+            return HTMLResponse(PAGE, headers=PAGE_HEADERS)
     ua = request.headers.get("user-agent", "")
-    new_cookie = None
-    if not rec or rec["login"] != ident["login"]:
+    cookie_kw = dict(httponly=True, secure=True, samesite="lax", path="/", max_age=30 * 86400)  # lax: sent when you arrive from another site
+    if not _strict():
+        existing = _find_device(ident["login"], ua, ("approved",))
+        if existing:
+            did = existing
+        else:
+            did = _new_device(ident["login"], ua)
+            _set_device(did, "approved")
+            policy.audit("device_login", "READ", "auto-allow", {"login": ident["login"], "device": _ua_summary(ua)}, "web-remote")
+            _notify_new_device(ident["login"], ua)
+        r = HTMLResponse(PAGE, headers=PAGE_HEADERS)
+        r.set_cookie("jhacvis_dev", _sign(did), **cookie_kw)
+        return r
+    # strict mode: a NEW device waits for a Yes on the Mac (one dialog per device, however often the page reloads)
+    pend = _find_device(ident["login"], ua, ("pending",))
+    if pend:
+        did = pend
+    elif not rec or rec["login"] != ident["login"]:
         did = _new_device(ident["login"], ua)
-        new_cookie = _sign(did)
     asyncio.get_running_loop().create_task(_approve_device(did, ident["login"], ua))
     r = _note_page("Waiting for approval on your Mac…<br><span style='color:#6f8db3;font-size:13px'>"
                    f"Signed in as {ident['login']}. A dialog is open on the Mac.</span>", refresh=True)
-    if new_cookie:
-        r.set_cookie("jhacvis_dev", new_cookie, httponly=True, secure=True, samesite="strict", path="/", max_age=30 * 86400)
+    r.set_cookie("jhacvis_dev", _sign(did), **cookie_kw)
     return r
 
 
