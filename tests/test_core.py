@@ -234,5 +234,74 @@ class ProactiveTests(unittest.TestCase):
         self.assertEqual(got, [True, True, True, False, False, False])
 
 
+
+class WebUITests(unittest.TestCase):
+    def setUp(self):
+        import webui
+        from starlette.testclient import TestClient
+        self.w = webui
+        self.base = f"http://127.0.0.1:{webui.PORT}"
+        self.c = TestClient(webui.app, base_url=self.base, follow_redirects=False)
+
+    def login(self):
+        r = self.c.get(f"/?token={self.w.TOKEN}")
+        self.assertEqual(r.status_code, 303)
+        self.assertIn("httponly", r.headers["set-cookie"].lower())
+        self.assertIn("samesite=strict", r.headers["set-cookie"].lower())
+
+    def test_requires_token(self):
+        self.assertEqual(self.c.get("/").status_code, 401)
+        self.assertEqual(self.c.get("/api/state").status_code, 401)
+        self.assertEqual(self.c.get("/?token=wrong").status_code, 401)
+
+    def test_login_then_page_and_state(self):
+        self.login()
+        self.assertEqual(self.c.get("/").status_code, 200)
+        self.assertIn("Jhacvis", self.c.get("/").text)
+        self.assertEqual(set(self.c.get("/api/state").json()), {"briefs", "memory", "stale", "audit"})
+
+    def test_rebinding_host_rejected(self):
+        self.login()
+        self.assertEqual(self.c.get("/api/state", headers={"host": "evil.example"}).status_code, 403)
+        self.assertEqual(self.c.get("/", headers={"host": "evil.example"}).status_code, 403)
+
+    def test_post_needs_same_origin(self):
+        self.login()
+        for h in ({}, {"origin": "http://evil.example"}, {"origin": "null"}):
+            self.assertEqual(self.c.post("/api/ask", json={"text": "hi"}, headers=h).status_code, 403, h)
+            self.assertEqual(self.c.post("/api/approve", json={"id": "x", "decision": "allow"}, headers=h).status_code, 403)
+            self.assertEqual(self.c.post("/api/prune", json={"slugs": []}, headers=h).status_code, 403)
+
+    def test_approval_flow(self):
+        async def go():
+            hub = self.w.Hub()
+            outward, internal = "mcp__claude_ai_Gmail__send_message", "mcp__jhacvis__recall"
+            self.assertIsInstance(await hub.gate(internal, {}, None), self.w.jhacvis.PermissionResultAllow)
+            t = asyncio.create_task(hub.gate(outward, {"to": "x"}, None))
+            await asyncio.sleep(0.05)
+            (aid,) = hub.pending
+            self.assertTrue(hub.resolve(aid, "always"))  # "always" must NOT stick for OUTWARD
+            self.assertIsInstance(await t, self.w.jhacvis.PermissionResultAllow)
+            self.assertNotIn(outward, hub.session_allow)
+            t = asyncio.create_task(hub.gate(outward, {"to": "x"}, None))
+            await asyncio.sleep(0.05)
+            (aid,) = hub.pending
+            hub.resolve(aid, "deny")
+            self.assertIsInstance(await t, self.w.jhacvis.PermissionResultDeny)
+            self.assertFalse(hub.resolve("nope", "allow"))
+            self.assertFalse(hub.resolve(aid, "bogus"))
+        asyncio.run(go())
+
+    def test_approval_timeout_denies(self):
+        async def go():
+            hub = self.w.Hub()
+            old, self.w.APPROVAL_TIMEOUT = self.w.APPROVAL_TIMEOUT, 0.05
+            try:
+                r = await hub.gate("mcp__claude_ai_Gmail__send_message", {}, None)
+            finally:
+                self.w.APPROVAL_TIMEOUT = old
+            self.assertIsInstance(r, self.w.jhacvis.PermissionResultDeny)
+        asyncio.run(go())
+
 if __name__ == "__main__":
     unittest.main()

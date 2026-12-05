@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jhacvis</title>
+<style>
+:root{--bg:#0e1116;--panel:#161b22;--line:#2a313c;--text:#e6e9ee;--mute:#8b95a5;--accent:#4cc2ff;--ok:#3fb950;--bad:#f85149;--warn:#d29922}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(320px,1fr)}
+@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+section{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+header{padding:12px 16px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+header h1{font-size:15px;margin:0;font-weight:600}.dot{width:9px;height:9px;border-radius:50%;background:var(--mute)}
+.dot.on{background:var(--ok)}.dot.busy{background:var(--accent);animation:p 1s infinite}@keyframes p{50%{opacity:.3}}
+#log{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:85%;padding:9px 12px;border-radius:10px;white-space:pre-wrap;word-wrap:break-word}
+.u{align-self:flex-end;background:#1f3a52}.a{align-self:flex-start;background:var(--panel);border:1px solid var(--line)}
+.e{align-self:flex-start;background:#3a1d1d;border:1px solid var(--bad);color:#ffb4ae}
+.card{align-self:stretch;border:1px solid var(--warn);background:#2a2412;border-radius:10px;padding:12px}
+.card.OUTWARD{border-color:var(--bad);background:#2d1616}
+.card h3{margin:0 0 4px;font-size:13px}.card pre{margin:6px 0;max-height:140px;overflow:auto;font-size:12px;color:var(--mute);white-space:pre-wrap;word-break:break-all}
+.row{display:flex;gap:8px;margin-top:8px}
+button{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit}
+button:hover{border-color:var(--accent)}button.p{background:var(--accent);border-color:var(--accent);color:#04121c;font-weight:600}
+button.ok{background:var(--ok);border-color:var(--ok);color:#04130a;font-weight:600}button.no{border-color:var(--bad);color:#ffb4ae}
+form{display:flex;gap:8px;padding:12px 16px;border-top:1px solid var(--line);align-items:flex-end}
+textarea{flex:1;resize:none;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:inherit;max-height:140px}
+textarea:focus{outline:1px solid var(--accent)}label.sp{color:var(--mute);font-size:12px;display:flex;gap:5px;align-items:center;white-space:nowrap}
+aside{display:flex;flex-direction:column;min-height:0;border:0}
+nav{display:flex;border-bottom:1px solid var(--line)}nav button{flex:1;border:0;border-radius:0;padding:12px;background:none;color:var(--mute)}
+nav button.on{color:var(--text);box-shadow:inset 0 -2px var(--accent)}
+.pane{flex:1;overflow:auto;padding:14px 16px;display:none}.pane.on{display:block}
+.pane h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:14px 0 6px}
+.pane pre.t{white-space:pre-wrap;word-wrap:break-word;font:13px/1.55 ui-monospace,Menlo,monospace;margin:0}
+.li{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.mute{color:var(--mute)}
+.tag{font-size:11px;padding:1px 6px;border-radius:5px;border:1px solid var(--line);margin-right:6px}
+.tag.deny,.tag.user-deny{color:#ffb4ae;border-color:var(--bad)}.tag.user-allow,.tag.auto-allow,.tag.session-allow{color:#9be9a8;border-color:var(--ok)}
+select{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:6px;padding:3px 6px}
+</style></head><body>
+<section>
+  <header><span class="dot" id="dot"></span><h1>Jhacvis</h1><span class="mute" id="st">connecting…</span></header>
+  <div id="log"></div>
+  <form id="f">
+    <textarea id="q" rows="1" placeholder="Ask Jhacvis…  (Enter to send, Shift+Enter for a new line)"></textarea>
+    <label class="sp"><input type="checkbox" id="speak"> speak replies</label>
+    <button class="p" id="send" type="submit">Send</button>
+  </form>
+</section>
+<aside>
+  <nav><button class="on" data-p="brief">Brief</button><button data-p="mem">Memory</button><button data-p="aud">Audit</button></nav>
+  <div class="pane on" id="brief"></div>
+  <div class="pane" id="mem"></div>
+  <div class="pane" id="aud"></div>
+</aside>
+<script>
+const $=s=>document.querySelector(s), log=$('#log');
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
+let busy=false;
+function setBusy(b){busy=b;$('#dot').className='dot '+(b?'busy':'on');$('#st').textContent=b?'working…':'ready'}
+function add(c,t){const m=el('div','m '+c,t);log.append(m);log.scrollTop=log.scrollHeight}
+function card(ev){
+  if(document.getElementById('c'+ev.id))return;
+  const c=el('div','card '+ev.tier);c.id='c'+ev.id;
+  c.append(el('h3','',(ev.tier==='OUTWARD'?'Approval needed (outward-facing): ':'Approval needed: ')+ev.name));
+  c.append(el('pre','',ev.preview));
+  const r=el('div','row');
+  const b=(l,cl,d)=>{const x=el('button',cl,l);x.onclick=()=>decide(ev.id,d);r.append(x)};
+  b('Allow once','ok','allow'); if(ev.tier!=='OUTWARD')b('Always (this session)','','always'); b('Deny','no','deny');
+  c.append(r);log.append(c);log.scrollTop=log.scrollHeight}
+async function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}).then(r=>r.json())}
+function decide(id,d){post('/api/approve',{id,decision:d});}
+function connect(){
+  const es=new EventSource('/api/events');
+  es.onopen=()=>{$('#dot').className='dot on';$('#st').textContent='ready'};
+  es.onerror=()=>{$('#dot').className='dot';$('#st').textContent='reconnecting…'};
+  es.onmessage=e=>{const ev=JSON.parse(e.data);
+    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text))}
+    else if(ev.type==='user')add('u',ev.text);
+    else if(ev.type==='assistant')add('a',ev.text);
+    else if(ev.type==='error')add('e',ev.text);
+    else if(ev.type==='approval')card(ev);
+    else if(ev.type==='approval_done'){const c=document.getElementById('c'+ev.id);if(c)c.remove()}
+    else if(ev.type==='busy')setBusy(true);
+    else if(ev.type==='done'){setBusy(false);loadState()}}}
+$('#f').onsubmit=async e=>{e.preventDefault();const t=$('#q').value.trim();if(!t||busy)return;$('#q').value='';grow();
+  const r=await post('/api/ask',{text:t,speak:$('#speak').checked});if(!r.ok)add('e','could not send')};
+$('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#f').requestSubmit()}};
+function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,140)+'px'}$('#q').oninput=grow;
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,.pane').forEach(x=>x.classList.remove('on'));b.classList.add('on');$('#'+b.dataset.p).classList.add('on')});
+async function loadState(){
+  const s=await fetch('/api/state').then(r=>r.json());
+  const B=$('#brief');B.replaceChildren();
+  if(!s.briefs.length)B.append(el('div','mute','No briefs yet. They appear after the scheduled jobs run.'));
+  s.briefs.forEach((b,i)=>{B.append(el('h2','',b.name));B.append(el('pre','t',b.text))});
+  const M=$('#mem');M.replaceChildren();
+  M.append(el('h2','','Memories ('+s.memory.length+')'));
+  if(!s.memory.length)M.append(el('div','mute','Nothing learned yet.'));
+  s.memory.forEach(m=>M.append(el('div','li',m)));
+  M.append(el('h2','','Untouched for 90+ days'));
+  if(!s.stale.length)M.append(el('div','mute','Nothing stale.'));
+  else{s.stale.forEach(x=>M.append(el('div','li',x.slug+'  ('+x.days+'d)')));
+    const b=el('button','no','Archive these '+s.stale.length+' (reversible)');
+    b.onclick=async()=>{if(confirm('Archive '+s.stale.length+' memories to memory/archive/?')){await post('/api/prune',{slugs:s.stale.map(x=>x.slug)});loadState()}};
+    M.append(el('div','row')).append(b)}
+  const A=$('#aud');A.replaceChildren();
+  if(!s.audit.length)A.append(el('div','mute','No decisions logged yet.'));
+  s.audit.forEach(a=>{const d=el('div','li');d.append(el('span','tag '+a.decision,a.decision));
+    d.append(el('span','mute',a.t.slice(11)+'  '+a.tier+'  '));d.append(document.createTextNode(a.tool.split('__').pop()));A.append(d)})}
+setBusy(false);connect();loadState();setInterval(loadState,30000);$('#q').focus();
+</script></body></html>
