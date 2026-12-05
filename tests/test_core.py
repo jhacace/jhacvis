@@ -912,6 +912,22 @@ class SpotifyEndpointTests(unittest.TestCase):
 
 
 class InstantCommandTests(unittest.TestCase):
+    def test_stop_talking_phrases_are_an_instant_hush(self):
+        import quick
+        for t in ("stop talking", "be quiet", "Jhacvis, quiet please", "shut up", "that's enough", "stop speaking"):
+            self.assertEqual(quick.route(t, False), {"kind": "hush"}, t)
+        self.assertNotEqual(quick.route("stop", False), {"kind": "hush"})   # a bare "stop" is not a hush
+        self.assertIsNone(quick.route("quiet places to eat in Boston", False))
+
+    def test_hush_with_mute_silences_the_rest_of_a_reply_until_the_next_request(self):
+        import voice
+        voice.hush(mute=True)
+        before = voice._pending
+        voice.say_queued("this must not be spoken")
+        self.assertEqual(voice._pending, before)
+        voice.unhush()
+        self.assertFalse(voice._hushed)
+
     def test_clear_commands_are_recognised(self):
         import quick
         r = lambda t, c=True: quick.route(t, c)

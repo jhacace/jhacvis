@@ -38,6 +38,7 @@ NAV_FAV = re.compile(r"^(?:(?:navigate|take me|drive me|directions|route|get me)
 NAV_TO = re.compile(r"^(?:(?:navigate|take me|drive me|get me) to|navigate) (.{2,150})$")
 # "directions to X" shows the street-by-street list in the page (Directions panel); "navigate" starts live Waze
 DIRS = re.compile(r"^(?:(?:show (?:me )?)?(?:the )?(?:directions|route) to|how (?:do|can) i get to|how to get to|directions for) (.{2,150})$")
+HUSH = re.compile(r"^(?:stop talking|stop speaking|be quiet|quiet|shush|shh+|hush|enough|that's enough|shut up|silence|not now)$")
 PLAY_Q = re.compile(r"^play (?:some |the |me )?(.{2,100}?)(?: on spotify)?$")
 
 
@@ -46,6 +47,8 @@ def route(text: str, spotify_connected: bool = False) -> dict | None:
     t = _norm(text)
     if not t or len(t) > 160:
         return None
+    if HUSH.match(t):
+        return {"kind": "hush"}
     if (m := NAV_FAV.match(t)):
         return {"kind": "waze_fav", "value": m.group(1) or m.group(2)}
     if (m := DIRS.match(t)) and not re.match(r"^(?:a|an|some|bed|sleep)\b", m.group(1)):
@@ -76,6 +79,8 @@ def run(cmd: dict) -> str:
     """Execute an instant command. Returns the reply text (markdown). Raises nothing: errors become the reply."""
     try:
         k = cmd["kind"]
+        if k == "hush":
+            return "Okay, quiet."
         if k == "directions":
             return f"Directions to {cmd['value']} are in the Directions panel of the page (it uses your location as the start)."
         if k == "waze_fav":

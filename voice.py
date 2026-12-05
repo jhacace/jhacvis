@@ -470,14 +470,28 @@ threading.Thread(target=_play_worker, daemon=True).start()
 
 def say_queued(text: str) -> None:
     """Speak after anything already queued (multi-part replies stay in order)."""
+    if _hushed:
+        return
     _bump(1)
     _q.put(text)
 
 
-def hush() -> None:
-    """Barge-in: drop queued speech and stop the current utterance."""
-    global _gen
+_hushed = False
+
+
+def unhush() -> None:
+    """A new request is starting: speech is allowed again."""
+    global _hushed
+    _hushed = False
+
+
+def hush(mute: bool = False) -> None:
+    """Drop queued speech and stop the current utterance. mute=True also silences the rest of the reply that is still
+    being written, until the next request (the Stop-talking button)."""
+    global _gen, _hushed
     _gen += 1
+    if mute:
+        _hushed = True
     for qq in (_q, _pq):
         while True:
             try:

@@ -440,9 +440,22 @@ class Hub:
             self.listening = False
             self.emit({"type": "listening", "on": False})
 
+    def hush(self) -> None:
+        """Stop talking now (this Mac's voice and every open page's voice) without cancelling the task."""
+        try:
+            import voice
+            voice.hush(mute=True)
+        except Exception:  # noqa: BLE001
+            pass
+        self.emit({"type": "hush"})
+
     async def _quick(self, cmd: dict, speak: bool, origin: str) -> None:
         """Instant lane: a clear music/navigation command is carried out directly, with no AI call and no AI usage."""
         try:
+            if cmd["kind"] == "hush":
+                self.hush()
+                self.emit({"type": "assistant", "text": "Okay, quiet.", "via": "local"})
+                return
             if cmd["kind"] == "directions":  # the page shows the route (it knows where you are)
                 self.emit({"type": "directions", "to": cmd["value"][:120]})
             reply = await asyncio.to_thread(quick.run, cmd)
@@ -458,6 +471,8 @@ class Hub:
 
     def ask(self, text: str, speak: bool, origin: str = "local") -> None:
         self.origin = origin
+        if "voice" in sys.modules and quick.route(text, False) != {"kind": "hush"}:
+            sys.modules["voice"].unhush()  # a new request: speech is allowed again
         cmd = quick.route(text, spotify.status()["connected"])
         if cmd:
             self.emit({"type": "user", "text": text})
@@ -956,6 +971,14 @@ async def stop(request):
     return JSONResponse({"ok": True})
 
 
+async def hush_endpoint(request):
+    """Stop speaking right now. Admin only; the task itself keeps running (use Emergency stop to cancel it)."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    hub.hush()
+    return JSONResponse({"ok": True})
+
+
 async def listen(request):
     if (err := _guard(request, post=True, admin=True, local_only=True)):
         return err
@@ -977,7 +1000,7 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),

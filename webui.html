@@ -88,6 +88,10 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .dsteps{margin:8px 0 0;padding-left:22px;font-size:12.5px}.dsteps li{padding:6px 4px;border-bottom:1px solid var(--line)}.dsteps li:last-child{border:0}.dsteps li em{display:block;font-style:normal;color:var(--mute);font-size:11px}.dsteps li.on{color:#fff;background:rgba(55,150,255,.16);border-radius:6px}
 .dattr{font-size:10.5px;color:var(--mute);margin-top:8px}
 
+#hush{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:7px;height:46px;min-width:46px;padding:0 14px;border-radius:99px;border:1px solid rgba(255,177,61,.55);background:rgba(255,177,61,.12);color:#ffd9a0;font:700 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+#hush svg{width:20px;height:20px;fill:currentColor}#hush:hover{box-shadow:0 0 16px rgba(255,177,61,.4)}
+html.scroll #hush span{display:none}html.scroll #hush{padding:0;width:46px}
+
 .sform .btn{width:42px;height:42px;min-height:42px;padding:0;border-radius:50%;flex:none}.sform .btn svg{width:18px;height:18px;fill:currentColor}
 .sdev .nm{white-space:normal;overflow:visible;text-overflow:clip}.sdev .nm small{white-space:normal}
 .wzchips .half{flex:1 1 40%;min-height:38px;font-size:10px}
@@ -341,6 +345,7 @@ html.scroll .sctl button.big{width:52px;height:52px}
   <footer id="bot">
     <div class="os">JHACVIS OS<small>local · private</small></div>
     <button id="talk" type="button">🎙 Talk to Jhacvis</button>
+    <button id="hush" type="button" aria-label="Stop talking" title="Stop talking (Esc)"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16 9.5l5 5m0-5l-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M3 9v6h4l5 4V5L7 9z"/></svg><span>Quiet</span></button>
     <label class="tg" id="speaklbl"><input type="checkbox" id="speak"><i></i><span class="lg">Speak responses</span><span class="sh">Speak</span></label>
     <div class="tg" title="Outward-facing actions always ask. This is not switchable."><i style="opacity:.5"></i>Auto-approve: OFF</div>
   </footer>
@@ -421,6 +426,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='user'){caption('');vUser();add('u',ev.text);exchanges++}
     else if(ev.type==='delta'){live(ev.text);vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
+    else if(ev.type==='hush'){vMuted=true;vStop()}
     else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
@@ -455,9 +461,13 @@ async function aNext(){aBusy=true;let cur=null;
     try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){try{await playDevice(cur.t)}catch(_){}}
     cur=nxt}
   aBusy=false}
-function speakQ(t){t=cleanSpeech(t);if(!t)return;aQueue.push(t);if(!aBusy)aNext()}
+function speakQ(t){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push(t);if(!aBusy)aNext()}
+let vMuted=false;
+function quiet(){vMuted=true;vStop();post('/api/hush').catch(()=>{})}
+$('#hush').onclick=quiet;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('#veil'))quiet()});
 function vStop(){aQueue.length=0;try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
-function vUser(){vbuf='';vstream='';vspoken=0}
+function vUser(){vMuted=false;vbuf='';vstream='';vspoken=0}
 function vDelta(t){if(!wantVoice())return;vstream+=t;vbuf+=t;if((vbuf.match(/```/g)||[]).length%2)return;   // wait while a code block is open
   const need=vspoken===0?12:20;let m;const re=/(?<=[.!?])["\u201d)\]]*\s+|\n+/g;
   while((m=re.exec(vbuf))&&m.index+m[0].length>=need){const sent=vbuf.slice(0,m.index+m[0].length);vbuf=vbuf.slice(sent.length);vspoken+=sent.length;speakQ(sent);re.lastIndex=0}}
