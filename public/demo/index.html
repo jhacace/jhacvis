@@ -107,7 +107,7 @@ html.scroll #hush span{display:none}html.scroll #hush{padding:0;width:46px}
 
 .wzchips{display:flex;flex-wrap:wrap;gap:8px}
 .wzchips button{border-radius:99px;min-height:42px;padding:8px 14px;border:1px solid rgba(127,216,255,.35);background:rgba(55,160,255,.14);color:#fff;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
-.wzchips button.big{flex:1 1 40%;min-height:50px;font-size:12px;background:linear-gradient(180deg,rgba(80,170,255,.45),rgba(30,100,220,.45));border-color:#7fd8ff}
+.wzchips button.big{flex:1 1 42%;min-height:50px;font-size:12px;background:linear-gradient(180deg,rgba(80,170,255,.45),rgba(30,100,220,.45));border-color:#7fd8ff}
 .wzchips .lbl{flex:1 0 100%;font:700 9.5px var(--mono);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin-top:4px}
 .wzadr{display:flex;flex-direction:column;gap:8px}.wzadr input{background:rgba(150,200,255,.08);border:1px solid rgba(127,216,255,.3);border-radius:99px;color:var(--text);padding:10px 16px;font:16px var(--sans);outline:0}
 
@@ -346,7 +346,7 @@ html.scroll .sctl button.big{width:52px;height:52px}
     <div class="panel" id="wazep" style="flex:1 1 0;min-height:260px"><div class="ph"><i>➤</i>Navigation<small id="navsm">turn by turn</small></div><div class="pb" style="display:flex;flex-direction:column;gap:8px">
       <form id="wzform" style="display:none"><input id="wzq" maxlength="120" aria-label="Destination"><input id="wzfrom" maxlength="120" aria-label="Starting point"></form>
       <div id="wzchips" class="wzchips"></div>
-      <div class="dres" id="dres"><div class="mute">Tap Home, Work or something near you. Or say “directions to …”. Jhacvis then shows each turn as you go.</div></div></div></div>
+      <div class="dres" id="dres"><div class="mute">Say or type “directions to …”, or tap something near you. Jhacvis then shows each turn as you go.</div></div></div></div>
     <div class="panel emg" style="flex:none"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">⏻ Emergency stop</button></div></div>
   </div>
 
@@ -824,7 +824,7 @@ function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)re
   watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
     while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000})}
 function stopFollow(quiet){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
-function endNav(){stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Tap Home, Work or something near you.')}
+function endNav(){stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Say “directions to …” or tap something near you.')}
 
 const savedPlace=k=>{try{return localStorage.getItem('jhacvis_'+k)||''}catch(e){return''}};
 function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('#dres');D.replaceChildren();
@@ -836,10 +836,8 @@ function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('
   no.onclick=done;i.onkeydown=e=>{if(e.key==='Enter')ok.click()};r.append(ok,no);w.append(i,r);D.append(w);setTimeout(()=>i.focus(),50)}
 function renderChips(){const C=$('#wzchips');C.replaceChildren();
   const mk=(t,fn,cls)=>{const b=el('button',cls||'',t);b.type='button';b.onclick=fn;C.append(b)};
-  mk('Home',()=>getRoute('home'),'big');mk('Work',()=>getRoute('work'),'big');
   C.append(el('div','lbl','Near me'));
-  [['Gas','gas station'],['Food','restaurant'],['Coffee','cafe'],['Parking','parking']].forEach(([t,q])=>mk(t,()=>getRoute(q,{nearby:true})));
-  C.append(el('div','lbl','Addresses'));mk('Change home',()=>askAddr('home'),'half');mk('Change work',()=>askAddr('work'),'half')}
+  [['Gas','gas station'],['Food','restaurant'],['Coffee','cafe'],['Parking','parking']].forEach(([t,q])=>mk(t,()=>getRoute(q,{nearby:true}),'big'))}
 renderChips();
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
