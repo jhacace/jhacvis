@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (25 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (31 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -20,6 +20,7 @@ Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (25 pass).
 | `launchd/*.plist`, `install_schedule.sh` | Schedules (see below). Plists use `__JHACVIS_HOME__` / `__HOME__` placeholders; the installer fills them in. **Installed** (all four loaded in launchd; `.err` logs empty as of 2026-12-05). |
 | `mac_tools.py` | Mac presence tools (`mcp__mac__*`): `get_frontmost_app`, `get_browser_tab` (free); `see_screen`, `do_open_url`, `do_open_app`, `do_type`, `do_key` (always ask). Not registered in unattended jobs. |
 | `menubar.py` | Menu-bar app: global hotkey, Ask box, native approval dialogs (default Deny), background-jobs switch. Run: `.venv/bin/python menubar.py`. |
+| `webui.py`, `webui.html` | Local web UI: `.venv/bin/python webui.py` (opens your browser). Chat with streamed replies, approval cards (Allow once / Always / Deny; OUTWARD never gets Always; no answer in 5 min = Deny), a 'speak replies' toggle (uses the Fish/say voice on the Mac), and Brief / Memory (with Archive stale) / Audit panels. Binds to 127.0.0.1 only, per-launch token cookie, Host and Origin checks. Port via `JHACVIS_PORT` (default 8765). |
 | `tests/test_core.py` | Policy, unattended gate, memory, endpointer, wake word, quiet hours, Mac tools, menubar gate. |
 
 ## Schedules (installed)
@@ -33,6 +34,7 @@ Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (25 pass).
 Each run that reaches the agent is a full session, so cost scales with frequency. Quiet-hour and weekend runs exit before calling the agent.
 
 ## Done
+- **Web UI (tested live over HTTP; I have not looked at it in a browser):** login, cookie, a real chat round trip and the state endpoint worked; auth, Host/Origin and approval logic are unit-tested. The page's look and the approval cards are unseen. Not built: markdown rendering, chat history across restarts, starting the server at login.
 - **Memory pruning (unit-tested):** age = file mtime; `recall` hits refresh it. `/prune [days]` (default 90) repairs index drift, lists stale memories and archives them to `memory/archive/` only after a `y`. `/restore <name>` undoes it. Nothing is deleted or auto-archived, and the agent has no prune tool. Not yet tried in a live REPL.
 - **Brain (tested live):** REPL answers over your Claude login, loads connectors, memory index, subagents, and resumes sessions.
 - **Policy (unit-tested):** classified ~30 real tool names. Outward-facing actions ask by typing only, never by voice. Unattended runs allow reads and `recall` only; they cannot `remember`, so untrusted email or Slack text can't write to memory.
