@@ -164,41 +164,14 @@ def fish_enabled() -> bool:
                 and os.environ.get("JHACVIS_TTS") != "local")
 
 
-# The free Fish voice can take 10+ seconds per sentence when its free queue is busy. A voice conversation cannot wait that
-# long, so its speed is measured (smoothed) and the instant system voice is used whenever Fish is slow. A tiny background
-# check retries Fish every few minutes and switches back when it is quick again.
-FISH_MAX_SECONDS = float(os.environ.get("JHACVIS_FISH_MAX_SECONDS", "3.5"))
-_fish_lat: list = [None, 0.0]  # smoothed seconds per sentence (None = not measured yet), time of the last background check
-
-
-def fish_fast() -> bool:
-    return _fish_lat[0] is None or _fish_lat[0] <= FISH_MAX_SECONDS
-
-
-def _fish_note(seconds: float) -> None:
-    _fish_lat[0] = seconds if _fish_lat[0] is None else 0.5 * _fish_lat[0] + 0.5 * seconds
-
-
-def _fish_probe() -> None:
-    """Measure Fish with a tiny sentence, off the critical path."""
-    _fish_lat[1] = time.time()
-    try:
-        _fish_audio("Okay.").unlink(missing_ok=True)
-    except Exception:  # noqa: BLE001 - leave the last measurement
-        pass
-
-
-def _fish_watch() -> None:
-    while True:
-        if fish_enabled() and (_fish_lat[0] is None or not fish_fast()) and time.time() - _fish_lat[1] > 180:
-            _fish_probe()
-        time.sleep(20)
+# Option 3: SHORT replies (up to SHORT_REPLY_CHARS) are spoken in the Fish voice you chose; longer replies use the instant
+# system voice, because the free Fish queue can take 10+ seconds per sentence and a long answer would crawl.
+SHORT_REPLY_CHARS = int(os.environ.get("JHACVIS_SHORT_REPLY_CHARS", "150"))
 
 
 def _fish_audio(text: str) -> Path:
     import httpx
 
-    t0 = time.time()
     r = httpx.post(
         "https://api.fish.audio/v1/tts",
         headers={"Authorization": f"Bearer {os.environ['FISH_API_KEY']}", "model": fish_model()},
@@ -207,15 +180,14 @@ def _fish_audio(text: str) -> Path:
         timeout=30,
     )
     r.raise_for_status()
-    _fish_note(time.time() - t0)
     out = Path(tempfile.mkstemp(suffix=".mp3", prefix="jhacvis_tts_")[1])
     out.write_bytes(r.content)
     return out
 
 
 def _start_speech(clean: str) -> subprocess.Popen:
-    """Start playing `clean`; Fish Audio if configured and quick, else (or on any error) macOS say."""
-    if fish_enabled() and fish_fast():
+    """Start playing `clean`; Fish Audio if configured, else (or on any error) macOS say."""
+    if fish_enabled():
         try:
             mp3 = _fish_audio(clean)
             proc = subprocess.Popen(["afplay", str(mp3)])
@@ -448,9 +420,9 @@ def _speaking() -> bool:
     return _pending > 0 or bool(_speaker and _speaker.poll() is None)
 
 
-def _prepare(clean: str):
-    """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text)."""
-    if fish_enabled() and fish_fast():
+def _prepare(clean: str, instant: bool = False):
+    """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text). instant=True skips Fish (long replies)."""
+    if fish_enabled() and not instant:
         try:
             return ("file", _fish_audio(clean))
         except Exception as e:  # bad key, no credit (402), network, 5xx
@@ -478,9 +450,12 @@ def _fetch_worker() -> None:
         gen = _gen
         item = None
         try:
+            instant = False
+            if isinstance(text, tuple):
+                text, instant = text
             clean = _speakable(text) if text else ""
             if clean:
-                item = _prepare(clean)
+                item = _prepare(clean, instant)
         except Exception:  # noqa: BLE001
             item = None
         if item is None:
@@ -510,12 +485,12 @@ threading.Thread(target=_fetch_worker, daemon=True).start()
 threading.Thread(target=_play_worker, daemon=True).start()
 
 
-def say_queued(text: str) -> None:
-    """Speak after anything already queued (multi-part replies stay in order)."""
+def say_queued(text: str, instant: bool = False) -> None:
+    """Speak after anything already queued (multi-part replies stay in order). instant=True uses the system voice."""
     if _hushed:
         return
     _bump(1)
-    _q.put(text)
+    _q.put((text, True) if instant else text)
 
 
 _hushed = False
@@ -552,25 +527,40 @@ def wait_until_quiet() -> None:
 
 
 class SentenceSpeaker:
-    """Speak a reply sentence by sentence while it is still being written (queued, in order)."""
+    """Speak a reply sentence by sentence while it is still being written (queued, in order).
+    Short replies (<= SHORT_REPLY_CHARS) are held a moment and spoken whole in the Fish voice; once a reply runs past that
+    length it is spoken sentence by sentence in the instant system voice, so long answers never wait on Fish."""
     END = re.compile(r'(?<=[.!?])["\u201d)\]]*\s+|\n+')
 
-    def __init__(self, say=None, first_min: int = 12, min_len: int = 20):
+    def __init__(self, say=None, first_min: int = 12, min_len: int = 20, gate: int | None = None):
         self.say, self.first_min, self.min_len = say or say_queued, first_min, min_len
+        self.say_fast = (lambda t: say_queued(t, instant=True)) if say is None else self.say
+        self.gate = SHORT_REPLY_CHARS if gate is None else gate
         self.reset()
 
     def reset(self) -> None:
-        self.buf, self.done, self.first = "", 0, True
+        self.buf, self.done, self.first, self.long = "", 0, True, False
 
     def feed(self, delta: str) -> None:
         self.buf += delta
+        if not self.long and self.done + len(self.buf) > self.gate:
+            self.long = True  # this is not a short reply: stop holding, use the instant voice from here
         self._drain(False)
 
     def _drain(self, final: bool) -> None:
+        if not self.long and not final:
+            return  # still deciding whether this is a short reply
         if self.buf.count("```") % 2 == 1:  # inside a code block: wait for it to close
             if not final:
                 return
         self.buf = re.sub(r"```.*?```", " code omitted. ", self.buf, flags=re.S)
+        say = self.say_fast if self.long else self.say
+        if not self.long:  # a short reply: one go, in the chosen voice
+            if self.buf.strip():
+                say(self.buf)
+                self.done += len(self.buf)
+                self.buf = ""
+            return
         while True:
             need = self.first_min if self.first else self.min_len
             m = next((m for m in self.END.finditer(self.buf) if m.end() >= need), None)
@@ -579,9 +569,9 @@ class SentenceSpeaker:
             sent, self.buf = self.buf[:m.end()], self.buf[m.end():]
             self.done += len(sent)
             self.first = False
-            self.say(sent)
+            say(sent)
         if final and self.buf.strip():
-            self.say(self.buf)
+            say(self.buf)
             self.done += len(self.buf)
             self.buf = ""
 
@@ -590,6 +580,8 @@ class SentenceSpeaker:
         spoken = self.done + len(self.buf)
         if len(full_text) > spoken:  # deltas missed (or never streamed): add the rest
             self.buf += full_text[spoken:]
+            if not self.long and self.done + len(self.buf) > self.gate:
+                self.long = True
         self._drain(True)
         self.reset()
 
@@ -604,7 +596,3 @@ def probe_mic(seconds: float = 1.2) -> bool:
         return False
     return bool(np.frombuffer(out, dtype=np.int16).any()) if out else False
 
-
-if fish_enabled():  # measure Fish once at start-up, then keep re-checking while it is slow
-    threading.Thread(target=_fish_probe, daemon=True).start()
-    threading.Thread(target=_fish_watch, daemon=True).start()

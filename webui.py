@@ -517,7 +517,7 @@ class Hub:
 
 def _speak(text: str) -> None:
     import voice  # lazy: starts the speech worker thread
-    voice.say_queued(text)  # worker thread fetches audio and plays in order; never blocks the UI
+    voice.say_queued(text, instant=len(text) > voice.SHORT_REPLY_CHARS)  # short = your Fish voice, long = instant voice; never blocks the UI
 
 
 hub = Hub()
@@ -971,7 +971,7 @@ async def tts(request):
     if not text:
         return JSONResponse({"error": "nothing to say"}, status_code=400)
     import voice
-    if not voice.fish_enabled() or not voice.fish_fast():   # a slow Fish queue: the page uses the device's own instant voice
+    if not voice.fish_enabled():
         return JSONResponse({"error": "no server voice"}, status_code=404)
     try:
         path = await asyncio.to_thread(voice._fish_audio, voice._speakable(text))
