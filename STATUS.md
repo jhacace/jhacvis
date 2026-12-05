@@ -38,6 +38,11 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - **Policy (unit-tested):** classified ~30 real tool names. Outward-facing actions ask by typing only, never by voice. Unattended runs allow reads and `recall` only; they cannot `remember`, so untrusted email or Slack text can't write to memory.
 - **Hands-free (unit-tested logic only):** endpointing, wake word (must open the sentence, optional "hey/ok"), 45 s wake-free follow-up window. The mic is deliberately deaf while Jhacvis speaks, so there is no true barge-in. Say "stop" between replies to hush.
 - **Voice push-to-talk:** TTS to Whisper round trip works; mic opens.
+- **Hands-free (tried live 2026-12-05):** it heard "what time is it?" and answered. Fixes it needed:
+  - **Wrong mic:** the default input was a quiet device. `JHACVIS_MIC=":2"` (MacBook Pro Microphone) is set in `~/.zshenv`. Device numbers shift when headsets change; list them with `ffmpeg -f avfoundation -list_devices true -i ""`. Launchd jobs don't read `~/.zshenv` (they don't use the mic).
+  - **Detector too deaf:** quiet speech never reached the old fixed 350 threshold. Now an utterance starts above `JHACVIS_MIN_RMS` (default 120) and keeps going while above 1.6x the room-noise floor.
+  - **Wake word:** fuzzy match plus aliases (see Pending). Not verified: whether Whisper keeps "Jhacvis" in the transcript, and whether the spoken reply was audible. A long pause between the wake word and the command still splits them; the 45 s follow-up window covers that.
+- **Voice:** default is macOS `Daniel` (British male, closest built-in to the film character) at 175 wpm. Override with `JHACVIS_VOICE` / `JHACVIS_RATE`; `say -v '?'` lists voices. No true voice cloning.
 - **Groq STT:** used when `GROQ_API_KEY` is set, falls back to local on any error. Fallback tested; a real call is not.
 - **Proactive:** `brief` and `watch` ran on real accounts earlier. `prep` and `wrap` are new and have not run against live accounts.
 
@@ -62,7 +67,7 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - Not built: mouse clicks (no safe built-in), launching the menu-bar app at login, a Chrome-DOM-level browser tool (Claude in Chrome lives only in Claude Code sessions, not in Jhacvis's SDK connectors).
 
 ### Improvements
-- Better TTS than `say`; a larger local Whisper model.
+- Better TTS than `say` (Daniel Enhanced/Premium via System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, or a neural TTS service); a larger local Whisper model.
 - Subagent tool calls go through the same gate; confirm that in a live run with `/audit`.
 
 ## Safety notes

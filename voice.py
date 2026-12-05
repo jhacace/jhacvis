@@ -9,8 +9,8 @@ from pathlib import Path
 
 MIC = os.environ.get("JHACVIS_MIC", ":default")  # e.g. ":2" for a specific avfoundation device
 WHISPER_MODEL = os.environ.get("JHACVIS_WHISPER", "mlx-community/whisper-small-mlx")
-VOICE = os.environ.get("JHACVIS_VOICE", "Samantha")  # `say -v ?` lists voices
-RATE = os.environ.get("JHACVIS_RATE", "190")  # words per minute
+VOICE = os.environ.get("JHACVIS_VOICE", "Daniel")  # `say -v ?` lists voices
+RATE = os.environ.get("JHACVIS_RATE", "175")  # words per minute
 
 _speaker: subprocess.Popen | None = None
 
