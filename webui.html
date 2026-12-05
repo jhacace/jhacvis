@@ -88,6 +88,10 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .dsteps{margin:8px 0 0;padding-left:22px;font-size:12.5px}.dsteps li{padding:6px 4px;border-bottom:1px solid var(--line)}.dsteps li:last-child{border:0}.dsteps li em{display:block;font-style:normal;color:var(--mute);font-size:11px}.dsteps li.on{color:#fff;background:rgba(55,150,255,.16);border-radius:6px}
 .dattr{font-size:10.5px;color:var(--mute);margin-top:8px}
 
+.wzgo{display:inline-flex;align-items:center;justify-content:center;gap:8px;flex:1 1 100%;min-height:48px;padding:8px 14px;border-radius:99px;border:1px solid rgba(80,200,255,.6);background:linear-gradient(180deg,rgba(51,204,255,.28),rgba(20,110,200,.28));color:#fff;font:700 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;text-decoration:none;cursor:pointer}
+.wzgo:before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a8 8 0 0 0-8 8c0 2 .6 3.600 1.600 5L4 19l4-1.200A8 8 0 1 0 12 2zm-3 9a1.200 1.200 0 1 1 0-2.400A1.200 1.200 0 0 1 9 11zm6 0a1.200 1.200 0 1 1 0-2.400 1.200 1.200 0 0 1 0 2.400z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2a8 8 0 0 0-8 8c0 2 .6 3.600 1.600 5L4 19l4-1.200A8 8 0 1 0 12 2zm-3 9a1.200 1.200 0 1 1 0-2.400A1.200 1.200 0 0 1 9 11zm6 0a1.200 1.200 0 1 1 0-2.400 1.200 1.200 0 0 1 0 2.400z'/%3E%3C/svg%3E") center/contain no-repeat}
+.wzgo:hover{box-shadow:0 0 18px rgba(55,200,255,.45)}.wzgo.sm{flex:none;min-height:40px;padding:6px 14px;font-size:11px}
+
 .strip{display:none;flex-basis:100%;align-items:center;justify-content:space-between;gap:10px;padding:4px 4px 0;border-top:1px solid var(--line);margin-top:2px;font:600 11.5px var(--mono);letter-spacing:.04em;color:var(--cy2);white-space:nowrap;overflow:hidden}
 .strip span{overflow:hidden;text-overflow:ellipsis}.strip #swx{color:#d6ecff}
 html.scroll #top{flex-wrap:wrap}html.scroll #top>.sysok{flex:1 1 0;min-width:0}html.scroll .strip{display:flex}html.scroll .wx{display:none}
@@ -748,7 +752,7 @@ function renderRoute(){const D=$('#dres');D.replaceChildren();if(!rt)return;
   tx.append(el('div','ndist',i>=n-1&&dist<30?'Arrived':kmFmt(dist)),el('div','nwhat',st.text));card.append(tx);box.append(card);
   if(nx)box.append((()=>{const t=el('div','nthen');t.append(document.createTextNode('Then '),el('b','',nx.text));return t})());
   const rem=remain(),ft=el('div','nfoot'),eta=el('div','eta');eta.append(el('b','',minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))),document.createTextNode(' · '+kmFmt(rem)+' left'));
-  const end=el('button','btn','End');end.type='button';end.onclick=endNav;ft.append(eta,end);box.append(ft);
+  const end=el('button','btn','End');end.type='button';end.onclick=endNav;const wz2=el('a','wzgo sm','Waze');wz2.href='https://waze.com/ul';wz2.target='_blank';wz2.rel='noopener';ft.append(eta,wz2,end);box.append(ft);
   const dt=document.createElement('details');dt.className='nlist';dt.append(el('summary','','All turns'));
   const ol=el('ol','dsteps');rt.steps.forEach((s2,k)=>{const li=el('li',k===i?'on':'');li.append(el('span','',s2.text),el('em','',s2.distance_m?kmFmt(s2.distance_m):''));ol.append(li)});dt.append(ol);box.append(dt,el('div','dattr','Directions © OpenStreetMap contributors. Free-flow times, no live traffic.'));
   D.append(box)}
@@ -769,6 +773,7 @@ function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('
   no.onclick=done;i.onkeydown=e=>{if(e.key==='Enter')ok.click()};r.append(ok,no);w.append(i,r);D.append(w);setTimeout(()=>i.focus(),50)}
 function renderChips(){const C=$('#wzchips');C.replaceChildren();
   const mk=(t,fn,cls)=>{const b=el('button',cls||'',t);b.type='button';b.onclick=fn;C.append(b)};
+  const wz=el('a','wzgo','Open Waze');wz.href='https://waze.com/ul';wz.target='_blank';wz.rel='noopener';wz.setAttribute('aria-label','Open the Waze app');C.append(wz);
   C.append(el('div','lbl','Near me'));
   [['Gas','gas station'],['Food','restaurant'],['Coffee','cafe'],['Parking','parking']].forEach(([t,q])=>mk(t,()=>getRoute(q,{nearby:true}),'big'))}
 renderChips();
