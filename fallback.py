@@ -4,7 +4,6 @@ Order (first one that answers wins; only providers whose key is set are used):
   gemini      Google Gemini            GEMINI_API_KEY      free tier
   groq        Groq (OpenAI gpt-oss)    GROQ_API_KEY        free tier, very fast  (the key you already use for speech)
   openrouter  OpenRouter free models   OPENROUTER_API_KEY  free models
-  mistral     Mistral                  MISTRAL_API_KEY     free "experiment" plan
 Change the order or pick a subset with JHACVIS_FALLBACKS="groq,gemini".
 
 Deliberately limited so a fallback can never widen what Jhacvis can do:
@@ -35,16 +34,19 @@ class GeminiError(Exception):
 
 BackupError = GeminiError
 
+def _free_openrouter(model: str) -> str:
+    """OpenRouter bills non-free models, so only its free router or a ':free' model is ever accepted."""
+    return model if model == "openrouter/free" or model.endswith(":free") else "openrouter/free"
+
+
 # OpenAI-compatible chat providers, all with a free tier: (label, url, key variable, default model, free)
 COMPAT = {
     "groq": ("Groq · gpt-oss", "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY",
              os.environ.get("JHACVIS_GROQ_MODEL", "openai/gpt-oss-120b"), True),
     "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY",
-                   os.environ.get("JHACVIS_OPENROUTER_MODEL", "openrouter/free"), True),
-    "mistral": ("Mistral", "https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY",
-                os.environ.get("JHACVIS_MISTRAL_MODEL", "mistral-small-latest"), True),
+                   _free_openrouter(os.environ.get("JHACVIS_OPENROUTER_MODEL", "openrouter/free")), True),
 }
-DEFAULT_ORDER = ("gemini", "groq", "openrouter", "mistral")   # free providers only: no paid API is ever used as a backup
+DEFAULT_ORDER = ("gemini", "groq", "openrouter")   # free providers only: no paid API is ever used as a backup
 last_label = ""  # who answered last, for the label in the page
 
 
@@ -132,7 +134,7 @@ def _gemini_reply(history: list[tuple[str, str]], text: str) -> str:
 
 
 def _compat_reply(name: str, history: list[tuple[str, str]], text: str) -> str:
-    """Ask an OpenAI-compatible free provider (Groq, OpenRouter, Mistral). Key-free error messages."""
+    """Ask an OpenAI-compatible free provider (Groq, OpenRouter). Key-free error messages."""
     import httpx
 
     label, url, keyvar, model, _ = COMPAT[name]
@@ -149,7 +151,7 @@ def _compat_reply(name: str, history: list[tuple[str, str]], text: str) -> str:
         raise GeminiError(f"network error: {type(e).__name__}") from None
     if r.status_code != 200:
         hint = {400: "bad request", 401: "key rejected", 403: "key not allowed", 404: "model not found",
-                402: "no free plan active on this account (it asks for billing)", 429: "rate limit reached",
+                402: "this account asks for payment, so it is not free: remove this backup", 429: "rate limit reached",
                 503: "service busy"}.get(r.status_code, "request failed")
         raise GeminiError(f"HTTP {r.status_code}: {hint}")
     try:

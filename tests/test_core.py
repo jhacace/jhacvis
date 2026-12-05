@@ -629,6 +629,13 @@ class BackupAITests(unittest.TestCase):
 
 
 class BackupChainTests(unittest.TestCase):
+    def test_openrouter_can_only_use_free_models_and_mistral_is_gone(self):
+        import fallback
+        self.assertEqual(fallback._free_openrouter("openai/gpt-4o"), "openrouter/free")        # a paid model id is ignored
+        self.assertEqual(fallback._free_openrouter("google/gemma-4-31b-it:free"), "google/gemma-4-31b-it:free")
+        self.assertNotIn("mistral", fallback.COMPAT)
+        self.assertNotIn("mistral", fallback.DEFAULT_ORDER)
+
     def env(self, **kw):
         import os
         from unittest import mock
