@@ -34,7 +34,26 @@ import policy
 
 HOME = Path(__file__).parent
 PORT = int(os.environ.get("JHACVIS_PORT", "8765"))
-TOKEN = secrets.token_urlsafe(32)
+
+
+def _load_token() -> str:
+    """Persist the login token (mode 0600, in gitignored state/) so your browser login survives restarts."""
+    f = HOME / "state" / "webui_token"
+    try:
+        t = f.read_text().strip()
+        if len(t) >= 32:
+            return t
+    except OSError:
+        pass
+    t = secrets.token_urlsafe(32)
+    f.parent.mkdir(exist_ok=True)
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(t)
+    return t
+
+
+TOKEN = _load_token()
 APPROVAL_TIMEOUT = 300  # seconds; no answer = Deny
 EXTRA_PROMPT = ("\n\nInterface: you are in a local web chat. Normal chat replies are fine (a short paragraph or a "
                 "few bullets). Approvals appear as cards the user clicks.\n")
@@ -215,7 +234,7 @@ async def index(request):
         if not secrets.compare_digest(tok, TOKEN):
             return PlainTextResponse("bad token", status_code=401)
         r = RedirectResponse("/", status_code=303)
-        r.set_cookie("jhacvis", TOKEN, httponly=True, samesite="strict", path="/")
+        r.set_cookie("jhacvis", TOKEN, httponly=True, samesite="strict", path="/", max_age=30 * 86400)
         return r
     if (err := _guard(request)):
         return err
@@ -385,7 +404,7 @@ PAGE = (HOME / "webui.html").read_text() if (HOME / "webui.html").exists() else 
 def main() -> None:
     import uvicorn
     url = f"http://127.0.0.1:{PORT}/?token={TOKEN}"
-    print(f"Jhacvis web UI: {url}\n(Ctrl+C to stop; the link works for this run only)", file=sys.stderr)
+    print(f"Jhacvis web UI: {url}\n(Ctrl+C to stop. The login is saved in your browser for 30 days.)", file=sys.stderr)
     if "--no-open" not in sys.argv:
         webbrowser.open(url)
     uvicorn.run(app, host="127.0.0.1", port=PORT, log_level="warning")
