@@ -911,6 +911,35 @@ class SpotifyEndpointTests(unittest.TestCase):
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
+class TapToStopMicTests(unittest.TestCase):
+    def test_tapping_the_mic_again_stops_listening_and_sends_nothing(self):
+        import asyncio
+        from unittest import mock
+        import voice
+        import webui
+        hub = webui.Hub()
+        events = []
+        hub.emit = events.append
+        asked = []
+        hub.ask = lambda *a, **k: asked.append(a)
+
+        def fake_listen(stop, caption, ready):
+            ready()
+            stop.wait(5)          # the mic stays open until it is told to stop
+            return None
+        async def go():
+            task = asyncio.get_running_loop().create_task(hub.listen())
+            await asyncio.sleep(0.2)
+            self.assertTrue(hub.listening)
+            hub.cancel_listen()
+            await asyncio.wait_for(task, 3)
+        with mock.patch.object(voice, "listen_utterance", fake_listen):
+            asyncio.run(go())
+        self.assertFalse(hub.listening)
+        self.assertEqual(asked, [])
+        self.assertFalse([e for e in events if e["type"] == "error"])   # a cancel is not "Didn't hear anything"
+
+
 class InstantCommandTests(unittest.TestCase):
     def test_stop_talking_phrases_are_an_instant_hush(self):
         import quick

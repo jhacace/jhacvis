@@ -253,6 +253,8 @@ class Hub:
         self.inbox: asyncio.Queue = asyncio.Queue()
         self.worker: asyncio.Task | None = None
         self.listening = False
+        self._cancelled = False
+        self._listen_stop = None
 
     def emit(self, ev: dict) -> None:
         if ev["type"] in ("user", "assistant", "error"):
@@ -413,10 +415,11 @@ class Hub:
         if self.listening:
             return
         self.listening = True
+        self._cancelled = False
         self.emit({"type": "caption", "text": "Starting the mic…"})  # the mic takes about half a second to open (more the first time)
         try:
             import voice
-            stop = threading.Event()
+            stop = self._listen_stop = threading.Event()
             timer = threading.Timer(25, stop.set)  # give up if nothing is said
             timer.start()
             loop = asyncio.get_running_loop()
@@ -426,11 +429,15 @@ class Hub:
                 wav = await asyncio.to_thread(voice.listen_utterance, stop, caption, ready)
             finally:
                 timer.cancel()
-            if wav is None:
+            if self._cancelled:  # you tapped the mic again: stop listening, send nothing
+                self.emit({"type": "caption", "text": ""})
+            elif wav is None:
                 self.emit({"type": "error", "text": "Didn't hear anything."})
             else:
                 text = (await asyncio.to_thread(voice.transcribe, wav)).strip()
-                if text:
+                if self._cancelled:
+                    pass
+                elif text:
                     self.ask(text, True)
                 else:
                     self.emit({"type": "error", "text": "Couldn't make out what you said."})
@@ -448,6 +455,13 @@ class Hub:
         except Exception:  # noqa: BLE001
             pass
         self.emit({"type": "hush"})
+
+    def cancel_listen(self) -> None:
+        """Stop the mic now and throw away what it heard (tap the mic again, or Esc)."""
+        self._cancelled = True
+        ev = getattr(self, "_listen_stop", None)
+        if ev is not None:
+            ev.set()
 
     async def _quick(self, cmd: dict, speak: bool, origin: str) -> None:
         """Instant lane: a clear music/navigation command is carried out directly, with no AI call and no AI usage."""
@@ -982,8 +996,9 @@ async def hush_endpoint(request):
 async def listen(request):
     if (err := _guard(request, post=True, admin=True, local_only=True)):
         return err
-    if hub.listening:
-        return JSONResponse({"ok": False})
+    if hub.listening:  # pressing the mic again stops listening
+        hub.cancel_listen()
+        return JSONResponse({"ok": True, "stopped": True})
     asyncio.get_running_loop().create_task(hub.listen())
     return JSONResponse({"ok": True})
 
