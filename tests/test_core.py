@@ -912,6 +912,20 @@ class SpotifyEndpointTests(unittest.TestCase):
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
+class RecordedMicTests(unittest.TestCase):
+    def test_page_records_and_posts_audio_for_transcription(self):
+        import webui
+        self.assertIn("/api/transcribe", webui.PAGE)
+        self.assertIn("MediaRecorder", webui.PAGE)
+        self.assertTrue(any("/api/transcribe" in str(r.path) for r in webui.app.routes))
+
+    def test_transcribe_requires_a_sign_in(self):
+        from starlette.testclient import TestClient
+        import webui
+        c = TestClient(webui.app, base_url=f"http://127.0.0.1:{webui.PORT}", follow_redirects=False)
+        self.assertIn(c.post("/api/transcribe", content=b"x", headers={"content-type": "audio/mp4"}).status_code, (401, 403))
+
+
 class IndependentDevicesTests(unittest.TestCase):
     def test_mac_mic_events_are_scoped_and_replies_carry_the_asking_page(self):
         import webui

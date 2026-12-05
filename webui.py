@@ -1012,6 +1012,43 @@ async def stop(request):
     return JSONResponse({"ok": True})
 
 
+async def transcribe_endpoint(request):
+    """Audio recorded in a phone/iPad browser -> text (Whisper, same as the Mac mic). Admin only; size and time capped.
+    This is what makes the microphone work in Chrome and Safari on iPad/iPhone, which often lack browser speech recognition."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    data = await request.body()
+    if not data or len(data) > 8_000_000:
+        return JSONResponse({"ok": False, "error": "no audio, or too long"}, status_code=400)
+    ct = (request.headers.get("content-type") or "").lower()
+    ext = ".mp4" if "mp4" in ct or "aac" in ct else ".ogg" if "ogg" in ct else ".wav" if "wav" in ct else ".webm"
+
+    def work() -> str:
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        import voice
+        src = Path(tempfile.mkstemp(suffix=ext, prefix="jhacvis_up_")[1])
+        wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_up_")[1])
+        try:
+            src.write_bytes(data)
+            r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "16000", str(wav)],
+                               capture_output=True, timeout=30)
+            if r.returncode != 0 or not wav.stat().st_size:
+                raise ValueError("could not read that audio")
+            return voice.transcribe(wav).strip()  # deletes the wav
+        finally:
+            src.unlink(missing_ok=True)
+            wav.unlink(missing_ok=True)
+
+    try:
+        text = await asyncio.to_thread(work)
+    except Exception as e:  # noqa: BLE001
+        return JSONResponse({"ok": False, "error": f"could not transcribe ({type(e).__name__})"}, status_code=502)
+    policy.audit("transcribe", "READ", "user-voice", {"bytes": len(data)}, "web-remote" if request.state.ident["remote"] else "web")
+    return JSONResponse({"ok": True, "text": text[:2000]})
+
+
 async def hush_endpoint(request):
     """Stop speaking right now. Admin only; the task itself keeps running (use Emergency stop to cancel it)."""
     if (err := _guard(request, post=True, admin=True)):
@@ -1042,7 +1079,7 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),
