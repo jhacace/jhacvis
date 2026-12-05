@@ -40,7 +40,7 @@ COMPAT = {
     "groq": ("Groq · gpt-oss", "https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY",
              os.environ.get("JHACVIS_GROQ_MODEL", "openai/gpt-oss-120b"), True),
     "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY",
-                   os.environ.get("JHACVIS_OPENROUTER_MODEL", "meta-llama/llama-3.3-70b-instruct:free"), True),
+                   os.environ.get("JHACVIS_OPENROUTER_MODEL", "openrouter/free"), True),
     "mistral": ("Mistral", "https://api.mistral.ai/v1/chat/completions", "MISTRAL_API_KEY",
                 os.environ.get("JHACVIS_MISTRAL_MODEL", "mistral-small-latest"), True),
 }
@@ -149,7 +149,8 @@ def _compat_reply(name: str, history: list[tuple[str, str]], text: str) -> str:
         raise GeminiError(f"network error: {type(e).__name__}") from None
     if r.status_code != 200:
         hint = {400: "bad request", 401: "key rejected", 403: "key not allowed", 404: "model not found",
-                429: "rate limit reached", 503: "service busy"}.get(r.status_code, "request failed")
+                402: "no free plan active on this account (it asks for billing)", 429: "rate limit reached",
+                503: "service busy"}.get(r.status_code, "request failed")
         raise GeminiError(f"HTTP {r.status_code}: {hint}")
     try:
         out = ((r.json().get("choices") or [{}])[0].get("message") or {}).get("content") or ""
