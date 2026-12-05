@@ -44,6 +44,7 @@ import memory_tools
 import policy
 import quick
 import routing
+import weather
 import spotify
 
 HOME = Path(__file__).parent
@@ -256,6 +257,7 @@ class Hub:
         self._cancelled = False
         self._listen_stop = None
         self.cid = None
+        self.mac_speak = False  # replies to the Mac's own mic are spoken only when the page's Speak switch is on
 
     def emit(self, ev: dict) -> None:
         # Every device works on its own: the Mac's mic/voice events are for the Mac page only, and replies/directions
@@ -448,7 +450,7 @@ class Hub:
                 if self._cancelled:
                     pass
                 elif text:
-                    self.ask(text, True)
+                    self.ask(text, self.mac_speak)
                 else:
                     self.emit({"type": "error", "text": "Couldn't make out what you said."})
         except Exception as e:  # noqa: BLE001
@@ -1102,6 +1104,32 @@ async def transcribe_endpoint(request):
     return JSONResponse({"ok": True, "text": text[:2000]})
 
 
+async def weather_endpoint(request):
+    """Current weather for a point (the page passes its own device position). Admin only."""
+    if (err := _guard(request, admin=True)):
+        return err
+    q = request.query_params
+    try:
+        lat, lon = float(q["lat"]), float(q["lon"])
+    except (KeyError, ValueError):
+        return JSONResponse({"ok": False, "error": "no location"}, status_code=400)
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+        return JSONResponse({"ok": False, "error": "bad location"}, status_code=400)
+    try:
+        res = await asyncio.to_thread(weather.current, lat, lon, q.get("u") == "F")
+    except RuntimeError as e:
+        return JSONResponse({"ok": False, "error": str(e)}, status_code=502)
+    return JSONResponse({"ok": True, **res})
+
+
+async def prefs_endpoint(request):
+    """The Mac page's 'Speak responses' switch: decides whether replies to the Mac's own mic are spoken."""
+    if (err := _guard(request, post=True, admin=True, local_only=True)):
+        return err
+    hub.mac_speak = bool((await request.json()).get("speak"))
+    return JSONResponse({"ok": True})
+
+
 async def hush_endpoint(request):
     """Stop speaking right now. Admin only; the task itself keeps running (use Emergency stop to cancel it)."""
     if (err := _guard(request, post=True, admin=True)):
@@ -1132,7 +1160,7 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),

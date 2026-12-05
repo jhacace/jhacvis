@@ -912,6 +912,40 @@ class SpotifyEndpointTests(unittest.TestCase):
         self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
+class WeatherAndSpeakTests(unittest.TestCase):
+    def test_weather_codes_and_units(self):
+        import weather
+        self.assertEqual(weather.describe(0, True)[0], "Clear")
+        self.assertEqual(weather.describe(0, False)[1], "🌙")
+        self.assertEqual(weather.describe(63, True)[0], "Rain")
+        self.assertEqual(weather.describe(95, True)[0], "Thunderstorm")
+
+    def test_weather_parses_and_caches(self):
+        from unittest import mock
+        import weather
+        weather._cache.clear()
+        calls = []
+
+        class R:
+            def raise_for_status(self): pass
+            def json(self): return {"current": {"temperature_2m": 61.4, "weather_code": 2, "is_day": 1},
+                                    "daily": {"temperature_2m_max": [65.2], "temperature_2m_min": [46.1]}}
+        import httpx
+        with mock.patch.object(httpx, "get", lambda *a, **k: (calls.append(k["params"]), R())[1]):
+            a = weather.current(40.758, -73.985, True)
+            b = weather.current(40.759, -73.986, True)      # same ~10 km cell: served from the cache
+        self.assertEqual((a["temp"], a["unit"], a["high"], a["low"]), (61, "F", 65, 46))
+        self.assertEqual(a, b)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["temperature_unit"], "fahrenheit")
+
+    def test_mac_mic_replies_follow_the_speak_switch_and_default_to_silent(self):
+        import webui
+        self.assertFalse(webui.Hub().mac_speak)
+        self.assertIn("self.ask(text, self.mac_speak)", open(webui.__file__).read())
+        self.assertIn("meRemote&&$('#speak').checked", webui.PAGE)       # a phone speaks only when its switch is on
+
+
 class LocationTests(unittest.TestCase):
     def test_coordinates_are_accepted_as_a_place_without_a_lookup(self):
         import routing
