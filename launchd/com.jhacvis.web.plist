@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.jhacvis.web</string>
+  <!-- zsh -c reads ~/.zshenv itself, so your keys and settings load. caffeinate -is keeps the Mac from idle-sleeping
+       (and from system sleep on power) for as long as the server runs. launchd restarts it if it ever stops. -->
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/zsh</string>
+    <string>-c</string>
+    <string>cd "__JARVIS_HOME__" &amp;&amp; exec /usr/bin/caffeinate -is "__JARVIS_HOME__/.venv/bin/python" webui.py --no-open</string>
+  </array>
+  <key>WorkingDirectory</key><string>__JARVIS_HOME__</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>ThrottleInterval</key><integer>10</integer>
+  <key>StandardOutPath</key><string>__JARVIS_HOME__/logs/web.log</string>
+  <key>StandardErrorPath</key><string>__JARVIS_HOME__/logs/web.err</string>
+</dict>
+</plist>

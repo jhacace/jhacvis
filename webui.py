@@ -933,7 +933,7 @@ def _sys() -> dict:
         parts = line.split(None, 2)
         if len(parts) == 3:
             procs.append({"name": parts[2][:22], "cpu": float(parts[0]), "mb": int(parts[1]) // 1024})
-    jobs = sum(1 for l in _run("launchctl", "list").splitlines() if "com.jhacvis." in l)
+    jobs = sum(1 for l in _run("launchctl", "list").splitlines() if "com.jhacvis." in l and "com.jhacvis.web" not in l)  # the 4 scheduled jobs
     import voice  # lazy: only for the engine label
     return {"cpu": round(cpu, 1), "mem": None if mem is None else round(mem, 1),
             "disk": round(du.used / du.total * 100, 1), "batt": batt, "procs": procs[:5],

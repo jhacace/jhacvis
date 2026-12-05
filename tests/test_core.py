@@ -1327,5 +1327,39 @@ class DeviceVoiceEndpointTests(unittest.TestCase):
         src = pathlib.Path(self.w.__file__).read_text()
         self.assertIn('and not ident["remote"]', src)
 
+
+class AlwaysOnTests(unittest.TestCase):
+    def test_login_job_restarts_the_server_and_keeps_the_mac_awake(self):
+        import plistlib
+        root = pathlib.Path(__file__).parent.parent
+        raw = (root / "launchd" / "com.jhacvis.web.plist").read_text().replace("__JARVIS_HOME__", "/Users/x/jarvis")
+        d = plistlib.loads(raw.encode())
+        self.assertEqual(d["Label"], "com.jhacvis.web")
+        self.assertTrue(d["RunAtLoad"])                                  # starts at login
+        self.assertTrue(d["KeepAlive"])                                  # restarts if it ever stops
+        self.assertGreaterEqual(d["ThrottleInterval"], 5)                # a crash loop cannot spin the CPU
+        cmd = d["ProgramArguments"][-1]
+        self.assertIn("caffeinate", cmd)                                 # no idle sleep while it runs
+        self.assertIn("webui.py --no-open", cmd)                         # never pops a browser tab at login
+        self.assertIn("/opt/homebrew/bin", d["EnvironmentVariables"]["PATH"])   # ffmpeg for the Mac microphone
+        self.assertEqual(set(d["EnvironmentVariables"]), {"PATH"})        # keys come from ~/.zshenv, never from this file
+        import re
+        self.assertIsNone(re.search(r"[A-Za-z0-9_-]{32,}", raw))          # nothing that looks like a key or token
+
+    def test_installer_script_is_valid_and_offers_an_off_switch(self):
+        import subprocess
+        root = pathlib.Path(__file__).parent.parent
+        self.assertEqual(subprocess.run(["sh", "-n", str(root / "install_webui.sh")]).returncode, 0)
+        text = (root / "install_webui.sh").read_text()
+        for word in ("install)", "uninstall)", "status)", "bootout", "plutil -lint"):
+            self.assertIn(word, text)
+
+    def test_scheduled_job_count_ignores_the_web_job(self):
+        import webui
+        from unittest import mock
+        out = "-\t0\tcom.jhacvis.brief\n-\t0\tcom.jhacvis.watch\n123\t0\tcom.jhacvis.web\n-\t0\tcom.apple.other\n"
+        with mock.patch.object(webui, "_run", lambda *a: out if a and a[0] == "launchctl" else ""):
+            self.assertEqual(webui._sys()["jobs"], 2)
+
 if __name__ == "__main__":
     unittest.main()

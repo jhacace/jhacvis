@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (110 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (113 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -78,7 +78,7 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - **Remote limits:** remote sessions cannot use the Mac mic/speakers, cannot run push-to-talk, and outward-facing actions (send, post, delete...) can only be approved by a dialog on the Mac, never from the remote page.
 - **Setup (you do this):** (1) install Tailscale on the Mac, iPhone and iPad; sign in with your Google account on all three; on the Mac enable CLI integration and, in the Tailscale admin console, turn on HTTPS certificates (the first `tailscale serve` walks you through it). (2) Start the UI: `.venv/bin/python webui.py`. (3) `./tailscale_serve.sh on` and open the printed URL on your phone. (4) Approve the device on the Mac. `./tailscale_serve.sh off` turns it off.
 - **State:** Tailscale (free Personal plan, signed in with the admin Google account) is installed on the Mac and the iPhone; Serve is on (`./tailscale_serve.sh status` shows the private URL, `off` turns it off). Remote rules verified with simulated requests (no identity, unlisted login, wrong host, local without token all refused). **Not yet tried from a real phone:** the first sign-in, the Mac approval dialog, and the iPad (needs the app + same account). Never add a payment method: nothing here needs a paid plan.
-- **Not verified live:** the Host header Tailscale Serve forwards (docs don't say). If the page says "bad host", set `JHACVIS_TS_HOST` to the name shown by `./tailscale_serve.sh status`. The Mac must be awake with `webui.py` running; starting it at login is not built.
+- **Not verified live:** the Host header Tailscale Serve forwards (docs don't say). If the page says "bad host", set `JHACVIS_TS_HOST` to the name shown by `./tailscale_serve.sh status`. The Mac must be awake with the server running; the login job now starts it automatically.
 - **Phone/iPad layout:** tab bar, safe-area padding, 44 px touch targets, no iOS zoom-on-type, always-visible Stop. "This device" toggle in Overview shows what the browser allows (iOS Safari hides battery, memory and CPU load).
 
 ### Voice on iPhone and iPad (the device's own microphone and speaker)
@@ -102,6 +102,11 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 
 ### Layout (rebalanced 2026-12-05)
 - Mac with a mouse and a window 1100 px or wider: a four-column dashboard that fits the screen, equal tops and bottoms. **Every touch device (iPad in either direction, iPhone) and anything narrower than 1100 px gets one scrolling page with every panel visible**, no tabs: 1 column on a phone, 2 on an iPad upright, 3 on an iPad sideways; top bar and Talk bar pinned; quick actions are chips under the chat log. The layout is chosen in `<head>` (class `scroll`) from screen width and pointer type, so it cannot flash. Checked by measuring 6 dashboard sizes and 10 scrolling sizes including 320 px phones; sideways iPad forced via the class (desktop Chrome cannot fake touch).
+
+### Always on (installed 2026-12-05)
+- `./install_webui.sh` installs a login job (`com.jhacvis.web`): the web server starts at login, **restarts itself within seconds if it stops** (tested by killing it), and holds a sleep-prevention assertion (`caffeinate -is`) while it runs. `./install_webui.sh status` shows its state; `./install_webui.sh uninstall` removes it and the keep-awake with it. Logs: `logs/web.log`, `logs/web.err`. It reads `~/.zshenv` itself, so keys and settings load; it never opens a browser tab.
+- **Still needed for the phone to reach it:** the Mac awake and on power (a MacBook ALWAYS sleeps when the lid is closed, unless it is plugged in with an external display), Tailscale running (set Tailscale > Settings > Launch at login), and Wi-Fi or Ethernet. Turning the Mac off, sleeping it or unplugging the network ends access until it is back.
+- The Mac-microphone Talk button may need a one-time macOS microphone permission for the login job (a prompt appears the first time). Phones use their own microphone.
 
 ### Directions and Waze (built; free, no keys, no accounts)
 - **Directions panel:** type a place and see the streets to follow, turn by turn, with distance and time, starting from your location (asked only when you press Go) or from a place you type. Data: OpenStreetMap (Nominatim for places, the public OSRM router for the route), via `routing.py`, called by the server (your start and destination are sent to those services; cached, and rate-limited to their polite-use rules). **No live traffic**: times are free-flow estimates. "Follow me" highlights the next turn from your GPS. **Start in Waze** opens the Waze app on the device you are holding for live traffic, and Home / Work open your own saved Waze places.
