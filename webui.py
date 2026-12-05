@@ -133,10 +133,10 @@ class Hub:
                             if isinstance(b, jhacvis.TextBlock) and b.text.strip():
                                 said.append(b.text)
                                 self.emit({"type": "assistant", "text": b.text})
+                                if speak:  # start talking as each block arrives (queued, in order)
+                                    _speak(b.text)
                     elif isinstance(msg, jhacvis.ResultMessage) and msg.is_error:
                         self.emit({"type": "error", "text": f"Error: {msg.result}"})
-                if speak and said:
-                    await asyncio.to_thread(_speak, "\n".join(said))
             except Exception as e:  # noqa: BLE001 - surface to the UI, reset the client
                 self.emit({"type": "error", "text": f"{type(e).__name__}: {e}"})
                 client = None
@@ -202,7 +202,7 @@ class Hub:
 
 def _speak(text: str) -> None:
     import voice  # lazy: starts the speech worker thread
-    voice.speak(text)
+    voice.say_queued(text)  # worker thread fetches audio and plays in order; never blocks the UI
 
 
 hub = Hub()
