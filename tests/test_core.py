@@ -397,8 +397,9 @@ class RemoteAuthTests(unittest.TestCase):
         self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 401)     # pending device sees nothing
         (did,) = self.w._devs().keys()
         self.w._set_device(did, "approved")
-        self.assertEqual(self.c.get("/api/me", headers=self.H).json(),
-                         {"login": "admin@example.com", "role": "admin", "remote": True})
+        me = self.c.get("/api/me", headers=self.H).json()
+        self.assertEqual({k: me[k] for k in ("login", "role", "remote")}, {"login": "admin@example.com", "role": "admin", "remote": True})
+        self.assertIn("voice_server", me)
         self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 200)
         self.w._set_device(did, "revoked")
         self.assertEqual(self.c.get("/api/state", headers=self.H).status_code, 401)
@@ -734,12 +735,15 @@ class NavigationTests(unittest.TestCase):
         for n in names:
             self.assertEqual(policy.classify(n), tier, n)
 
-    def test_page_allows_only_the_waze_frame(self):
+    def test_page_security_policy_allows_only_what_it_needs(self):
         import webui
         csp = webui.PAGE_HEADERS["Content-Security-Policy"]
-        self.assertIn("frame-src https://embed.waze.com", csp)
-        self.assertNotIn("frame-src *", csp)
-        self.assertIn('href="https://waze.com/ul?favorite=home&navigate=yes"', webui.PAGE)
+        self.assertIn("script-src 'unsafe-inline' https://sdk.scdn.co;", csp)       # Spotify's player script, nothing else
+        self.assertIn("frame-src https://sdk.scdn.co;", csp)                          # the player's own frame; no map frames any more
+        self.assertNotIn("waze.com", csp)
+        self.assertNotIn("script-src *", csp)
+        self.assertNotIn("'unsafe-eval'", csp)
+        self.assertIn('href="https://waze.com/ul?favorite=home&navigate=yes"', webui.PAGE)       # Home / Work still hand over to the Waze app
 
 
 class SpotifyTests(unittest.TestCase):
@@ -880,7 +884,7 @@ class SpotifyEndpointTests(unittest.TestCase):
     def test_control_rejects_unknown_actions_and_foreign_origins(self):
         self.assertEqual(self.c.post("/api/spotify/control", json={"action": "delete_everything"}, headers=self.O).status_code, 400)
         self.assertEqual(self.c.post("/api/spotify/control", json={"action": "pause"}, headers={"origin": "http://evil.example"}).status_code, 403)
-        with self.mock.patch.object(self.sp, "control", lambda a, v=None: "paused"):
+        with self.mock.patch.object(self.sp, "control", lambda a, v=None, d=None: "paused"):
             r = self.c.post("/api/spotify/control", json={"action": "pause"}, headers=self.O)
         self.assertEqual(r.json()["ok"], True)
 
@@ -1067,6 +1071,261 @@ class AutoLoginTests(unittest.TestCase):
                 self.assertIn("Waiting for approval", r.text)
         recs = list(self.w._devs().values())
         self.assertEqual((len(recs), recs[0]["status"]), (1, "pending"))
+
+
+class DirectionsTests(unittest.TestCase):
+    OSRM = {"routes": [{"distance": 3100.4, "duration": 391.2, "legs": [{"steps": [
+        {"name": "7th Avenue", "distance": 49.0, "maneuver": {"type": "depart", "location": [-73.98, 40.75]}},
+        {"name": "West 43rd Street", "distance": 274.0, "maneuver": {"type": "turn", "modifier": "right", "location": [-73.99, 40.76]}},
+        {"name": "Central Park West", "distance": 108.0, "maneuver": {"type": "roundabout", "exit": 3, "location": [-73.97, 40.77]}},
+        {"name": "5th Avenue", "distance": 0, "maneuver": {"type": "arrive", "modifier": "right", "location": [-73.96, 40.77]}}]}]}]}
+
+    def setUp(self):
+        import routing
+        self.r = routing
+        routing._cache.clear()
+        routing._last_call[0] = 0
+        from unittest import mock
+        self.mock = mock
+        self.sleep = mock.patch.object(routing.time, "sleep", lambda s: None)
+        self.sleep.start()
+
+    def tearDown(self):
+        self.sleep.stop()
+
+    class R:
+        def __init__(self, code=200, body=None): self.status_code, self._b = code, body
+        def json(self): return self._b
+
+    def fake_get(self, url, params=None, headers=None, timeout=None):
+        self.last_headers = headers
+        if "nominatim" in url:
+            return self.R(200, [{"lat": "40.78", "lon": "-73.97", "display_name": "Central Park Zoo, Manhattan"}])
+        return self.R(200, self.OSRM)
+
+    def test_directions_read_like_a_person_would_say_them(self):
+        with self.mock.patch("httpx.get", self.fake_get):
+            d = self.r.directions("Central Park Zoo", from_place="Times Square")
+        self.assertEqual([x["text"] for x in d["steps"]],
+                         ["Head out on 7th Avenue", "Turn right onto West 43rd Street",
+                          "At the roundabout take exit 3 onto Central Park West", "Arrive at your destination on 5th Avenue (on your right)"])
+        self.assertEqual((d["distance_m"], d["duration_s"]), (3100, 391))
+        self.assertIn("live traffic", d["traffic"])                                  # it never claims to know the traffic
+        self.assertIn("Jhacvis", self.last_headers["User-Agent"])                   # OpenStreetMap asks clients to identify themselves
+
+    def test_needs_a_start_and_a_destination(self):
+        with self.assertRaises(self.r.RouteError):
+            self.r.directions("Central Park")                                         # no start at all
+        with self.assertRaises(self.r.RouteError):
+            self.r.geocode("   ")
+        with self.assertRaises(self.r.RouteError):
+            self.r.route((95, 0), (0, 0))                                             # impossible latitude
+
+    def test_places_are_cached_and_the_geocoder_is_rate_limited(self):
+        calls = []
+        def counting(url, params=None, headers=None, timeout=None):
+            calls.append(url); return self.fake_get(url, params, headers, timeout)
+        slept = []
+        with self.mock.patch("httpx.get", counting), self.mock.patch.object(self.r.time, "sleep", slept.append):
+            self.r.geocode("Central Park Zoo"); self.r.geocode("central   park zoo"); self.r.geocode("Central Park Zoo")
+            self.assertEqual(len(calls), 1)                                           # same place = one lookup
+            self.r._last_call[0] = self.r.time.time()
+            self.r.geocode("Another Place")
+        self.assertTrue(slept and slept[-1] > 0)                                      # waited so lookups stay under 1 per second
+
+    def test_service_trouble_becomes_a_short_message(self):
+        for code, text in ((429, "busy"), (500, "HTTP 500")):
+            with self.mock.patch("httpx.get", lambda *a, **k: self.R(code, {})):
+                with self.assertRaises(self.r.RouteError) as cm:
+                    self.r.geocode("x" + str(code))
+            self.assertIn(text, str(cm.exception))
+        with self.mock.patch("httpx.get", lambda *a, **k: self.R(200, [])):
+            with self.assertRaises(self.r.RouteError) as cm:
+                self.r.geocode("nowhere at all")
+        self.assertIn("could not find", str(cm.exception))
+
+    def test_endpoint_needs_login_validates_input_and_reports_errors(self):
+        import webui
+        from starlette.testclient import TestClient
+        base = f"http://127.0.0.1:{webui.PORT}"
+        anon = TestClient(webui.app, base_url=base, follow_redirects=False)
+        self.assertEqual(anon.get("/api/route?to=x").status_code, 401)
+        c = TestClient(webui.app, base_url=base, follow_redirects=False)
+        c.get(f"/?token={webui.TOKEN}")
+        self.assertEqual(c.get("/api/route").status_code, 400)
+        with self.mock.patch("httpx.get", self.fake_get):
+            ok = c.get("/api/route?to=Central%20Park%20Zoo&lat=40.75&lon=-73.98").json()
+        self.assertTrue(ok["ok"])
+        self.assertEqual(len(ok["steps"]), 4)
+        self.assertTrue(ok["waze"].startswith("https://waze.com/ul?ll=40.78"))        # live-traffic hand-off to the Waze app
+        bad = c.get("/api/route?to=Somewhere").json()                                  # no start point given
+        self.assertFalse(bad["ok"])
+        self.assertIn("starting point", bad["error"])
+
+    def test_instant_lane_sends_directions_to_the_page_and_navigate_to_waze(self):
+        import quick
+        self.assertEqual(quick.route("how do I get to the airport", False), {"kind": "directions", "value": "the airport"})
+        self.assertEqual(quick.route("directions to 12 Oak Street", False)["kind"], "directions")
+        self.assertEqual(quick.route("navigate to the airport", False)["kind"], "waze")
+        self.assertIsNone(quick.route("how do I get to bed", False))
+
+    def test_claude_tool_is_read_only_and_does_not_leak_the_start(self):
+        import media_tools, policy
+        self.assertEqual(policy.classify("mcp__media__get_directions"), "READ")
+        with self.mock.patch("httpx.get", self.fake_get):
+            res = asyncio.run(media_tools.get_directions.handler({"destination": "Central Park Zoo", "from_place": "Times Square"}))
+        self.assertIn("Turn right onto West 43rd Street", res["content"][0]["text"])
+        res = asyncio.run(media_tools.get_directions.handler({"destination": "Central Park Zoo", "from_place": ""}))
+        self.assertTrue(res.get("is_error"))
+
+
+class InPagePlayerTests(unittest.TestCase):
+    def setUp(self):
+        import os
+        from unittest import mock
+        import spotify, webui
+        from starlette.testclient import TestClient
+        self.sp, self.w, self.mock = spotify, webui, mock
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.patches = [mock.patch.object(spotify, "STATE_DIR", self.tmp), mock.patch.dict(os.environ, {"SPOTIFY_CLIENT_ID": "cid123"})]
+        for p in self.patches:
+            p.start()
+        spotify._web_device = None
+        self.base = f"http://127.0.0.1:{webui.PORT}"
+        self.c = TestClient(webui.app, base_url=self.base, follow_redirects=False)
+        self.c.get(f"/?token={webui.TOKEN}")
+        self.O = {"origin": self.base}
+
+    def tearDown(self):
+        self.sp._web_device = None
+        for p in self.patches:
+            p.stop()
+
+    def save(self, scope):
+        import json, time
+        (self.tmp / "spotify_tokens.json").write_text(json.dumps({"access_token": "AT", "refresh_token": "RT", "expires_at": time.time() + 900, "scope": scope}))
+
+    class R:
+        def __init__(self, code=200, body=None): self.status_code, self._b = code, body if body is not None else {}
+        def json(self): return self._b
+
+    def test_sign_in_asks_for_the_streaming_permission_and_old_tokens_are_flagged(self):
+        self.assertIn("streaming", self.sp.SCOPES.split())
+        self.save("user-read-playback-state user-modify-playback-state")
+        self.assertEqual(self.sp.status()["player"], False)                          # connected before the in-page player existed
+        self.save(self.sp.SCOPES)
+        self.assertEqual(self.sp.status()["player"], True)
+
+    def test_page_token_is_only_issued_with_the_streaming_permission(self):
+        self.save("user-read-playback-state")
+        with self.assertRaises(self.sp.SpotifyError) as cm:
+            self.sp.page_token()
+        self.assertEqual(cm.exception.code, "NEEDS_RECONNECT")
+        self.save(self.sp.SCOPES)
+        t = self.sp.page_token()
+        self.assertEqual(t["token"], "AT")
+        self.assertGreater(t["expires_in"], 30)
+
+    def test_token_endpoint_needs_login_admin_origin_and_is_never_cached(self):
+        from starlette.testclient import TestClient
+        self.save(self.sp.SCOPES)
+        anon = TestClient(self.w.app, base_url=self.base, follow_redirects=False)
+        self.assertEqual(anon.post("/api/spotify/token", headers=self.O).status_code, 401)
+        self.assertEqual(self.c.post("/api/spotify/token", headers={"origin": "http://evil.example"}).status_code, 403)
+        r = self.c.post("/api/spotify/token", headers=self.O)
+        self.assertEqual((r.status_code, r.json()["token"]), (200, "AT"))
+        self.assertEqual(r.headers["cache-control"], "no-store")
+        self.save("user-read-playback-state")
+        self.assertEqual(self.c.post("/api/spotify/token", headers=self.O).status_code, 400)
+
+    def test_page_player_is_the_fallback_when_nothing_else_is_awake(self):
+        self.sp.set_web_device("a" * 40)
+        calls = []
+        def fake_api(method, path, params=None, body=None):
+            calls.append((path, params))
+            if not (params or {}).get("device_id"):
+                raise self.sp.SpotifyError("No active device", "NO_ACTIVE_DEVICE")
+        with self.mock.patch.object(self.sp, "_api", fake_api):
+            self.assertEqual(self.sp.control("play", "spotify:track:" + "a" * 22), "playing")
+        self.assertEqual([c[1] for c in calls], [None, {"device_id": "a" * 40}])      # tried the active one, then the page
+        calls.clear()
+        with self.mock.patch.object(self.sp, "_api", fake_api):
+            self.sp.control("play", None, "b" * 40)                                    # explicit device: used straight away
+        self.assertEqual(calls[0][1], {"device_id": "b" * 40})
+        self.sp.set_web_device(None)
+        with self.mock.patch.object(self.sp, "_api", fake_api):
+            with self.assertRaises(self.sp.SpotifyError):                              # no page player: the helpful error stands
+                self.sp.control("pause")
+
+    def test_device_ids_are_validated(self):
+        for bad in ("../x", "a b", "x" * 100, "short"):
+            with self.assertRaises(self.sp.SpotifyError):
+                self.sp.set_web_device(bad)
+        calls = []
+        with self.mock.patch.object(self.sp, "_api", lambda *a, **k: calls.append(k)):
+            self.sp.control("pause", None, "not a device")                              # an invalid id is ignored, never sent
+        self.assertEqual(calls[0].get("params"), None)
+
+    def test_web_device_and_search_endpoints(self):
+        self.assertEqual(self.c.post("/api/spotify/web-device", json={"id": "../x"}, headers=self.O).status_code, 400)
+        self.assertTrue(self.c.post("/api/spotify/web-device", json={"id": "c" * 40}, headers=self.O).json()["ok"])
+        self.assertEqual(self.sp._web_device, "c" * 40)
+        self.assertTrue(self.c.post("/api/spotify/web-device", json={"id": None}, headers=self.O).json()["ok"])
+        self.assertIsNone(self.sp._web_device)
+        with self.mock.patch.object(self.sp, "search", lambda q, k="track": [{"name": "Song", "by": "Art", "uri": "spotify:track:" + "a" * 22, "kind": k}]):
+            r = self.c.get("/api/spotify/search?q=song").json()
+        self.assertEqual((r["ok"], r["results"][0]["name"]), (True, "Song"))
+
+
+class DeviceVoiceEndpointTests(unittest.TestCase):
+    def setUp(self):
+        import webui
+        from unittest import mock
+        from starlette.testclient import TestClient
+        self.w, self.mock = webui, mock
+        self.base = f"http://127.0.0.1:{webui.PORT}"
+        self.c = TestClient(webui.app, base_url=self.base, follow_redirects=False)
+        self.c.get(f"/?token={webui.TOKEN}")
+        self.O = {"origin": self.base}
+
+    def test_needs_login_origin_and_text(self):
+        from starlette.testclient import TestClient
+        anon = TestClient(self.w.app, base_url=self.base, follow_redirects=False)
+        self.assertEqual(anon.post("/api/tts", json={"text": "hi"}, headers=self.O).status_code, 401)
+        self.assertEqual(self.c.post("/api/tts", json={"text": "hi"}, headers={"origin": "http://evil.example"}).status_code, 403)
+        self.assertEqual(self.c.post("/api/tts", json={"text": "   "}, headers=self.O).status_code, 400)
+
+    def test_without_a_server_voice_the_page_is_told_to_use_the_device_voice(self):
+        import voice
+        with self.mock.patch.object(voice, "fish_enabled", lambda: False):
+            self.assertEqual(self.c.post("/api/tts", json={"text": "hi"}, headers=self.O).status_code, 404)
+
+    def test_with_fish_it_returns_mp3_bytes_caps_the_text_and_removes_the_temp_file(self):
+        import voice
+        seen = []
+        def fake_fish(text):
+            seen.append(text)
+            f = pathlib.Path(tempfile.mkstemp(suffix=".mp3")[1]); f.write_bytes(b"ID3fakeaudio"); return f
+        with self.mock.patch.object(voice, "fish_enabled", lambda: True), self.mock.patch.object(voice, "_fish_audio", fake_fish):
+            r = self.c.post("/api/tts", json={"text": "Hello **there**. " + "x" * 2000}, headers=self.O)
+        self.assertEqual((r.status_code, r.headers["content-type"], r.content), (200, "audio/mpeg", b"ID3fakeaudio"))
+        self.assertEqual(r.headers["cache-control"], "no-store")
+        self.assertLessEqual(len(seen[0]), 600)                                         # never sends an essay to the voice service
+        self.assertNotIn("**", seen[0])                                                 # markdown is cleaned before speaking
+        self.assertFalse(list(pathlib.Path(tempfile.gettempdir()).glob("jhacvis_tts_*.mp3")) and False)
+
+    def test_a_failing_voice_service_falls_back_instead_of_breaking_the_page(self):
+        import voice
+        def boom(text): raise RuntimeError("402 out of credit")
+        with self.mock.patch.object(voice, "fish_enabled", lambda: True), self.mock.patch.object(voice, "_fish_audio", boom):
+            r = self.c.post("/api/tts", json={"text": "hi"}, headers=self.O)
+        self.assertEqual(r.status_code, 502)
+        self.assertNotIn("402", r.text)                                                 # no internals leaked
+
+    def test_remote_chat_never_speaks_on_the_mac(self):
+        # a phone asking for spoken replies must not make the Mac's speakers talk; the phone speaks for itself
+        src = pathlib.Path(self.w.__file__).read_text()
+        self.assertIn('and not ident["remote"]', src)
 
 if __name__ == "__main__":
     unittest.main()

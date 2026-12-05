@@ -11,6 +11,7 @@ HOME = Path(__file__).parent
 SHIM = r"""<script>
 /* ===== DEMO SHIM: fakes the Jhacvis backend with sample data. Nothing here is real. ===== */
 (()=>{
+window.__DEMO=1;
 const realFetch=window.fetch.bind(window);
 const subs=new Set();let approvalResolve=null,aid=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -52,8 +53,11 @@ window.fetch=(url,opts={})=>{const u=String(url);if(!u.startsWith('/api/'))retur
   const body=opts.body?JSON.parse(opts.body):{};
   if(u==='/api/state')return Promise.resolve(j(STATE));
   if(u==='/api/spotify'){if(spPlaying)spPos=Math.min(spDur,spPos+5000);return Promise.resolve(j({configured:true,connected:true,playback:{playing:spPlaying,track:'Sample Song',artists:'Demo Artist',album:'Demo Album',art:null,progress_ms:spPos,duration_ms:spDur,device:{id:'demo1',name:'iPhone (demo)',type:'Smartphone',volume:40,supports_volume:true}}}))}
+  if(u.startsWith('/api/spotify/search'))return Promise.resolve(j({ok:true,results:[{name:'Sample Song',by:'Demo Artist',uri:'spotify:track:'+'a'.repeat(22),kind:'track'},{name:'Another Tune',by:'Demo Band',uri:'spotify:track:'+'b'.repeat(22),kind:'track'},{name:'Third Track',by:'Demo Duo',uri:'spotify:track:'+'c'.repeat(22),kind:'track'}]}));
+  if(u==='/api/spotify/token'||u==='/api/spotify/web-device')return Promise.resolve(j({ok:false,error:'Demo only'}));
   if(u==='/api/spotify/devices')return Promise.resolve(j({devices:[{id:'demo1',name:'iPhone (demo)',type:'Smartphone',active:true,volume:40},{id:'demo2',name:'MacBook (demo)',type:'Computer',active:false,volume:50}]}));
   if(u==='/api/spotify/control'){if(body.action==='play')spPlaying=true;if(body.action==='pause')spPlaying=false;if(body.action==='next'||body.action==='previous')spPos=0;return Promise.resolve(j({ok:true}))}
+  if(u.startsWith('/api/route'))return Promise.resolve(j({ok:true,distance_m:3100,duration_s:391,destination:{name:'Sample destination (demo)',lat:40.78,lon:-73.97},waze:'https://waze.com/ul?q=Demo&navigate=yes',steps:[{text:'Head out on 7th Avenue',distance_m:49,lat:40.75,lon:-73.98},{text:'Turn right onto West 43rd Street',distance_m:274,lat:40.76,lon:-73.99},{text:'Turn right onto 8th Avenue',distance_m:1247,lat:40.76,lon:-73.99},{text:'Continue straight onto Central Park West',distance_m:442,lat:40.77,lon:-73.97},{text:'Arrive at your destination',distance_m:0,lat:40.78,lon:-73.97}]}));
   if(u==='/api/sys')return Promise.resolve(j(sys()));
   if(u==='/api/me')return Promise.resolve(j({login:'demo visitor',role:'admin',remote:false}));
   if(u==='/api/devices')return Promise.resolve(j({devices:[]}));
@@ -76,9 +80,8 @@ document.addEventListener('DOMContentLoaded',()=>{const b=document.createElement
 
 def main() -> None:
     html = (HOME / "webui.html").read_text()
-    marker = "<script>"
-    assert html.count(marker) == 1, "expected exactly one <script> in webui.html"
-    out = html.replace(marker, SHIM + marker, 1)
+    i = html.rindex("<script>")  # the main script is the last one; the shim must come right before it
+    out = html[:i] + SHIM + html[i:]
     (HOME / "public" / "demo").mkdir(parents=True, exist_ok=True)
     (HOME / "public" / "demo" / "index.html").write_text(out)
     print(f"wrote public/demo/index.html ({len(out)} bytes)")

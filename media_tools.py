@@ -11,6 +11,7 @@ from urllib.parse import quote
 
 from claude_agent_sdk import create_sdk_mcp_server, tool
 
+import routing
 import spotify
 
 WAZE = "https://waze.com/ul"
@@ -63,6 +64,23 @@ async def get_waze_favorite_link(args: dict) -> dict:
         return _ok(waze_favorite_link(args.get("place", "")))
     except ValueError as e:
         return _err(str(e))
+
+
+@tool("get_directions",
+      "Street-by-street driving directions from one place to another, from OpenStreetMap data. Give BOTH from_place and "
+      "destination as place names or addresses. The time is a free-flow estimate with NO live traffic. Summarise the main "
+      "roads plus total distance and time; for live traffic offer the Waze link from get_waze_link. The user's own screen "
+      "also has a Directions panel that starts from their location.",
+      {"destination": str, "from_place": str})
+async def get_directions(args: dict) -> dict:
+    try:
+        d = await asyncio.to_thread(routing.directions, args.get("destination", ""), None, args.get("from_place") or None)
+    except routing.RouteError as e:
+        return _err(str(e))
+    return _ok(json.dumps({"to": d["destination"]["name"], "km": round(d["distance_m"] / 1000, 1),
+                           "minutes": round(d["duration_s"] / 60), "traffic": d["traffic"],
+                           "steps": [f"{s['text']} ({s['distance_m']} m)" for s in d["steps"][:25]],
+                           "more_steps": d["truncated"] or len(d["steps"]) > 25}, ensure_ascii=False))
 
 
 # ---------------------------------------------------------------- Spotify (remote control of the active device)
@@ -132,6 +150,6 @@ async def control_spotify_transfer(args: dict) -> dict:
 
 server = create_sdk_mcp_server(
     name="media", version="1.0.0",
-    tools=[get_waze_link, get_waze_favorite_link, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
+    tools=[get_waze_link, get_waze_favorite_link, get_directions, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
            control_spotify_play, control_spotify_pause, control_spotify_next, control_spotify_previous,
            control_spotify_volume, control_spotify_transfer])

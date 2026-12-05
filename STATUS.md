@@ -1,7 +1,7 @@
 # Jhacvis: status and next steps
 
 Last updated: 2026-12-05. Open this folder in VS Code: `code ~/jarvis`.
-Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (92 pass).
+Tests: `.venv/bin/python -m unittest discover -s tests -t . -v` (110 pass).
 
 ## Setup
 - Python venv: `~/jarvis/.venv` (Python 3.14). Run things with `.venv/bin/python`.
@@ -81,6 +81,11 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - **Not verified live:** the Host header Tailscale Serve forwards (docs don't say). If the page says "bad host", set `JHACVIS_TS_HOST` to the name shown by `./tailscale_serve.sh status`. The Mac must be awake with `webui.py` running; starting it at login is not built.
 - **Phone/iPad layout:** tab bar, safe-area padding, 44 px touch targets, no iOS zoom-on-type, always-visible Stop. "This device" toggle in Overview shows what the browser allows (iOS Safari hides battery, memory and CPU load).
 
+### Voice on iPhone and iPad (the device's own microphone and speaker)
+- **Talk button on every device.** On the Mac it uses the Mac's microphone and speakers as before. On an iPhone/iPad it uses the browser's built-in speech recognition (live captions while you speak; the audio goes to Apple's or Google's recognizer, not to Jhacvis), then sends the sentence. The reply is read aloud on that device, sentence by sentence as it is written: with your Fish voice if it is set up (the Mac fetches the audio, `/api/tts`, admin only), otherwise with the device's own voice (it prefers a British male voice like Daniel). Replies to something you SPOKE are read aloud even if the speaker switch is off; the switch controls typed questions.
+- **If it is silent:** check the side switch and volume; iPhone needs Settings > General > Keyboard > Enable Dictation for speech recognition; the first tap on the page unlocks audio. Not verified on real devices.
+- The Mac's speakers never talk because of a phone's request.
+
 ### Realtime-feeling voice (built; speech paths tested by unit tests and live text streaming, not yet by ear)
 - **Faster end of speech:** an utterance ends after 0.6 s of quiet (was 0.9). `JHACVIS_HANG` to tune.
 - **Live captions:** while you talk, a caption of what you have said so far appears (web UI Talk button and hands-free terminal), using local Whisper about once a second. `JHACVIS_PARTIALS=off` disables it.
@@ -96,12 +101,17 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 - Uses Google's newer Interactions API (`/v1beta/interactions`); Google changes this API often, so if the backup starts failing check `fallback.py` first.
 
 ### Layout (rebalanced 2026-12-05)
-- Four columns (system + brief | orb + core | chat console + operations + approvals | Spotify + Waze + Emergency) with equal tops and bottoms from 1100 px wide up (iPad landscape and bigger), the whole page fitting the screen. Below 1100 px (iPad held upright, iPhone) the page becomes ONE scrolling page with every panel visible and nothing hidden behind tabs: two columns on iPad, one on iPhone, in the order chat, Spotify, Waze, core, status/brief, memory, activity. The top bar and the Talk bar stay pinned. Quick actions are chips under the chat log. Checked by measuring 6 dashboard sizes and 9 scrolling sizes (3 iPhones, a sideways iPhone, 4 iPads, the 1099 px edge); not yet looked at on the real devices.
+- Mac with a mouse and a window 1100 px or wider: a four-column dashboard that fits the screen, equal tops and bottoms. **Every touch device (iPad in either direction, iPhone) and anything narrower than 1100 px gets one scrolling page with every panel visible**, no tabs: 1 column on a phone, 2 on an iPad upright, 3 on an iPad sideways; top bar and Talk bar pinned; quick actions are chips under the chat log. The layout is chosen in `<head>` (class `scroll`) from screen width and pointer type, so it cannot flash. Checked by measuring 6 dashboard sizes and 10 scrolling sizes including 320 px phones; sideways iPad forced via the class (desktop Chrome cannot fake touch).
 
-### Waze (built; free, no accounts)
-- **What exists:** a "Traffic · Waze" panel with Waze's official live-traffic map (embedded; centered on your location only after you tap "My location", rounded to ~100 m, remembered in your browser only), Home / Work buttons, and a "Navigate to…" box. They open the **Waze app installed on whichever device you are using** (phone/iPad). In chat, Jhacvis answers direction requests with a tap-to-navigate link (`media_tools.py`, read-only, no approval needed). Only Waze links are made clickable; everything else stays plain text.
-- **What is not possible (checked in Waze's docs, Dec 2026):** no public API for traffic, ETAs or navigation state (the partner SDK is closed and past end of support), nothing can control the Waze app, and its screen can't be mirrored into a web page (iOS Safari can't capture screens either). Jhacvis cannot answer "how long is my drive" from Waze.
-- Sends your rounded location to embed.waze.com when you use "My location". Waze asks that its map not be mixed with other maps' branding; it is shown alone.
+### Directions and Waze (built; free, no keys, no accounts)
+- **Directions panel:** type a place and see the streets to follow, turn by turn, with distance and time, starting from your location (asked only when you press Go) or from a place you type. Data: OpenStreetMap (Nominatim for places, the public OSRM router for the route), via `routing.py`, called by the server (your start and destination are sent to those services; cached, and rate-limited to their polite-use rules). **No live traffic**: times are free-flow estimates. "Follow me" highlights the next turn from your GPS. **Start in Waze** opens the Waze app on the device you are holding for live traffic, and Home / Work open your own saved Waze places.
+- **Chat and voice:** "directions to X" or "how do I get to X" opens the Directions panel (instant, no AI); "navigate to X" hands over to Waze; Claude's `get_directions` tool answers "from A to B" questions (read-only).
+- **Why no Waze map or route data:** Waze has no public API for traffic, ETAs or routes, and nothing can control or mirror the app. The embedded Waze map was removed: it was small, and on a phone it captured swipes so the page would not scroll.
+
+### Spotify inside Jhacvis (in-page player, search)
+- **Standalone:** the Spotify card can make the page itself a Spotify device ("Jhacvis · iPad", via Spotify's Web Playback SDK, needs Premium) so music plays from Jhacvis with no other Spotify app open. Tap **Play music in this page** once (the tap is what lets an iPhone/iPad make sound), then use the search box (a ▶ plays a result) or ask in chat/voice: "play X" uses the page's player whenever no other app is awake. Needs one extra permission (`streaming`): if the card says so, press **Connect again** once on the Mac.
+- **Not verified on real devices:** iOS Safari's support for Spotify's player; audio may pause when the screen locks or Safari goes to the background. If the browser refuses, the card says so and the Open Spotify button still works.
+- The page asks the server for a short-lived playback token (`/api/spotify/token`, admin only, never cached). Allowed in the page's security policy: Spotify's player script and frame only.
 
 ### Spotify on iPhone and iPad
 - Spotify only lists apps that are **open and awake** (Spotify Connect). Connected-but-idle used to look like "not detected". The card now says so, offers **Open Spotify** (opens the installed app on the device you are holding) and **Check again**, refreshes the moment you come back to the page, lists your other devices with **Play here** (marking the one that probably is this device), and shows the playing device in the card header.

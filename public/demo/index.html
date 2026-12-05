@@ -6,6 +6,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Jhacvis">
 <title>Jhacvis</title>
+<script>(function(){var m=matchMedia('(max-width:1099px),(pointer:coarse)'),f=function(){document.documentElement.classList.toggle('scroll',m.matches)};f();if(m.addEventListener)m.addEventListener('change',f);else m.addListener(f)})()</script>
 <style>
 :root{
   --bg:#010610;--glass:rgba(4,16,34,.78);--glass2:rgba(8,26,52,.82);
@@ -46,14 +47,20 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .sdev{display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--line);font-size:12.5px}.sdev:last-of-type{border:0}
 .sdev .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sdev .nm small{display:block;color:var(--mute);font-size:10.5px}
 .sdev .btn{flex:none;padding:6px 12px;min-height:40px}.sdev .on{color:var(--ok);font:700 10px var(--mono);letter-spacing:.1em}
+.sform{display:flex;gap:6px;margin-top:10px}.sform input{flex:1;min-width:0;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:7px 8px;font:16px var(--sans);outline:0}.sform .btn{flex:none;min-height:40px}
+.sres{margin-top:4px}.sres .sdev .btn{min-width:44px}
 .shelp{font-size:12px;color:#a9c4de;margin:6px 0}.srow{display:flex;gap:8px;margin-top:8px}.srow .btn{flex:1;min-height:44px}
 .qa{display:flex;gap:6px;overflow-x:auto;padding:6px 10px 2px;scrollbar-width:none}.qa::-webkit-scrollbar{display:none}
 .qchip{flex:none;border:1px solid var(--b);background:rgba(20,80,170,.22);color:var(--text);border-radius:999px;padding:6px 12px;font:600 10px var(--mono);letter-spacing:.07em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .qchip:hover{border-color:var(--b2);box-shadow:0 0 12px rgba(55,150,255,.45)}
 .col{min-height:0}#right{overflow-y:auto;scrollbar-width:thin}#right>.panel{flex-shrink:0}#right>#wazep{flex-shrink:1}
 .emg .pb{padding:8px 12px 10px}.emg .stop{padding:11px}
-.wzmap{height:150px;border:1px solid var(--line);border-radius:9px;overflow:hidden;display:grid;place-items:center;text-align:center;padding:0;font-size:12px;color:var(--mute);flex:1;min-height:120px}
-.wzmap iframe{width:100%;height:100%;border:0;display:block}.wzmap span{padding:8px}
+.dres{min-height:48px}.dsum{font-size:13px}.dsum b{color:var(--cy2)}.dsum span{color:var(--mute);font-size:11px}
+.dto{font-size:12px;color:#a9c4de;margin:2px 0 6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.dnext{margin:8px 0;padding:10px 12px;border:1px solid var(--b2);border-radius:10px;background:rgba(40,130,255,.18);font-size:15px}.dnext span{color:var(--cy2);font-size:13px}
+.dsteps{margin:8px 0 0;padding-left:22px;font-size:12.5px}.dsteps li{padding:6px 4px;border-bottom:1px solid var(--line)}.dsteps li:last-child{border:0}.dsteps li em{display:block;font-style:normal;color:var(--mute);font-size:11px}.dsteps li.on{color:#fff;background:rgba(55,150,255,.16);border-radius:6px}
+.dattr{font-size:10.5px;color:var(--mute);margin-top:8px}
+#wzq,#wzfrom{flex:1;min-width:0;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:7px 8px;font:16px var(--sans);outline:0}
 .wzrow{display:flex;gap:6px}.wzrow .btn,.wzrow input{min-width:0}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
 #wzq{flex:1;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:7px 8px;font:16px var(--sans);outline:0}
@@ -170,41 +177,48 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 .stop2{border:1px solid #ff7a88;background:linear-gradient(180deg,#e0243a,#a8101f);color:#fff;font:800 11px var(--mono);letter-spacing:.12em;border-radius:9px;padding:9px 14px;cursor:pointer;text-transform:uppercase;box-shadow:0 0 14px rgba(255,60,80,.5)}
 .card{max-height:90vh;max-height:90dvh;overflow:auto}
 /* iPad landscape / small laptops: tighten columns, move Emergency stop into the top bar */
-@media(max-width:1300px){#app{grid-template-columns:240px minmax(0,1fr) 320px 220px}}
-@media(max-width:1180px){#app{grid-template-columns:205px minmax(0,1fr) 285px 205px}.logo span,.date,#cs{display:none}nav button{padding:8px 12px}}
-/* tablets and phones (under 1100px): ONE scrolling page, every panel visible, nothing hidden behind tabs.
-   iPad: two columns. iPhone: one column. The top bar and the Talk bar stay pinned. */
-@media(max-width:1099px){
-  html,body{height:auto;min-height:100%}
-  body{overflow-x:hidden;overflow-y:auto}
-  #app{height:auto;min-height:100vh;min-height:100dvh;align-items:start;gap:12px;
-       grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;
-       grid-template-areas:"top top" "mid right" "center left" "vmem vaud" "bot bot";
-       padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
-  #v-mem{grid-area:vmem}#v-aud{grid-area:vaud}
-  #app[data-t] .col{display:flex}.view{display:flex!important}
-  #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;padding:6px 10px;gap:8px}
-  .date,nav,.logo span,.who,.signout,#cs{display:none}.logo b{font-size:14px;letter-spacing:.2em}.logo .mk{width:30px;height:30px}
-  #stop2{display:block;margin-left:auto}.sysok{padding:4px 9px}.sysok small{display:none}
-  #left,#center,#mid,#right{min-height:0}
-  #left .panel,#center .panel,#mid .panel,#right .panel,.view{flex:none!important;min-height:0}
-  .pb{overflow:visible}#brief{max-height:340px;overflow:auto}#v-mem .pb,#v-aud .pb{max-height:360px;overflow:auto}
-  #log{flex:none;height:min(58vh,520px);min-height:240px}
-  #stage{height:340px;min-height:0}
-  #core{height:auto;padding:10px 14px}#wave{height:48px}
-  .wzmap{height:300px;flex:none}#wazep{min-height:0!important}
-  #q{font-size:16px;padding:9px 11px}
-  #bot{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:30;padding:6px 10px;gap:8px;flex-wrap:nowrap}
-  #bot .os,.tg[title]{display:none}#talk{height:46px;font-size:13px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}.tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
-  .qchip{padding:10px 14px;min-height:40px}.btn,#right .btn,#right a.btn,#wzq{min-height:44px}.svol input{height:44px}.sctl button{width:44px;height:44px}.sctl button.big{width:52px;height:52px}
-}
-/* phones: a single column, the panels in the order you reach for them */
-@media(max-width:699px){
-  #app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "mid" "right" "center" "left" "vmem" "vaud" "bot"}
-  .mk2,#states{display:none}#core h2{font-size:13px}#stage{height:300px}#log{height:min(52vh,460px)}
-}
+@media(max-width:1300px){html:not(.scroll) #app{grid-template-columns:240px minmax(0,1fr) 320px 220px}}
+@media(max-width:1180px){html:not(.scroll) #app{grid-template-columns:205px minmax(0,1fr) 285px 205px}.logo span,.date,#cs{display:none}nav button{padding:8px 12px}}
+/* touch devices and anything narrower than 1100px: ONE scrolling page, every panel visible, nothing hidden behind tabs.
+   The 'scroll' class is set in <head> from the screen size and pointer type. iPad upright: 2 columns. iPhone: 1. iPad sideways: 3. */
+html.scroll html,html.scroll body{height:auto;min-height:100%}
+html.scroll body{overflow:visible}
+html.scroll #app{height:auto;min-height:100vh;min-height:100dvh;align-items:start;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:none;grid-auto-rows:auto;grid-template-areas:"top top" "mid right" "center left" "vmem vaud" "bot bot";padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+html.scroll #v-mem{grid-area:vmem}
+html.scroll #v-aud{grid-area:vaud}
+html.scroll #app[data-t] .col{display:flex}
+html.scroll .view{display:flex!important}
+html.scroll #top{position:sticky;top:env(safe-area-inset-top,0px);z-index:30;padding:6px 10px;gap:8px}
+html.scroll .date,html.scroll nav,html.scroll .logo span,html.scroll .who,html.scroll .signout,html.scroll #cs{display:none}
+html.scroll .logo b{font-size:14px;letter-spacing:.2em}
+html.scroll .logo .mk{width:30px;height:30px}
+html.scroll #stop2{display:block;margin-left:auto}
+html.scroll .sysok{padding:4px 9px}
+html.scroll .sysok small{display:none}
+html.scroll #left,html.scroll #center,html.scroll #mid,html.scroll #right{min-height:0;overflow:visible}
+html.scroll #left .panel,html.scroll #center .panel,html.scroll #mid .panel,html.scroll #right .panel,html.scroll .view{flex:none!important;min-height:0}
+html.scroll .pb,html.scroll #brief,html.scroll #v-mem .pb,html.scroll #v-aud .pb{overflow:visible;max-height:none}
+html.scroll #log{flex:none;height:min(46vh,420px);min-height:220px}
+html.scroll #stage{height:340px;min-height:0}
+html.scroll #core{height:auto;padding:10px 14px}
+html.scroll #wave{height:48px}
+html.scroll #wazep{min-height:0!important}
+html.scroll #q{font-size:16px;padding:9px 11px}
+html.scroll #bot{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:30;padding:6px 10px;gap:8px;flex-wrap:nowrap}
+html.scroll #bot .os,html.scroll .tg[title]{display:none}
+html.scroll #talk{height:46px;font-size:13px;letter-spacing:.1em;max-width:none;margin:0;min-width:0;white-space:nowrap;padding:0 10px}
+html.scroll .tg{font-size:9px;flex:none;max-width:84px;line-height:1.2}
+html.scroll .qchip{padding:10px 14px;min-height:40px}
+html.scroll .btn,html.scroll #right .btn,html.scroll #right a.btn,html.scroll #wzq,html.scroll #wzfrom{min-height:44px}
+html.scroll .svol input{height:44px}
+html.scroll .sctl button{width:44px;height:44px}
+html.scroll .sctl button.big{width:52px;height:52px}
+@media(min-width:1100px){html.scroll #app{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-areas:"top top top" "mid center right" "left vmem vaud" "bot bot bot"}}
+@media(max-width:699px){html.scroll #app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "mid" "right" "center" "left" "vmem" "vaud" "bot"}
+  html.scroll .mk2,html.scroll #states{display:none}html.scroll #core h2{font-size:13px}html.scroll #stage{height:300px}html.scroll #log{height:min(46vh,380px)}}
 @media(max-width:1300px){#send{width:42px;height:42px}}
-@media(max-width:430px){#top{gap:6px;padding:6px 8px}.logo{gap:7px}.logo b{letter-spacing:.08em;font-size:13px}.sysok{padding:4px 7px;gap:6px}#sysst{display:block;max-width:82px;white-space:normal;line-height:1.15}#stop2{padding:9px 10px}}
+@media(max-width:430px){html.scroll #top{gap:6px;padding:6px 8px}html.scroll .logo{gap:7px}html.scroll .logo b{letter-spacing:.08em;font-size:13px}html.scroll .sysok{padding:4px 7px;gap:6px}html.scroll #sysst{display:block;max-width:82px;white-space:normal;line-height:1.15}html.scroll #stop2{padding:9px 10px}}
+@media(max-width:350px){html.scroll #sysst{display:none}html.scroll .sysok{padding:6px 8px}html.scroll .logo b{letter-spacing:.04em;font-size:12px}html.scroll #stop2{padding:8px 8px}html.scroll #top{gap:4px;padding:6px 6px}}
 /* touch devices: comfortable targets, no hover-only affordances */
 @media(pointer:coarse){.qchip{padding:10px 14px}.sctl button{width:44px;height:44px}.sctl button.big{width:52px;height:52px}.act{padding:14px 12px}.btn{min-height:44px}#send{width:44px;height:44px}.vc{padding:11px 0}nav button{min-height:40px}.stop{padding:16px}.stop2{padding:11px 14px}.tg{min-height:44px}#q{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -256,11 +270,12 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
   </div>
 
   <div class="col" id="right">
-    <div class="panel" style="flex:none"><div class="ph"><i>♪</i>Spotify<small id="spstat"></small></div><div class="pb" id="spb"><div class="mute">Loading…</div></div></div>
-    <div class="panel" id="wazep" style="flex:1 1 0;min-height:280px"><div class="ph"><i>◎</i>Traffic · Waze<small>live map</small></div><div class="pb" style="display:flex;flex-direction:column;gap:7px">
-      <div class="wzmap" id="wzmap"><span>Tap "Near me" to see live traffic around you.</span></div>
-      <div class="wzrow"><button class="btn" id="wzloc" type="button" title="Show traffic near my location" aria-label="Show traffic near my location">Near me</button><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=home&navigate=yes" aria-label="Navigate home in Waze">Home</a><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=work&navigate=yes" aria-label="Navigate to work in Waze">Work</a></div>
-      <form class="wzrow" id="wzform"><input id="wzq" maxlength="200" placeholder="Navigate to…" aria-label="Destination"><button class="btn" type="submit" style="flex:none">Go</button></form></div></div>
+    <div class="panel" style="flex:none"><div class="ph"><i>♪</i>Spotify<small id="spstat"></small></div><div class="pb"><div id="spb"><div class="mute">Loading…</div></div><div id="spx" style="display:none"></div></div></div>
+    <div class="panel" id="wazep" style="flex:1 1 0;min-height:300px"><div class="ph"><i>➤</i>Directions<small>no live traffic</small></div><div class="pb" style="display:flex;flex-direction:column;gap:8px">
+      <form id="wzform" style="display:flex;flex-direction:column;gap:6px"><div class="wzrow"><input id="wzq" maxlength="120" placeholder="Where to? (address or place)" aria-label="Destination"><button class="btn" type="submit" style="flex:none">Go</button></div>
+        <input id="wzfrom" maxlength="120" placeholder="From (empty = my location)" aria-label="Starting point (optional)"></form>
+      <div class="wzrow"><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=home&navigate=yes" aria-label="Navigate home in Waze">Home in Waze</a><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=work&navigate=yes" aria-label="Navigate to work in Waze">Work in Waze</a></div>
+      <div class="dres" id="dres"><div class="mute">Type a place to see the streets to follow, turn by turn. For live traffic, open it in Waze.</div></div></div></div>
     <div class="panel emg" style="flex:none"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">⏻ Emergency stop</button></div></div>
   </div>
 
@@ -280,6 +295,7 @@ nav button.on{border-color:var(--b2);background:linear-gradient(180deg,rgba(40,1
 <script>
 /* ===== DEMO SHIM: fakes the Jhacvis backend with sample data. Nothing here is real. ===== */
 (()=>{
+window.__DEMO=1;
 const realFetch=window.fetch.bind(window);
 const subs=new Set();let approvalResolve=null,aid=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -321,8 +337,11 @@ window.fetch=(url,opts={})=>{const u=String(url);if(!u.startsWith('/api/'))retur
   const body=opts.body?JSON.parse(opts.body):{};
   if(u==='/api/state')return Promise.resolve(j(STATE));
   if(u==='/api/spotify'){if(spPlaying)spPos=Math.min(spDur,spPos+5000);return Promise.resolve(j({configured:true,connected:true,playback:{playing:spPlaying,track:'Sample Song',artists:'Demo Artist',album:'Demo Album',art:null,progress_ms:spPos,duration_ms:spDur,device:{id:'demo1',name:'iPhone (demo)',type:'Smartphone',volume:40,supports_volume:true}}}))}
+  if(u.startsWith('/api/spotify/search'))return Promise.resolve(j({ok:true,results:[{name:'Sample Song',by:'Demo Artist',uri:'spotify:track:'+'a'.repeat(22),kind:'track'},{name:'Another Tune',by:'Demo Band',uri:'spotify:track:'+'b'.repeat(22),kind:'track'},{name:'Third Track',by:'Demo Duo',uri:'spotify:track:'+'c'.repeat(22),kind:'track'}]}));
+  if(u==='/api/spotify/token'||u==='/api/spotify/web-device')return Promise.resolve(j({ok:false,error:'Demo only'}));
   if(u==='/api/spotify/devices')return Promise.resolve(j({devices:[{id:'demo1',name:'iPhone (demo)',type:'Smartphone',active:true,volume:40},{id:'demo2',name:'MacBook (demo)',type:'Computer',active:false,volume:50}]}));
   if(u==='/api/spotify/control'){if(body.action==='play')spPlaying=true;if(body.action==='pause')spPlaying=false;if(body.action==='next'||body.action==='previous')spPos=0;return Promise.resolve(j({ok:true}))}
+  if(u.startsWith('/api/route'))return Promise.resolve(j({ok:true,distance_m:3100,duration_s:391,destination:{name:'Sample destination (demo)',lat:40.78,lon:-73.97},waze:'https://waze.com/ul?q=Demo&navigate=yes',steps:[{text:'Head out on 7th Avenue',distance_m:49,lat:40.75,lon:-73.98},{text:'Turn right onto West 43rd Street',distance_m:274,lat:40.76,lon:-73.99},{text:'Turn right onto 8th Avenue',distance_m:1247,lat:40.76,lon:-73.99},{text:'Continue straight onto Central Park West',distance_m:442,lat:40.77,lon:-73.97},{text:'Arrive at your destination',distance_m:0,lat:40.78,lon:-73.97}]}));
   if(u==='/api/sys')return Promise.resolve(j(sys()));
   if(u==='/api/me')return Promise.resolve(j({login:'demo visitor',role:'admin',remote:false}));
   if(u==='/api/devices')return Promise.resolve(j({devices:[]}));
@@ -410,24 +429,62 @@ function connect(){const es=new EventSource('/api/events');
   es.onerror=()=>{$('#syssub').textContent='reconnecting…'};es.onopen=sync;
   es.onmessage=e=>{const ev=JSON.parse(e.data);
     if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via));exchanges=ev.items.filter(i=>i.type==='user').length}
-    else if(ev.type==='user'){caption('');add('u',ev.text);exchanges++}
-    else if(ev.type==='delta')live(ev.text);
+    else if(ev.type==='user'){caption('');vUser();add('u',ev.text);exchanges++}
+    else if(ev.type==='delta'){live(ev.text);vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
-    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via)}
+    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via);vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
+    else if(ev.type==='directions'){$('#wzq').value=ev.to;getRoute(ev.to);const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
     else if(ev.type==='listening'){listening=ev.on;if(!ev.on)caption('')}
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
-    else if(ev.type==='done'){removeLive();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
+    else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
 function send(t){t=t.trim();if(!t||busy)return;post('/api/ask',{text:t,speak:$('#speak').checked}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
 addEventListener('keydown',e=>{if(e.key==='/'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
-$('#talk').onclick=()=>{if(!listening&&!busy)post('/api/listen')};
-$('#stop').onclick=()=>post('/api/stop');
+$('#talk').onclick=()=>{if(meRemote)phoneTalk();else if(!listening&&!busy)post('/api/listen')};
+$('#stop').onclick=()=>{vStop();post('/api/stop')};
+$('#stop2').onclick=()=>{vStop();post('/api/stop')};
+/* ---- Voice on THIS device: talk with its microphone, hear Jhacvis from its speaker (iPhone, iPad, any browser) ----
+   On the Mac itself the Talk button and speaker switch still use the Mac's microphone and speakers. */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition,SILENT='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+let rec=null,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
+const wantVoice=()=>forced||(meRemote&&$('#speak').checked);
+function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
+function cleanSpeech(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted. ').replace(/\(?https?:\/\/\S+/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/[*_`#>|]/g,'').replace(/\s+/g,' ').trim()}
+function pickVoice(){try{const v=speechSynthesis.getVoices()||[];return v.find(x=>/Daniel/i.test(x.name)&&/^en/i.test(x.lang))||v.find(x=>/^en-GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}catch(e){return null}}
+function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v)u.voice=v;u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
+function fetchBlob(t){return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(r=>{if(!r.ok)throw new Error('tts');return r.blob()})}
+function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();audioEl.onended=()=>{URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
+async function aNext(){aBusy=true;let cur=null;
+  while(aQueue.length||cur){if(!cur){const t=aQueue.shift();cur={t,p:serverVoice?fetchBlob(t):null}}
+    let nxt=null;if(aQueue.length){const t=aQueue.shift();nxt={t,p:serverVoice?fetchBlob(t):null}}   // fetch the next sentence while this one plays
+    try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){try{await playDevice(cur.t)}catch(_){}}
+    cur=nxt}
+  aBusy=false}
+function speakQ(t){t=cleanSpeech(t);if(!t)return;aQueue.push(t);if(!aBusy)aNext()}
+function vStop(){aQueue.length=0;try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function vUser(){vbuf='';vstream='';vspoken=0}
+function vDelta(t){if(!wantVoice())return;vstream+=t;vbuf+=t;if((vbuf.match(/```/g)||[]).length%2)return;   // wait while a code block is open
+  const need=vspoken===0?12:20;let m;const re=/(?<=[.!?])["\u201d)\]]*\s+|\n+/g;
+  while((m=re.exec(vbuf))&&m.index+m[0].length>=need){const sent=vbuf.slice(0,m.index+m[0].length);vbuf=vbuf.slice(sent.length);vspoken+=sent.length;speakQ(sent);re.lastIndex=0}}
+function vAssistant(full){if(wantVoice()){const rest=vstream&&full.startsWith(vstream.slice(0,20))?full.slice(vspoken):full;speakQ(rest)}vbuf='';vstream='';vspoken=0}
+function vDone(){forced=false}
+function phoneTalk(){
+  unlockAudio();vStop();
+  if(!SR){add('e','This browser has no built-in speech recognition. Use the microphone key on your keyboard to dictate instead.');return}
+  if(rec){try{rec.stop()}catch(e){}return}
+  const r=new SR();rec=r;r.lang=navigator.language||'en-US';r.interimResults=true;r.continuous=false;r.maxAlternatives=1;let fin='';
+  r.onstart=()=>{listening=true;sync()};
+  r.onresult=e=>{let tmp='';for(let i=e.resultIndex;i<e.results.length;i++){const x=e.results[i];if(x.isFinal)fin+=x[0].transcript;else tmp+=x[0].transcript}caption((fin+tmp).trim())};
+  r.onerror=e=>{const m={'not-allowed':'The microphone is blocked. Allow it for this site in your browser or iOS settings.','service-not-allowed':'Speech recognition is off. On iPhone and iPad turn on Settings > General > Keyboard > Enable Dictation.','no-speech':'I did not hear anything. Tap the microphone and try again.','audio-capture':'No microphone was found.','network':'Speech recognition needs an internet connection.'};
+    if(e.error!=='aborted')add('e',m[e.error]||('Speech recognition problem: '+e.error))};
+  r.onend=()=>{rec=null;listening=false;caption('');sync();const t=fin.trim();if(t){forced=true;send(t)}};
+  try{r.start()}catch(e){rec=null;listening=false;sync()}}
 [['◔','Brief me','Give me my morning brief for today.'],['⚑','Urgent','Check for anything urgent across email, Slack and Jira right now.'],
  ['▦','Prep meeting','Prep me for my next meeting.'],['◑','Wrap up','Give me an end-of-day wrap-up.']].forEach(([i,l,p])=>{
   const b=el('button','qchip',i+' '+l);b.type='button';b.onclick=()=>send(p);$('#qa').append(b)});
@@ -544,26 +601,73 @@ function layout(){size();wsize()}
 addEventListener('resize',layout);
 requestAnimationFrame(()=>{layout();frame();wave()});
 
-/* ---- Waze: live traffic map (official embed) + tap-to-navigate into the Waze app on THIS device ---- */
-const WZKEY='jhacvis_wz_center';
-function wzShow(lat,lon){const m=$('#wzmap');m.replaceChildren();const f=document.createElement('iframe');
-  f.src='https://embed.waze.com/iframe?zoom=13&pin=1&lat='+encodeURIComponent(lat)+'&lon='+encodeURIComponent(lon);
-  f.title='Waze live traffic map';f.loading='lazy';f.referrerPolicy='no-referrer';f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox');m.append(f)}
-try{const c=JSON.parse(localStorage.getItem(WZKEY)||'null');if(c&&isFinite(c.lat)&&isFinite(c.lon))wzShow(c.lat,c.lon)}catch(e){}
-$('#wzloc').onclick=()=>{if(!navigator.geolocation){$('#wzmap').firstChild.textContent='This browser cannot share a location.';return}
-  navigator.geolocation.getCurrentPosition(p=>{const lat=+p.coords.latitude.toFixed(3),lon=+p.coords.longitude.toFixed(3); // ~100 m precision is plenty for a traffic map
-    try{localStorage.setItem(WZKEY,JSON.stringify({lat,lon}))}catch(e){}wzShow(lat,lon)},
-    ()=>{const m=$('#wzmap');m.replaceChildren(el('span','','Location is off for this page. Allow it in your browser settings to see traffic near you.'))},{timeout:12000,maximumAge:600000})};
-$('#wzform').onsubmit=e=>{e.preventDefault();const q=$('#wzq').value.trim().slice(0,200);if(!q)return;
-  window.open('https://waze.com/ul?q='+encodeURIComponent(q)+'&navigate=yes','_blank','noopener');$('#wzq').value=''};
+/* ---- Directions: street by street from OpenStreetMap (free, no live traffic); "Start in Waze" hands over for live traffic ---- */
+let rt=null,watchId=null,rtStep=1;
+const kmFmt=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+' km':(Math.round(m/10)*10)+' m';
+const minFmt=sec=>{const m=Math.max(1,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
+const hav=(a,b,c,d)=>{const r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),x=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
+async function getRoute(to){
+  to=(to||'').trim().slice(0,120);if(!to)return;stopFollow(true);dMsg('Finding the way…');
+  const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
+  if(from)qs.set('from',from);
+  else{try{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());qs.set('lat',p.coords.latitude.toFixed(5));qs.set('lon',p.coords.longitude.toFixed(5))}
+    catch(e){dMsg('Location is off for this page. Allow it in your browser settings, or type a starting point in the From box.','smsg');return}}
+  let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
+  if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
+  rt=r;rtStep=1;renderRoute()}
+function renderRoute(){const D=$('#dres');D.replaceChildren();
+  const top=el('div','dsum');top.append(el('b','',kmFmt(rt.distance_m)+' · '+minFmt(rt.duration_s)),el('span','','  free-flow estimate, no live traffic'));D.append(top,el('div','dto','To '+rt.destination.name));
+  const act=el('div','srow'),w=el('a','btn','Start in Waze');w.href=rt.waze;w.target='_blank';w.rel='noopener';w.title='Opens the Waze app on this device with live traffic';
+  const f=el('button','btn',watchId!=null?'Stop following':'Follow me');f.type='button';f.onclick=()=>watchId!=null?stopFollow():startFollow();act.append(w,f);D.append(act);
+  const nx=el('div','dnext');nx.id='dnext';D.append(nx);
+  const ol=el('ol','dsteps');rt.steps.forEach((st,i)=>{const li=el('li');li.append(el('span','',st.text),el('em','',st.distance_m?kmFmt(st.distance_m):''));ol.append(li)});D.append(ol,el('div','dattr','Directions © OpenStreetMap contributors. Times are estimates.'));
+  markStep()}
+function markStep(pos){if(!rt)return;const n=rt.steps.length,i=Math.min(rtStep,n-1);document.querySelectorAll('#dres .dsteps li').forEach((li,k)=>li.classList.toggle('on',k===i&&watchId!=null));
+  const nx=$('#dnext');if(!nx)return;nx.replaceChildren();if(watchId==null){nx.style.display='none';return}nx.style.display='';const st=rt.steps[i];nx.append(el('b','',st.text));if(pos&&st.lat!=null)nx.append(el('span','','  in '+kmFmt(hav(pos[0],pos[1],st.lat,st.lon))))}
+function startFollow(){if(!navigator.geolocation||!rt)return;
+  watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
+    while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000});renderRoute()}
+function stopFollow(quiet){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(rt&&!quiet)renderRoute()}
+$('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
+let spPlayer=null,spWebId=null,spSdk=null,spNoteText='',spNoteBad=false,spNoteAt=0;
+function spNote(t,bad){spNoteText=t;spNoteBad=!!bad;spNoteAt=Date.now();const m=$('#spmsg');if(m){m.textContent=t;m.style.color=bad?'':'var(--cy2)'}}
+function spLoadSdk(){if(window.__DEMO)return Promise.reject(new Error('demo'));if(window.Spotify)return Promise.resolve();if(spSdk)return spSdk;
+  spSdk=new Promise((ok,no)=>{window.onSpotifyWebPlaybackSDKReady=()=>ok();const sc=document.createElement('script');sc.src='https://sdk.scdn.co/spotify-player.js';sc.async=true;sc.onerror=()=>{spSdk=null;no(new Error('load'))};document.head.append(sc)});return spSdk}
+function spEnablePlayer(){
+  if(window.__DEMO){spNote('Demo only: the in-page player needs your own Spotify Premium.',1);return}
+  if(spPlayer){spPlayer.activateElement();return}
+  if(!window.Spotify){spNote('Loading the player…');spLoadSdk().then(()=>spNote('Player loaded. Tap the button once more to start it.')).catch(()=>spNote('Could not load the Spotify player in this browser.',1));return}
+  const k=spLikely(),kind=k==='Tablet'?'iPad':k==='Smartphone'?'iPhone':k==='Computer'?'Mac':'browser';
+  spPlayer=new Spotify.Player({name:'Jhacvis · '+kind,volume:.7,getOAuthToken:cb=>{post('/api/spotify/token').then(r=>cb(r&&r.token?r.token:'')).catch(()=>cb(''))}});
+  spPlayer.addListener('ready',({device_id})=>{spWebId=device_id;post('/api/spotify/web-device',{id:device_id});spNote('This page is now a Spotify device. Search a song below, or press Play here.');spLoad(true)});
+  spPlayer.addListener('not_ready',()=>{spWebId=null;post('/api/spotify/web-device',{id:null});spLoad(true)});
+  spPlayer.addListener('initialization_error',e=>{spPlayer=null;spNote("This browser can't play Spotify audio inside a page ("+((e&&e.message)||'not supported')+'). Use the Open Spotify button instead.',1)});
+  spPlayer.addListener('authentication_error',()=>spNote('Spotify refused the sign-in. Connect Spotify again on the Mac.',1));
+  spPlayer.addListener('account_error',()=>spNote('Playing inside a page needs Spotify Premium.',1));
+  spPlayer.addListener('playback_error',e=>spNote('Playback problem: '+((e&&e.message)||'unknown'),1));
+  spPlayer.addListener('autoplay_failed',()=>spNote('The browser blocked autoplay. Tap Play once.',1));
+  spPlayer.addListener('player_state_changed',()=>spLoad(true));
+  spPlayer.activateElement(); // inside the tap: this is what lets an iPhone or iPad make sound
+  spPlayer.connect().then(ok=>{if(!ok)spNote('Could not start the player in this browser.',1)})}
+async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spWebId);
+  const r=await post('/api/spotify/control',{action:'play',value:uri,device_id:(spWebId&&!other)?spWebId:undefined});spNote(r.ok?'Starting…':(r.error||'Spotify did not respond'),!r.ok);setTimeout(()=>spLoad(true),900)}
+(function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search a song or artist';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
+  const b=el('button','btn','Search');b.type='submit';f.append(i,b);const out=el('div','sres');
+  f.onsubmit=async e=>{e.preventDefault();const q=i.value.trim();if(!q)return;out.replaceChildren(el('div','mute','Searching…'));let r;
+    try{r=await fetch('/api/spotify/search?q='+encodeURIComponent(q)).then(x=>x.json())}catch(x){out.replaceChildren(el('div','smsg','Could not reach Jhacvis'));return}
+    out.replaceChildren();if(!r.ok||!(r.results||[]).length){out.append(el('div','mute',r.error||'Nothing found.'));return}
+    r.results.forEach(t=>{const row=el('div','sdev'),nm=el('div','nm',t.name||'');nm.append(el('small','',t.by||''));const pb=el('button','btn','▶');pb.type='button';pb.setAttribute('aria-label','Play '+(t.name||''));pb.onclick=()=>spPlay(t.uri);row.append(nm,pb);out.append(row)})};
+  X.append(f,out)})();
 function spLikely(){const ua=navigator.userAgent,t=navigator.maxTouchPoints||0;if(/iPhone|Android.*Mobile/.test(ua))return'Smartphone';if(/iPad/.test(ua)||(/Macintosh/.test(ua)&&t>1)||/Android/.test(ua))return'Tablet';if(/Macintosh|Windows|Linux/.test(ua))return'Computer';return''}
 const spImg=u=>typeof u==='string'&&u.startsWith('https://i.scdn.co/');
 const mmss=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
 async function spCtl(action,value){const r=await post('/api/spotify/control',{action,value});const m=$('#spmsg');if(m)m.textContent=r.ok?'':(r.error||'Spotify did not respond');setTimeout(spLoad,600)}
 async function spDevices(){try{const r=await fetch('/api/spotify/devices').then(x=>x.json());spDevs=r.devices||[]}catch(e){}}
 function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textContent='';
+  $('#spx').style.display='none';
   if(!s.configured){B.append(el('div','mute','Add your Spotify Client ID to ~/.zshenv (steps in STATUS.md), then restart Jhacvis.'));return}
   if(!s.connected){B.append(el('div','mute','Connect once to control the Spotify app on your phone, iPad or Mac. Spotify Premium required.'));
     if(meRemote)B.append(el('div','mute','Open Jhacvis on the Mac to connect.'));
@@ -571,7 +675,7 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
       b.onclick=async()=>{const r=await post('/api/spotify/login');if(r.url)window.open(r.url,'_blank','noopener');else{const m=el('div','smsg',r.error||'Could not start sign-in');B.append(m)}};B.append(b)}return}
   $('#spstat').textContent='connected';
   const p=s.playback;if(p&&p.device&&p.device.name)$('#spstat').textContent='on '+p.device.name;
-  if(!p){B.append(el('div','mute','Nothing is playing. Open Spotify on a device and press play, or ask Jhacvis to play something.'))}
+  if(!p){B.append(el('div','mute','Nothing is playing yet. Search a song below, or ask Jhacvis to play something.'))}
   else{const top=el('div','spt');
     if(spImg(p.art)){const i=document.createElement('img');i.src=p.art;i.alt='Album art';i.referrerPolicy='no-referrer';top.append(i)}else top.append(el('div','noart','♪'));
     const m=el('div','meta');m.append(el('b','',p.track),el('span','',p.artists||p.album||''));top.append(m);B.append(top);
@@ -581,15 +685,22 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
     mk('⏮','Previous',()=>spCtl('previous'));mk(p.playing?'⏸':'▶',p.playing?'Pause':'Play',()=>spCtl(p.playing?'pause':'play'),'big');mk('⏭','Next',()=>spCtl('next'));B.append(c);
     const d=p.device;if(d&&d.volume!=null&&d.supports_volume!==false){const v=el('div','svol');v.append(document.createTextNode('🔈'));
       const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=d.volume;r.setAttribute('aria-label','Volume');r.onchange=()=>spCtl('volume',+r.value);v.append(r);B.append(v)}}
+  /* the page's own player: Jhacvis plays the music itself, no other Spotify app needed (Premium) */
+  if(s.player===false){B.append(el('div','shelp','To play music inside this page, connect Spotify once more on the Mac. It adds one extra permission.'));
+    if(!meRemote){const b=el('button','btn','Connect again');b.type='button';b.onclick=async()=>{const r=await post('/api/spotify/login');if(r.url)window.open(r.url,'_blank','noopener')};B.append(b)}}
+  else{spLoadSdk().catch(()=>{});
+    if(spWebId)B.append(el('div','shelp','▶ This page can play music; Spotify lists it as a device named Jhacvis. Use Play here below, or search and press a ▶.'));
+    else{const b=el('button','btn','Play music in this page');b.type='button';b.style.cssText='width:100%;margin-top:8px';b.onclick=spEnablePlayer;B.append(b,el('div','shelp','Needs Spotify Premium. Keep this page open while it plays: locking the screen can pause it.'))}}
   /* devices: Spotify only lists apps that are open and awake, so say so and make waking one a single tap */
   const here=spLikely(),devs=spDevs||[];
-  if(!devs.length){B.append(el('div','shelp','No Spotify app is awake right now. Spotify only shows apps that are open: open it on this device, play anything for a second, then tap Check again.'));
+  if(!devs.length){B.append(el('div','shelp','No Spotify app is awake right now. Use the button above to play inside this page, or open the Spotify app on this device, play anything for a second, then tap Check again.'));
     const r=el('div','srow'),o=el('a','btn','Open Spotify');o.href='https://open.spotify.com/';o.target='_blank';o.rel='noopener';
     const c=el('button','btn','Check again');c.type='button';c.onclick=()=>spLoad(true);r.append(o,c);B.append(r)}
-  else{devs.filter(d=>!d.active).forEach(d=>{const row=el('div','sdev'),nm=el('div','nm',d.name||'Device'),sm2=el('small','',(d.type||'')+(here&&d.type===here?' · probably this device':''));nm.append(sm2);row.append(nm);
+  else{devs.filter(d=>!d.active).forEach(d=>{const mine=d.id&&d.id===spWebId,row=el('div','sdev'),nm=el('div','nm',mine?'This page (Jhacvis)':(d.name||'Device')),sm2=el('small','',mine?'plays inside Jhacvis':(d.type||'')+(here&&d.type===here?' · probably this device':''));nm.append(sm2);row.append(nm);
       const b=el('button','btn','Play here');b.type='button';b.onclick=()=>spCtl('transfer',d.id);row.append(b);B.append(row)})}
   const sm=el('div','smsg');sm.id='spmsg';B.append(sm);
-  if(s.error)$('#spmsg').textContent=s.error}
+  if(Date.now()-spNoteAt<15000){sm.textContent=spNoteText;sm.style.color=spNoteBad?'':'var(--cy2)'}else if(s.error)sm.textContent=s.error;
+  $('#spx').style.display=''}
 async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
   if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();spRender(s)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)spLoad(true)});
@@ -598,7 +709,7 @@ fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.lo
   meRemote=!!m.remote;const so=$('#signout');so.hidden=false;so.onclick=signOut;
   const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
   const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
-  if(m.remote){$('#talk').style.display='none';$('#speak').closest('label').style.display='none'}
+  serverVoice=!!m.voice_server;
   if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
 spLoad();setInterval(spLoad,5000);
 renderNeeds();renderOps();sync();connect();loadState();loadDevices();setInterval(loadDevices,30000);loadSys();setInterval(loadState,30000);setInterval(loadSys,4000);$('#q').focus();

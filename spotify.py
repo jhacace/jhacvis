@@ -22,7 +22,7 @@ STATE_DIR = HOME / "state"
 AUTH_URL = "https://accounts.spotify.com/authorize"
 TOKEN_URL = "https://accounts.spotify.com/api/token"
 API = "https://api.spotify.com/v1"
-SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing"
+SCOPES = "user-read-playback-state user-modify-playback-state user-read-currently-playing streaming"  # streaming = lets this page play audio itself
 URI_RE = re.compile(r"^spotify:(track|album|playlist|artist|episode|show):[A-Za-z0-9]{22}$")
 DEVICE_RE = re.compile(r"^[A-Za-z0-9]{10,64}$")
 KINDS = ("track", "album", "playlist", "artist")
@@ -32,7 +32,21 @@ _pending: dict[str, dict] = {}  # state -> {verifier, t}: single-use, in memory 
 
 
 class SpotifyError(Exception):
-    """A short, user-safe message. Never contains tokens."""
+    """A short, user-safe message. Never contains tokens. `code` is set for cases the caller can act on."""
+
+    def __init__(self, msg: str, code: str | None = None):
+        super().__init__(msg)
+        self.code = code
+
+
+_web_device: str | None = None  # the Jhacvis page's own player, when one is open: used when no other app is awake
+
+
+def set_web_device(did: str | None) -> None:
+    global _web_device
+    if did is not None and not DEVICE_RE.match(str(did)):
+        raise SpotifyError("unknown device")
+    _web_device = did
 
 
 def client_id() -> str:
@@ -64,7 +78,20 @@ def _load() -> dict | None:
 
 
 def status() -> dict:
-    return {"configured": bool(client_id()), "connected": _load() is not None}
+    t = _load()
+    return {"configured": bool(client_id()), "connected": t is not None,
+            "player": bool(t) and "streaming" in str(t.get("scope", "")).split()}  # False = connected before the in-page player existed
+
+
+def page_token() -> dict:
+    """A fresh access token for the Jhacvis page's own player (the Web Playback SDK needs it in the browser).
+    It is the same playback-only token the server uses, short lived, and only handed to a signed-in admin."""
+    t = _load()
+    if not t or "streaming" not in str(t.get("scope", "")).split():
+        raise SpotifyError("Connect Spotify again on the Mac once to enable playing inside this page.", "NEEDS_RECONNECT")
+    tok = _access_token()
+    t = _load() or t
+    return {"token": tok, "expires_in": max(30, int(t.get("expires_at", 0) - time.time()))}
 
 
 def logout() -> None:
@@ -150,7 +177,7 @@ def _api(method: str, path: str, params: dict | None = None, body: dict | None =
         err = {}
     reason = str(err.get("reason", "")).upper() if isinstance(err, dict) else ""
     if r.status_code == 404 and reason == "NO_ACTIVE_DEVICE":
-        raise SpotifyError("No active Spotify device. Open Spotify on your phone, iPad or Mac and start a song, then try again.")
+        raise SpotifyError("No active Spotify device. Open Spotify on your phone, iPad or Mac and start a song, then try again.", "NO_ACTIVE_DEVICE")
     if r.status_code == 403 and reason == "PREMIUM_REQUIRED":
         raise SpotifyError("Spotify Premium is required for playback control.")
     if r.status_code == 401:
@@ -203,31 +230,44 @@ def search(query: str, kind: str = "track") -> list[dict]:
     return out
 
 
-def control(action: str, value=None) -> str:
-    """play (optional uri) | pause | next | previous | volume (0-100) | transfer (device id)."""
+def control(action: str, value=None, device_id: str | None = None) -> str:
+    """play (optional uri) | pause | next | previous | volume (0-100) | transfer (device id).
+    device_id targets one device. With none given, the active device is used; if nothing is awake and the Jhacvis page
+    has its own player open, that player is used instead."""
+    dev = device_id if device_id and DEVICE_RE.match(str(device_id)) else None
+    try:
+        return _control(action, value, dev)
+    except SpotifyError as e:
+        if e.code == "NO_ACTIVE_DEVICE" and dev is None and _web_device and action != "transfer":
+            return _control(action, value, _web_device)
+        raise
+
+
+def _control(action: str, value, dev: str | None) -> str:
+    dp = {"device_id": dev} if dev else None
     if action == "play":
         body = None
         if value:
             if not URI_RE.match(str(value)):
                 raise SpotifyError("that is not a valid Spotify link")
             body = {"uris": [value]} if str(value).split(":")[1] in ("track", "episode") else {"context_uri": value}
-        _api("PUT", "/me/player/play", body=body)
+        _api("PUT", "/me/player/play", params=dp, body=body)
         return "playing"
     if action == "pause":
-        _api("PUT", "/me/player/pause")
+        _api("PUT", "/me/player/pause", params=dp)
         return "paused"
     if action == "next":
-        _api("POST", "/me/player/next")
+        _api("POST", "/me/player/next", params=dp)
         return "skipped to the next track"
     if action == "previous":
-        _api("POST", "/me/player/previous")
+        _api("POST", "/me/player/previous", params=dp)
         return "went back"
     if action == "volume":
         try:
             level = max(0, min(100, int(value)))
         except (TypeError, ValueError):
             raise SpotifyError("volume must be a number from 0 to 100") from None
-        _api("PUT", "/me/player/volume", params={"volume_percent": level})
+        _api("PUT", "/me/player/volume", params={"volume_percent": level, **(dp or {})})
         return f"volume set to {level}"
     if action == "transfer":
         if not DEVICE_RE.match(str(value or "")):

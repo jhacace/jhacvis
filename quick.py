@@ -35,7 +35,9 @@ VOL_REL = re.compile(r"^(?:turn (?:it |the volume |the music )?(up|down)|volume 
 NOW = re.compile(r"^(?:what(?:'s| is) (?:this song|playing|this)|what song is (?:this|playing)|now playing)$")
 NAV_FAV = re.compile(r"^(?:(?:navigate|take me|drive me|directions|route|get me)(?: to)?|go|head|drive) (home|work)$")
 # needs an explicit "to" (or the word "navigate"), so "drive me crazy" or "go to bed" are NOT navigation requests
-NAV_TO = re.compile(r"^(?:(?:navigate|take me|drive me|get me|route|directions) to|navigate) (.{2,150})$")
+NAV_TO = re.compile(r"^(?:(?:navigate|take me|drive me|get me) to|navigate) (.{2,150})$")
+# "directions to X" shows the street-by-street list in the page (Directions panel); "navigate" starts live Waze
+DIRS = re.compile(r"^(?:(?:show (?:me )?)?(?:the )?(?:directions|route) to|how (?:do|can) i get to|how to get to|directions for) (.{2,150})$")
 PLAY_Q = re.compile(r"^play (?:some |the |me )?(.{2,100}?)(?: on spotify)?$")
 
 
@@ -46,6 +48,8 @@ def route(text: str, spotify_connected: bool = False) -> dict | None:
         return None
     if (m := NAV_FAV.match(t)):
         return {"kind": "waze_fav", "value": m.group(1) or m.group(2)}
+    if (m := DIRS.match(t)) and not re.match(r"^(?:a|an|some|bed|sleep)\b", m.group(1)):
+        return {"kind": "directions", "value": m.group(1)}
     if (m := NAV_TO.match(t)) and "?" not in text and not re.match(r"^(?:a|an|some|the next|the last|the previous|bed|sleep)\b", m.group(1)):
         return {"kind": "waze", "value": m.group(1)}
     if EXPLICIT_PAUSE.match(t) or (spotify_connected and BARE_PAUSE.match(t)):
@@ -72,6 +76,8 @@ def run(cmd: dict) -> str:
     """Execute an instant command. Returns the reply text (markdown). Raises nothing: errors become the reply."""
     try:
         k = cmd["kind"]
+        if k == "directions":
+            return f"Directions to {cmd['value']} are in the Directions panel of the page (it uses your location as the start)."
         if k == "waze_fav":
             return f"[Navigate {cmd['value']} in Waze]({media_tools.waze_favorite_link(cmd['value'])}) (opens the Waze app on this device)"
         if k == "waze":

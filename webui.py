@@ -34,7 +34,7 @@ import webbrowser
 from pathlib import Path
 
 from starlette.applications import Starlette
-from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Route
 
 import fallback
@@ -43,6 +43,7 @@ import mac_tools
 import memory_tools
 import policy
 import quick
+import routing
 import spotify
 
 HOME = Path(__file__).parent
@@ -441,6 +442,8 @@ class Hub:
     async def _quick(self, cmd: dict, speak: bool, origin: str) -> None:
         """Instant lane: a clear music/navigation command is carried out directly, with no AI call and no AI usage."""
         try:
+            if cmd["kind"] == "directions":  # the page shows the route (it knows where you are)
+                self.emit({"type": "directions", "to": cmd["value"][:120]})
             reply = await asyncio.to_thread(quick.run, cmd)
             policy.audit("quick_" + cmd["kind"], "DRAFT", "user-command", {"action": cmd.get("action", "")},
                          "web-remote" if origin == "remote" else "web")
@@ -565,7 +568,9 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 
 # ---------------------------------------------------------------- routes
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-src https://embed.waze.com; img-src 'self' data: https://i.scdn.co"}
+                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://sdk.scdn.co; "
+                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co; frame-src https://sdk.scdn.co; "
+                "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: https://i.scdn.co"}
 
 
 async def index(request):
@@ -715,10 +720,39 @@ async def spotify_control(request):
     action = str(body.get("action", ""))
     if action not in ("play", "pause", "next", "previous", "volume", "transfer"):
         return JSONResponse({"ok": False, "error": "unknown action"}, status_code=400)
-    r = await asyncio.to_thread(_sp_call, spotify.control, action, body.get("value"))
+    dev = body.get("device_id")
+    r = await asyncio.to_thread(_sp_call, spotify.control, action, body.get("value"), str(dev) if dev else None)
     who = "web-remote" if request.state.ident["remote"] else "web"
     policy.audit("spotify_" + action, "DRAFT", "user-click" if r["ok"] else "failed", {"action": action}, who)
     return JSONResponse({"ok": r["ok"], "message": r.get("data"), "error": r.get("error")})
+
+
+async def spotify_token(request):
+    """Short-lived playback token for the page's own Spotify player. Admin only, never cached by the browser."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    r = await asyncio.to_thread(_sp_call, spotify.page_token)
+    policy.audit("spotify_player_token", "DRAFT", "issued" if r["ok"] else "failed", {}, "web-remote" if request.state.ident["remote"] else "web")
+    if not r["ok"]:
+        return JSONResponse({"ok": False, "error": r["error"]}, status_code=400)
+    return JSONResponse({"ok": True, **r["data"]}, headers={"Cache-Control": "no-store"})
+
+
+async def spotify_web_device(request):
+    """The page tells the server its own player's device id, so chat and voice can use it when nothing else is awake."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    did = (await request.json()).get("id")
+    r = await asyncio.to_thread(_sp_call, spotify.set_web_device, did if did else None)
+    return JSONResponse({"ok": r["ok"], "error": r.get("error")}, status_code=200 if r["ok"] else 400)
+
+
+async def spotify_search(request):
+    if (err := _guard(request)):
+        return err
+    q = request.query_params
+    r = await asyncio.to_thread(_sp_call, spotify.search, q.get("q", ""), q.get("kind", "track"))
+    return JSONResponse({"ok": r["ok"], "results": r.get("data") or [], "error": r.get("error")}, status_code=200 if r["ok"] else 400)
 
 
 async def spotify_login(request):
@@ -757,11 +791,60 @@ async def spotify_callback(request):
                         "<script>location.replace('/')</script></div>", headers={"Cache-Control": "no-store"})
 
 
+def _route_call(to: str, frm, from_text: str | None) -> dict:
+    try:
+        d = routing.directions(to, frm, from_text)
+    except routing.RouteError as e:
+        return {"ok": False, "error": str(e)}
+    dest = d["destination"]
+    d["waze"] = f"https://waze.com/ul?ll={dest['lat']:.6f}%2C{dest['lon']:.6f}&navigate=yes"
+    return {"ok": True, **d}
+
+
+async def route_endpoint(request):
+    """Street-by-street directions. Admin only because it calls outside map services with your start and destination."""
+    if (err := _guard(request, admin=True)):
+        return err
+    q = request.query_params
+    to = q.get("to", "").strip()[:120]
+    if not to:
+        return JSONResponse({"ok": False, "error": "where to?"}, status_code=400)
+    frm = None
+    try:
+        frm = (float(q["lat"]), float(q["lon"]))
+    except (KeyError, ValueError):
+        pass
+    res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None)
+    policy.audit("directions", "READ", "user-click" if res["ok"] else "failed", {}, "web-remote" if request.state.ident["remote"] else "web")
+    return JSONResponse(res, status_code=200 if res["ok"] else 400)
+
+
 async def me(request):
     if (err := _guard(request)):
         return err
     i = request.state.ident
-    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"]})
+    import voice
+    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled()})
+
+
+async def tts(request):
+    """Text -> audio for the device you are holding (the page plays it). Uses the Fish voice when it is set up;
+    otherwise the page falls back to the device's own voice. Admin only; the text is capped."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    text = str((await request.json()).get("text", "")).strip()[:600]
+    if not text:
+        return JSONResponse({"error": "nothing to say"}, status_code=400)
+    import voice
+    if not voice.fish_enabled():
+        return JSONResponse({"error": "no server voice"}, status_code=404)
+    try:
+        path = await asyncio.to_thread(voice._fish_audio, voice._speakable(text))
+    except Exception:  # noqa: BLE001 - bad key, no credit, network: the page falls back to the device voice
+        return JSONResponse({"error": "voice service unavailable"}, status_code=502)
+    data = path.read_bytes()
+    path.unlink(missing_ok=True)
+    return Response(data, media_type="audio/mpeg", headers={"Cache-Control": "no-store"})
 
 
 async def devices(request):
@@ -893,8 +976,10 @@ app = Starlette(routes=[
     Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
+    Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
+    Route("/api/spotify/search", spotify_search),
     Route("/api/spotify/logout", spotify_logout, methods=["POST"]), Route("/api/spotify/callback", spotify_callback), Route("/api/signout", signout, methods=["POST"]), Route("/api/devices", devices),
     Route("/api/devices/revoke", revoke_device, methods=["POST"]), Route("/api/listen", listen, methods=["POST"]),
 ])
