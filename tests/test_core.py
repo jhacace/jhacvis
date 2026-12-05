@@ -743,7 +743,8 @@ class NavigationTests(unittest.TestCase):
         self.assertNotIn("waze.com", csp)
         self.assertNotIn("script-src *", csp)
         self.assertNotIn("'unsafe-eval'", csp)
-        self.assertIn('href="https://waze.com/ul?favorite=home&navigate=yes"', webui.PAGE)       # Home / Work still hand over to the Waze app
+        self.assertNotIn("waze.com/ul?favorite", webui.PAGE)          # navigation is Jhacvis's own turn-by-turn view, no Waze buttons
+        self.assertIn('class="nturn"', webui.PAGE.replace("el('div','nturn')", 'class="nturn"'))   # the big next-turn card exists
 
 
 class SpotifyTests(unittest.TestCase):

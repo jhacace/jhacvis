@@ -87,6 +87,17 @@ body:before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
 .dnext{margin:8px 0;padding:10px 12px;border:1px solid var(--b2);border-radius:10px;background:rgba(40,130,255,.18);font-size:15px}.dnext span{color:var(--cy2);font-size:13px}
 .dsteps{margin:8px 0 0;padding-left:22px;font-size:12.5px}.dsteps li{padding:6px 4px;border-bottom:1px solid var(--line)}.dsteps li:last-child{border:0}.dsteps li em{display:block;font-style:normal;color:var(--mute);font-size:11px}.dsteps li.on{color:#fff;background:rgba(55,150,255,.16);border-radius:6px}
 .dattr{font-size:10.5px;color:var(--mute);margin-top:8px}
+
+/* Navigation view: the next turn, big. No form, no from/to text while driving */
+.nav{display:flex;flex-direction:column;gap:10px}
+.nturn{display:flex;gap:14px;align-items:center;padding:14px;border-radius:16px;background:linear-gradient(180deg,rgba(40,140,255,.3),rgba(10,50,130,.3));border:1px solid var(--b2);box-shadow:0 0 24px rgba(55,150,255,.25)}
+.narr{width:62px;height:62px;flex:none;border-radius:16px;background:rgba(150,230,255,.14);display:grid;place-items:center}.narr svg{width:40px;height:40px;fill:#fff;transition:transform .35s}
+.ndist{font:700 26px/1 var(--mono);color:#fff}.nwhat{font-size:14.5px;color:#d6ecff;margin-top:5px;overflow-wrap:anywhere}
+.nthen{font-size:12px;color:var(--mute);padding:0 4px}.nthen b{color:#a9c4de;font-weight:600}
+.nfoot{display:flex;align-items:center;gap:10px;padding:2px 4px}.nfoot .eta{flex:1;font-size:13px}.nfoot .eta b{color:var(--cy2)}
+.nfoot .btn{flex:none;border-radius:99px;min-height:40px;padding:6px 16px;background:rgba(255,77,94,.16);border-color:rgba(255,77,94,.5)}
+.nlist summary{cursor:pointer;color:var(--mute);font:700 10px var(--mono);letter-spacing:.12em;text-transform:uppercase;padding:6px 4px}
+.nlist .dsteps{margin-top:2px}
 #wzq,#wzfrom{flex:1;min-width:0;background:rgba(10,36,80,.55);border:1px solid var(--b);border-radius:7px;color:var(--text);padding:7px 8px;font:16px var(--sans);outline:0}
 .wzrow{display:flex;gap:6px}.wzrow .btn,.wzrow input{min-width:0}
 a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center;text-align:center}
@@ -298,11 +309,10 @@ html.scroll .sctl button.big{width:52px;height:52px}
 
   <div class="col" id="right">
     <div class="panel" style="flex:none"><div class="ph"><i>♪</i>Spotify<small id="spstat"></small></div><div class="pb"><div id="spb"><div class="mute">Loading…</div></div><div id="spx" style="display:none"></div></div></div>
-    <div class="panel" id="wazep" style="flex:1 1 0;min-height:300px"><div class="ph"><i>➤</i>Directions<small>no live traffic</small></div><div class="pb" style="display:flex;flex-direction:column;gap:8px">
-      <form id="wzform" style="display:flex;flex-direction:column;gap:6px"><div class="wzrow"><input id="wzq" maxlength="120" placeholder="Where to? (address or place)" aria-label="Destination"><button class="btn" type="submit" style="flex:none">Go</button></div>
-        <input id="wzfrom" maxlength="120" placeholder="From (empty = my location)" aria-label="Starting point (optional)"></form>
-      <div class="wzrow"><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=home&navigate=yes" aria-label="Navigate home in Waze">Home in Waze</a><a class="btn" target="_blank" rel="noopener" href="https://waze.com/ul?favorite=work&navigate=yes" aria-label="Navigate to work in Waze">Work in Waze</a></div>
-      <div class="dres" id="dres"><div class="mute">Type a place to see the streets to follow, turn by turn. For live traffic, open it in Waze.</div></div></div></div>
+    <div class="panel" id="wazep" style="flex:1 1 0;min-height:260px"><div class="ph"><i>➤</i>Navigation<small id="navsm">turn by turn</small></div><div class="pb" style="display:flex;flex-direction:column;gap:8px">
+      <form id="wzform" style="display:flex;flex-direction:column;gap:6px"><div class="wzrow"><input id="wzq" maxlength="120" placeholder="Where to?" aria-label="Destination" autocomplete="off"><button class="btn" type="submit" style="flex:none">Go</button></div>
+        <input id="wzfrom" maxlength="120" placeholder="Your location is blocked: type where you are" aria-label="Starting point" style="display:none"></form>
+      <div class="dres" id="dres"><div class="mute">Say or type a place and Jhacvis shows the next turn, then the next, as you go.</div></div></div></div>
     <div class="panel emg" style="flex:none"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">⏻ Emergency stop</button></div></div>
   </div>
 
@@ -566,29 +576,42 @@ let rt=null,watchId=null,rtStep=1;
 const kmFmt=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+' km':(Math.round(m/10)*10)+' m';
 const minFmt=sec=>{const m=Math.max(1,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
 const hav=(a,b,c,d)=>{const r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),x=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
+const ARR='<svg viewBox="0 0 24 24"><path d="M12 3l7 8h-4.5v10h-5V11H5z"/></svg>',PIN='<svg viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></svg>',RND='<svg viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 0 8 8h-2.5a5.5 5.5 0 1 1-5.5-5.5V10l5-4.5L12 1z"/></svg>';
+function turnIcon(t){t=(t||'').toLowerCase();const d=document.createElement('div');d.className='narr';
+  if(/arrive/.test(t)){d.innerHTML=PIN;return d}if(/roundabout/.test(t)){d.innerHTML=RND;return d}
+  d.innerHTML=ARR;const sv=d.firstChild;let deg=0;const side=/left/.test(t)?-1:/right/.test(t)?1:0;
+  if(/u-turn|around/.test(t))deg=180;else if(side)deg=side*(/sharp/.test(t)?135:/slight|keep/.test(t)?45:90);sv.style.transform='rotate('+deg+'deg)';return d}
 function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
+function navShow(on){$('#wzform').style.display=on?'none':'flex';$('#navsm').textContent=on?'driving':'turn by turn'}
 async function getRoute(to){
-  to=(to||'').trim().slice(0,120);if(!to)return;stopFollow(true);dMsg('Finding the way…');
+  to=(to||'').trim().slice(0,120);if(!to)return;stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
   const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
   if(from)qs.set('from',from);
   else{try{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());qs.set('lat',p.coords.latitude.toFixed(5));qs.set('lon',p.coords.longitude.toFixed(5))}
-    catch(e){dMsg('Location is off for this page. Allow it in your browser settings, or type a starting point in the From box.','smsg');return}}
+    catch(e){$('#wzfrom').style.display='';dMsg('Location is off for this page. Allow it in your browser settings, or type where you are below and press Go again.','smsg');return}}
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
   if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
-  rt=r;rtStep=1;renderRoute()}
-function renderRoute(){const D=$('#dres');D.replaceChildren();
-  const top=el('div','dsum');top.append(el('b','',kmFmt(rt.distance_m)+' · '+minFmt(rt.duration_s)),el('span','','  free-flow estimate, no live traffic'));D.append(top,el('div','dto','To '+rt.destination.name));
-  const act=el('div','srow'),w=el('a','btn','Start in Waze');w.href=rt.waze;w.target='_blank';w.rel='noopener';w.title='Opens the Waze app on this device with live traffic';
-  const f=el('button','btn',watchId!=null?'Stop following':'Follow me');f.type='button';f.onclick=()=>watchId!=null?stopFollow():startFollow();act.append(w,f);D.append(act);
-  const nx=el('div','dnext');nx.id='dnext';D.append(nx);
-  const ol=el('ol','dsteps');rt.steps.forEach((st,i)=>{const li=el('li');li.append(el('span','',st.text),el('em','',st.distance_m?kmFmt(st.distance_m):''));ol.append(li)});D.append(ol,el('div','dattr','Directions © OpenStreetMap contributors. Times are estimates.'));
-  markStep()}
-function markStep(pos){if(!rt)return;const n=rt.steps.length,i=Math.min(rtStep,n-1);document.querySelectorAll('#dres .dsteps li').forEach((li,k)=>li.classList.toggle('on',k===i&&watchId!=null));
-  const nx=$('#dnext');if(!nx)return;nx.replaceChildren();if(watchId==null){nx.style.display='none';return}nx.style.display='';const st=rt.steps[i];nx.append(el('b','',st.text));if(pos&&st.lat!=null)nx.append(el('span','','  in '+kmFmt(hav(pos[0],pos[1],st.lat,st.lon))))}
-function startFollow(){if(!navigator.geolocation||!rt)return;
+  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow()}
+let rtPos=null;
+function remain(){const n=rt.steps.length,i=Math.min(rtStep,n-1);let m=0;for(let k=i;k<n;k++)m+=rt.steps[k].distance_m||0;
+  const st=rt.steps[i];const lead=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?(rt.steps[0].distance_m||0):0);return m+lead}
+function renderRoute(){const D=$('#dres');D.replaceChildren();if(!rt)return;
+  const n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i],nx=rt.steps[i+1];
+  const box=el('div','nav'),card=el('div','nturn');card.append(turnIcon(st.text));
+  const tx=el('div');const dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m);
+  tx.append(el('div','ndist',i>=n-1&&dist<30?'Arrived':kmFmt(dist)),el('div','nwhat',st.text));card.append(tx);box.append(card);
+  if(nx)box.append((()=>{const t=el('div','nthen');t.append(document.createTextNode('Then '),el('b','',nx.text));return t})());
+  const rem=remain(),ft=el('div','nfoot'),eta=el('div','eta');eta.append(el('b','',minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))),document.createTextNode(' · '+kmFmt(rem)+' left'));
+  const end=el('button','btn','End');end.type='button';end.onclick=endNav;ft.append(eta,end);box.append(ft);
+  const dt=document.createElement('details');dt.className='nlist';dt.append(el('summary','','All turns'));
+  const ol=el('ol','dsteps');rt.steps.forEach((s2,k)=>{const li=el('li',k===i?'on':'');li.append(el('span','',s2.text),el('em','',s2.distance_m?kmFmt(s2.distance_m):''));ol.append(li)});dt.append(ol);box.append(dt,el('div','dattr','Directions © OpenStreetMap contributors. Free-flow times, no live traffic.'));
+  D.append(box)}
+function markStep(pos){rtPos=pos||rtPos;renderRoute()}
+function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)return;
   watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
-    while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000});renderRoute()}
-function stopFollow(quiet){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null;if(rt&&!quiet)renderRoute()}
+    while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000})}
+function stopFollow(quiet){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
+function endNav(){stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Where to next?')}
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
