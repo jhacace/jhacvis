@@ -502,8 +502,15 @@ let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue
 const wantVoice=()=>meRemote&&($('#speak').checked||convo);   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
 function cleanSpeech(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted. ').replace(/\(?https?:\/\/\S+/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/[*_`#>|]/g,'').replace(/\s+/g,' ').trim()}
-function pickVoice(){try{const v=speechSynthesis.getVoices()||[];return v.find(x=>/Daniel/i.test(x.name)&&/^en/i.test(x.lang))||v.find(x=>/^en-GB/i.test(x.lang))||v.find(x=>/^en/i.test(x.lang))||null}catch(e){return null}}
-function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v)u.voice=v;u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
+const MALE=/\b(Daniel|Arthur|Oliver|Aaron|Gordon|Fred|Alex|Rishi|Evan|Nathan|Tom|Lee|Reed|Eddy|Ralph|Albert|Bruce|Junior|Grandpa|Rocko|Male)\b/i,FEMALE=/\b(Samantha|Kate|Serena|Karen|Moira|Tessa|Fiona|Victoria|Allison|Ava|Susan|Zoe|Nicky|Martha|Stephanie|Flo|Shelley|Sandy|Grandma|Joelle|Catherine|Female|Siri)\b/i;
+let voiceCache=null;
+try{speechSynthesis.addEventListener('voiceschanged',()=>{voiceCache=null})}catch(e){}
+function pickVoice(){try{if(voiceCache)return voiceCache;const v=(speechSynthesis.getVoices()||[]).filter(x=>/^en/i.test(x.lang));if(!v.length)return null;
+  const rank=x=>(/Daniel/i.test(x.name)?0:MALE.test(x.name)?1:2)+(/^en-GB/i.test(x.lang)?0:.5)+(/premium|enhanced/i.test(x.name)?-.2:0);
+  const males=v.filter(x=>!FEMALE.test(x.name)&&(MALE.test(x.name)||!/\b(female|woman)\b/i.test(x.name)));
+  const pool=males.filter(x=>MALE.test(x.name));
+  voiceCache=(pool.length?pool:[]).sort((a,b)=>rank(a)-rank(b))[0]||null;return voiceCache}catch(e){return null}}
+function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else{u.lang='en-GB';u.pitch=.6}u.rate=1;u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
 function fetchBlob(t){return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(r=>{if(!r.ok)throw new Error('tts');return r.blob()})}
 function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();audioEl.onended=()=>{URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
 async function aNext(){aBusy=true;let cur=null;
@@ -536,6 +543,27 @@ function micMsg(e){const n=e&&e.name;
   if(n==='NotFoundError'||n==='OverconstrainedError')return'No microphone was found on this device.';
   if(n==='NotReadableError')return'Another app is using the microphone. Close it and try again.';
   return'Could not start the microphone ('+(n||'error')+').'}
+/* iOS asks for the microphone again whenever the stream is fully released and after the page sleeps. So: keep ONE live stream
+   for a few minutes after a conversation ends (a quick re-tap needs no new permission prompt), and re-open it if iOS
+   muted or ended it (screen lock, a phone call, switching apps). */
+let micStream=null,micTimer=null;
+const micLive=s=>!!s&&s.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted);
+async function getMic(){clearTimeout(micTimer);
+  if(micLive(micStream))return micStream;
+  if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}
+  micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  micStream.getAudioTracks().forEach(t=>{t.onended=()=>{if(convo)reviveMic()}});return micStream}
+function releaseMicSoon(){clearTimeout(micTimer);micTimer=setTimeout(()=>{if(!convo&&micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}},180000)}
+let reviving=false;
+async function reviveMic(){if(!convo||reviving)return;reviving=true;
+  try{const st=await getMic();if(!convo)return;cStream=st;
+    if(cCtx){try{await cCtx.resume()}catch(e){}try{const src=cCtx.createMediaStreamSource(st);cAn=cCtx.createAnalyser();cAn.fftSize=1024;src.connect(cAn)}catch(e){}}
+    if(cCancel)cCancel()}
+  catch(e){convoStop(micMsg(e))}finally{reviving=false}}
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!convo)return;
+  if(cCtx&&cCtx.state!=='running')cCtx.resume().catch(()=>{});
+  if(!micLive(cStream))reviveMic()});
+setInterval(()=>{if(convo&&!document.hidden){if(cCtx&&cCtx.state==='suspended')cCtx.resume().catch(()=>{});if(!micLive(cStream))reviveMic()}},2000);
 let convo=false,cStream=null,cCtx=null,cAn=null,cRec=null,cCancel=null,macSpeaking=false,cEmpty=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,max){const t=Date.now();while(!fn()&&Date.now()-t<max)await sleep(120)}
@@ -546,13 +574,13 @@ async function convoStart(){
   unlockAudio();vStop();if(!meRemote)post('/api/hush').catch(()=>{});vMuted=false;
   let ctx;try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume&&ctx.resume()}catch(e){ctx=null}   /* created inside the tap: iOS only allows it there */
   caption('Starting the mic…');
-  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
+  let stream;try{stream=await getMic()}
   catch(e){caption('');add('e',micMsg(e));if(ctx)try{ctx.close()}catch(x){}return}
   cStream=stream;cCtx=ctx;cAn=null;
   if(ctx){try{const src=ctx.createMediaStreamSource(stream);cAn=ctx.createAnalyser();cAn.fftSize=1024;src.connect(cAn)}catch(e){cAn=null}}
   convo=true;cEmpty=0;sync();convoLoop()}
 function convoStop(msg){if(!convo)return;convo=false;if(cCancel)cCancel();
-  if(cStream)cStream.getTracks().forEach(t=>t.stop());if(cCtx)try{cCtx.close()}catch(e){}
+  releaseMicSoon();if(cCtx)try{cCtx.close()}catch(e){}
   cStream=cCtx=cAn=cRec=cCancel=null;caption('');sync();if(msg)add('e',msg)}
 async function convoLoop(){
   /* Listening, thinking, running tools and speaking overlap: your next sentence is captured while Jhacvis is still working,
