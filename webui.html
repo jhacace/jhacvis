@@ -8,7 +8,9 @@
 <link rel="icon" type="image/png" href="/icon.png">
 <link rel="apple-touch-icon" href="/icon.png">
 <title>JHACVIS</title>
-<script>(function(){var m=matchMedia('(max-width:1099px),(pointer:coarse)'),f=function(){document.documentElement.classList.toggle('scroll',m.matches)};f();if(m.addEventListener)m.addEventListener('change',f);else m.addListener(f)})()</script>
+<script>(function(){var m=matchMedia('(max-width:1099px),(pointer:coarse)'),h=document.documentElement,
+ f=function(){var sc=m.matches,ph=sc&&(innerWidth<700||innerHeight<520);h.classList.toggle('scroll',sc);h.classList.toggle('mob',ph);h.classList.toggle('tab',sc&&!ph);h.classList.toggle('pt',innerHeight>innerWidth)};
+ f();if(m.addEventListener)m.addEventListener('change',f);else m.addListener(f);addEventListener('resize',f);addEventListener('orientationchange',f)})()</script>
 <style>
 :root{
   --bg:#010610;--glass:rgba(4,16,34,.78);--glass2:rgba(8,26,52,.82);
@@ -298,8 +300,102 @@ html.scroll .sctl button.big{width:52px;height:52px}
 /* touch devices: comfortable targets, no hover-only affordances */
 @media(pointer:coarse){.qchip{padding:10px 14px}.sctl button{width:44px;height:44px}.sctl button.big{width:52px;height:52px}.act{padding:14px 12px}.btn{min-height:44px}#send{width:44px;height:44px}.vc{padding:11px 0}nav button{min-height:40px}.stop{padding:16px}.stop2{padding:11px 14px}.tg{min-height:44px}#q{font-size:16px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
+/* =================== v2: richer look + real app shell for iPhone / iPad =================== */
+:root{--acc:55,200,255}
+html[data-m=listening]{--acc:56,232,160}html[data-m=thinking]{--acc:166,107,255}html[data-m=executing]{--acc:120,170,255}html[data-m=waiting]{--acc:255,177,61}
+#more{display:contents}#dock,#now{display:none}
+/* panels: softer glass with a lit top edge */
+.panel{border-radius:15px;border-color:rgba(80,175,255,.34);box-shadow:0 14px 40px -14px rgba(0,0,0,.7),0 0 24px -8px rgba(40,140,255,.38),inset 0 1px 0 rgba(150,215,255,.12);transition:border-color .4s,box-shadow .4s}
+.panel:before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(165deg,rgba(130,210,255,.09),transparent 30%)}
+.ph{font-size:10px;letter-spacing:.18em;padding:11px 14px 9px}
+#stage{border-color:rgba(var(--acc),.4)}
+html[data-m=listening] #stage,html[data-m=waiting] #stage{border-color:rgba(var(--acc),.75);box-shadow:0 0 46px -6px rgba(var(--acc),.5),inset 0 0 60px rgba(var(--acc),.08)}
+html[data-m=thinking] #stage,html[data-m=executing] #stage{box-shadow:0 0 40px -8px rgba(var(--acc),.5),inset 0 0 50px rgba(var(--acc),.07)}
+/* messages */
+.m{border-radius:16px;padding:10px 14px;line-height:1.5}
+.m.u{border-bottom-right-radius:5px;box-shadow:0 6px 20px -8px rgba(120,70,220,.7)}
+.m.a{border-bottom-left-radius:5px;background:linear-gradient(160deg,rgba(14,40,78,.9),rgba(8,24,50,.9))}
+.qchip{padding:8px 14px;font-size:10.5px;background:linear-gradient(180deg,rgba(40,120,230,.28),rgba(20,70,160,.22));transition:transform .12s,box-shadow .2s}
+.qchip:active{transform:scale(.95)}
+#talk{background:linear-gradient(180deg,rgba(60,170,255,.32),rgba(20,80,180,.34));border-color:rgba(var(--acc),.7);box-shadow:0 0 26px -4px rgba(var(--acc),.55);transition:transform .12s,box-shadow .3s,border-color .3s}
+#talk:active{transform:scale(.97)}
+#talk:before{content:"";width:20px;height:20px;flex:none;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E") center/contain no-repeat}
+#talk.live:before{display:none}
+#now{flex-direction:column;gap:8px;padding:12px 14px 12px}
+#now .nk{font:700 9.5px var(--mono);letter-spacing:.2em;color:var(--mute);text-transform:uppercase}
+#nowt{font-size:15px;line-height:1.45;color:#eaf4ff;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#now .nq{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:2px -2px 0;padding:2px}#now .nq::-webkit-scrollbar{display:none}
+
+/* ---------- shared by phone + tablet: one page at a time, bottom dock ---------- */
+html.scroll,html.scroll body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.scroll #app{height:100dvh;min-height:0;overflow:hidden;align-items:stretch}
+html.scroll #dock{display:flex;grid-area:dock;align-items:stretch;justify-content:space-around;gap:4px;padding:6px 8px calc(6px + env(safe-area-inset-bottom,0px));background:linear-gradient(180deg,rgba(6,22,48,.84),rgba(2,9,22,.97));border-top:1px solid rgba(100,195,255,.3);-webkit-backdrop-filter:blur(20px) saturate(1.5);backdrop-filter:blur(20px) saturate(1.5);z-index:25}
+#dock button{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;background:none;border:0;border-radius:15px;color:#7d9cc4;font:600 10.5px var(--sans);letter-spacing:.03em;cursor:pointer;transition:color .2s,background .25s,transform .12s,box-shadow .25s}
+#dock button svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+#dock button.on{color:#fff;background:rgba(var(--acc),.15);box-shadow:inset 0 0 0 1px rgba(var(--acc),.38),0 0 22px -2px rgba(var(--acc),.28)}
+#dock button:active{transform:scale(.93)}
+#dock .bdg{display:none;position:absolute;top:6px;left:calc(50% + 7px);width:10px;height:10px;border-radius:50%;background:var(--warn);box-shadow:0 0 10px var(--warn);animation:pl .8s infinite}
+#app.alert #dock .bdg{display:block}
+html.scroll #app[data-p]>.col,html.scroll #app[data-p]>.pg{display:none;grid-area:page;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;flex-direction:column;gap:10px;padding:2px 1px 14px;scrollbar-width:none}
+html.scroll #app[data-p]>.col::-webkit-scrollbar,html.scroll #app[data-p]>.pg::-webkit-scrollbar{display:none}
+html.scroll #app[data-p=home]>#center,html.scroll #app[data-p=chat]>#mid,html.scroll #app[data-p=today]>#left,html.scroll #app[data-p=media]>#right,html.scroll #app[data-p=more]>#more{display:flex;animation:pgin .3s cubic-bezier(.2,.8,.2,1)}
+@keyframes pgin{from{opacity:0;transform:translateY(10px)}}
+html.scroll #app[data-p=more]>#more .view{display:flex!important;grid-area:auto}
+html.scroll #left>.panel:nth-child(3){order:-2}html.scroll #left>.panel:nth-child(4){order:-1}
+html.scroll #app[data-p=chat]>#mid{overflow:hidden;padding-bottom:0}
+html.scroll #mid>.panel:first-child{flex:1 1 0!important;min-height:0}
+html.scroll #mid>.panel:nth-child(2){display:none}html.scroll #mid>.panel:nth-child(3){display:none}
+html.scroll #app.busy #mid>.panel:nth-child(2),html.scroll #app.alert #mid>.panel:nth-child(3){display:flex;max-height:120px}
+html.scroll #log{flex:1 1 0;height:auto;min-height:0}
+html.scroll #log .m{font-size:15px}
+html.scroll #bot{grid-area:bot;position:relative;bottom:auto;margin:0;padding:0;border:0;background:none;box-shadow:none;border-radius:0;gap:10px;z-index:5}
+html.scroll #bot .os{display:none}
+html.scroll #talk{height:54px;font-size:13.5px;letter-spacing:.08em}
+html.scroll #app:not([data-p=home]) #talk{height:48px}
+html.scroll #center #stage{flex:1 1 auto!important;height:auto!important;min-height:240px}
+html.scroll #center #core{flex:none!important;padding:8px 14px}
+html.scroll #stage{cursor:pointer}
+html.scroll #title h1{letter-spacing:.34em}
+html.scroll #now{display:flex;flex:none!important}
+
+/* ---------- iPhone ---------- */
+html.mob #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto;grid-template-areas:"top" "page" "bot" "dock";gap:8px;padding:max(8px,env(safe-area-inset-top)) 10px 0}
+html.mob #dock{margin:0 -10px}
+html.mob #app[data-p=home]>#center{overflow:hidden}
+html.mob #app:not([data-p=home]) #bot #speaklbl{display:flex}
+html.mob #top{border-radius:14px}
+html.mob #core .l small,html.mob #core #corehint{font-size:11px}
+html.mob #core .sub{display:none}
+html.mob #app[data-p=home] #bot{padding:0 0 2px}
+
+/* ---------- iPad: split view (orb left, content right); portrait stacks ---------- */
+html.tab #app{grid-template-columns:minmax(300px,.82fr) minmax(0,1.18fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"top top" "center page" "bot dock";gap:12px;padding-bottom:max(12px,env(safe-area-inset-bottom))!important}
+html.tab #app[data-p]>#center{display:flex;grid-area:center;flex-direction:column;gap:12px;min-height:0;overflow:hidden;padding:0;animation:none}
+html.tab #dock{border:1px solid rgba(100,195,255,.3);border-radius:20px;padding:6px}
+html.tab #dock [data-p=home]{display:none}
+html.tab #app[data-p=home]>#mid{display:flex}
+html.tab #app[data-p=home]>#mid{overflow:hidden}
+html.tab #log .m{font-size:15.5px}
+html.tab #stage #cs{display:none}
+html.tab #bot{align-self:end}
+html.tab.pt #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto clamp(210px,27dvh,330px) minmax(0,1fr) auto auto;grid-template-areas:"top" "center" "page" "bot" "dock"}
+html.tab.pt #core .l>.sub{display:none}
+html.tab.pt #app[data-p]>#center{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:12px}
+html.tab.pt #center #stage{grid-row:1/3;grid-column:1;min-height:0}html.tab.pt #center #core{grid-column:2;grid-row:1}html.tab.pt #center #now{grid-column:2;grid-row:2;min-height:0;overflow:hidden}
+
+/* phone fixes */
+#now,#now *{text-transform:none;letter-spacing:normal}#now .nk{text-transform:uppercase;letter-spacing:.2em}#now .qchip{text-transform:uppercase;letter-spacing:.07em}
+html.mob #states,html.mob .mk2,html.tab #states,html.tab .mk2{display:none}
+html.mob #core,html.tab #core{padding:8px 14px!important}html.mob #core .l,html.tab #core .l{text-align:center;width:100%}html.mob #core h2,html.tab #core h2{font-size:12px;margin:0}
+html.mob #title h1{font-size:clamp(24px,9vw,36px);letter-spacing:.28em;padding-left:.28em}html.tab #title h1{font-size:clamp(22px,3.2vw,40px);letter-spacing:.24em;padding-left:.24em}
+html.mob #top{flex-wrap:wrap;gap:8px;padding:8px 10px}
+html.mob .logo b{font-size:13px;letter-spacing:.14em}html.mob .logo span{display:none}
+html.mob #top>.sysok{flex:1 1 0;min-width:0;overflow:hidden;padding:5px 9px}
+html.mob .sysok small{display:none}html.mob #sysst{display:block;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9.5px;letter-spacing:.1em}
+html.mob #stop2{padding:8px 10px;margin-left:0}
+html.tab #nowq{display:none}
 </style></head><body>
-<div id="app" data-t="chat">
+<div id="app" data-t="chat" data-p="home">
   <header id="top">
     <div class="logo"><div class="mk">J</div><div><b>J.H.A.C.V.I.S</b><span>Command center</span></div></div>
     <div class="date"><span id="d1"></span><b id="d2"></b></div>
@@ -335,6 +431,7 @@ html.scroll .sctl button.big{width:52px;height:52px}
         <div class="stt" data-s="executing"><i>▸</i>Executing</div><div class="stt alert" data-s="waiting"><i>!</i>Needs you</div>
       </div>
     </div>
+    <div class="panel" id="now"><div class="nk">Last reply</div><div id="nowt">Say hello, Sir Ace.</div><div class="nq" id="nowq"></div></div>
   </div>
 
   <div class="col" id="mid">
@@ -356,8 +453,10 @@ html.scroll .sctl button.big{width:52px;height:52px}
     <div class="panel emg" style="flex:none"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">⏻ Emergency stop</button></div></div>
   </div>
 
+  <div class="pg" id="more">
   <div class="panel view" id="v-mem"><div class="ph"><i>◈</i>Memory<small id="memc"></small></div><div class="pb" id="memv"></div></div>
   <div class="panel view" id="v-aud"><div class="ph"><i>▤</i>Activity<small>permission decisions</small></div><div class="pb"><div id="acct"></div><div id="devv"></div><div id="audv"></div></div></div>
+  </div>
 
   <footer id="bot">
     <div class="os">JHACVIS OS<small>local · private</small></div>
@@ -366,7 +465,7 @@ html.scroll .sctl button.big{width:52px;height:52px}
     <label class="tg" id="speaklbl"><input type="checkbox" id="speak"><i></i><span class="lg">Speak responses</span><span class="sh">Speak</span></label>
     <div class="tg" title="Outward-facing actions always ask. This is not switchable."><i style="opacity:.5"></i>Auto-approve: OFF</div>
   </footer>
-<nav id="tabs" aria-label="Sections"><button data-t="chat" class="on"><i>›_</i>Chat</button><button data-t="core"><i>◉</i>Core</button><button data-t="status"><i>◈</i>Status</button><button data-t="actions"><i>»</i>Actions</button><button data-t="mem"><i>▤</i>Memory</button><button data-t="aud"><i>⚑</i>Activity</button></nav>
+<nav id="dock" aria-label="Sections"><button data-p="home" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg><span>Core</span></button><button data-p="chat" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span>Chat</span><b class=bdg></b></button><button data-p="today" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Today</span></button><button data-p="media" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>Media</span></button><button data-p="more" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>More</span></button></nav>
 </div>
 <div id="veil"></div>
 
@@ -397,27 +496,28 @@ let busy=false,listening=false,alerts=0,exchanges=0,busyAt=0,lastLat=null,tools=
 const pending={};
 function mode(){return alerts?'waiting':listening?'listening':busy?(tools.length?'executing':'thinking'):'idle'}
 function sync(){
-  const m=mode();
+  const m=mode();document.documentElement.dataset.m=m;$('#app').classList.toggle('alert',!!alerts);$('#app').classList.toggle('busy',!!busy);
   $('#sysok').className='sysok '+(m==='waiting'?'alert':m==='idle'?'':'busy');
-  $('#sysst').textContent=m==='waiting'?'Approval needed':m==='idle'?'All systems operational':m==='listening'?'Listening':m==='executing'?'Executing':'Thinking';
+  $('#sysst').textContent=m==='waiting'?'Approval needed':m==='idle'?(document.documentElement.classList.contains('mob')?'Online':'All systems operational'):m==='listening'?'Listening':m==='executing'?'Executing':'Thinking';
   $('#syssub').textContent=m==='idle'?'online · '+(sysd?sysd.voice:'ready'):'';
   $('#corest').textContent=m==='idle'?'STANDBY':m.toUpperCase();
-  $('#corehint').textContent={idle:'Tap the mic below, or type in the console.',listening:'Listening… speak now.',thinking:'Working on it…',executing:'Using your connected tools…',waiting:'Waiting for your decision.'}[m];
+  $('#corehint').textContent={idle:document.documentElement.classList.contains('scroll')?'Tap the orb or the mic below to talk.':'Tap the mic below, or type in the console.',listening:'Listening… speak now.',thinking:'Working on it…',executing:'Using your connected tools…',waiting:'Waiting for your decision.'}[m];
   $('#tsub').textContent={idle:'awaiting instruction',listening:'listening',thinking:'thinking',executing:'executing',waiting:'needs your approval'}[m];
   document.querySelectorAll('.stt').forEach(s=>s.classList.toggle('on',s.dataset.s===({idle:'',listening:'listening',thinking:'thinking',executing:'executing',waiting:'waiting'})[m]));
   $('#send').disabled=busy;$('#talk').disabled=false;$('#talk').classList.toggle('live',listening);
-  $('#talk').textContent=convo?'● In conversation · tap to end':listening?'■ Listening · tap to stop':'🎙 Talk to Jhacvis';$('#talk').classList.toggle('live',convo||listening);
+  $('#talk').textContent=convo?'● In conversation · tap to end':listening?'■ Listening · tap to stop':'Talk to Jhacvis';$('#talk').classList.toggle('live',convo||listening);
   $('#exc').textContent=exchanges+' exchanges'+(lastLat?' · '+lastLat.toFixed(1)+' s last':'')}
 function clock(){const n=new Date();$('#d1').textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('#d2').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
 function clockStrip(){const n=new Date();$('#sdt').textContent=n.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' \u00b7 '+n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
 clockStrip();setInterval(clockStrip,15000);
 clock();setInterval(clock,1000);
 let liveEl=null;
-function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';log.append(liveEl)}liveEl.dataset.raw+=t;liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
+function nowSay(t){const n=$('#nowt');if(n&&t)n.textContent=cleanSpeech(t)}
+function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';log.append(liveEl)}liveEl.dataset.raw+=t;nowSay(liveEl.dataset.raw);liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
 function removeLive(){if(liveEl){liveEl.remove();liveEl=null}}
 function caption(t){const c=$('#caption');c.style.display=t?'block':'none';c.textContent=t?'🎙 '+t:''}
 function add(kind,text,via,by){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
-  m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
+  if(kind==='a')nowSay(text);m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
 function decide(id,dc){post('/api/approve',{id,decision:dc})}
@@ -482,7 +582,7 @@ const CID=Math.random().toString(36).slice(2,12);
    directions just work. The browser asks permission once. ---- */
 let lastPos=null,placeName='';
 
-const useF=/^en-(US|LR|MM)$/i.test(navigator.language||'');
+const useF=false;                                                 /* metric only: always °C, km, m */
 async function loadWeather(){if(window.__DEMO||!lastPos)return;
   try{const r=await fetch('/api/weather?lat='+lastPos.lat.toFixed(3)+'&lon='+lastPos.lon.toFixed(3)+'&u='+(useF?'F':'C')).then(x=>x.json());
     if(!r.ok)return;const w=$('#wx');w.hidden=false;$('#wxi').textContent=r.icon;$('#wxt').textContent=r.temp+'\u00b0'+r.unit;
@@ -639,7 +739,7 @@ function phoneTalk(){
   try{r.start()}catch(e){rec=null;listening=false;sync()}}
 [['◔','Brief me','Give me my morning brief for today.'],['⚑','Urgent','Check for anything urgent across email, Slack and Jira right now.'],
  ['▦','Prep meeting','Prep me for my next meeting.'],['◑','Wrap up','Give me an end-of-day wrap-up.']].forEach(([i,l,p])=>{
-  const b=el('button','qchip',i+' '+l);b.type='button';b.onclick=()=>send(p);$('#qa').append(b)});
+  [$('#qa'),$('#nowq')].forEach(h=>{const b=el('button','qchip',i+' '+l);b.type='button';b.onclick=()=>send(p);h.append(b)})});
 const TRY=['pause the music','navigate home','what is on my calendar today?','volume 30','play some jazz','correct my grammar: me and him goes'];let ti=0;
 setInterval(()=>{const q=$('#q');if(q&&!q.value&&document.activeElement!==q){ti=(ti+1)%TRY.length;q.placeholder='> Try: '+TRY[ti]}},6000);
 function go(t){$('#app').dataset.t=t;
@@ -648,6 +748,14 @@ function go(t){$('#app').dataset.t=t;
   if(t==='chat')setTimeout(()=>{log.scrollTop=log.scrollHeight},0)}
 document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>go(b.dataset.t));
 $('#stop2').onclick=()=>post('/api/stop');
+function pg(p){const a=$('#app');a.dataset.p=p;document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.p===p||(p==='home'&&b.dataset.p==='chat'&&document.documentElement.classList.contains('tab'))));
+  const pane={home:'#center',chat:'#mid',today:'#left',media:'#right',more:'#more'}[p],e=pane&&$(pane);if(e&&p!=='chat')e.scrollTop=0;
+  if(p==='chat'||(p==='home'&&document.documentElement.classList.contains('tab')))setTimeout(()=>{log.scrollTop=log.scrollHeight},30);
+  try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
+document.querySelectorAll('#dock button').forEach(b=>b.onclick=()=>pg(b.dataset.p));
+(function(){const h=document.documentElement;let tb=h.classList.contains('tab');pg(tb?'chat':'home');
+  addEventListener('resize',()=>{const n=h.classList.contains('tab');if(n!==tb){tb=n;pg(n?'chat':'home')}});
+  $('#stage').addEventListener('click',()=>{if(h.classList.contains('scroll'))$('#talk').click()})})();
 
 /* ---- data ---- */
 const pct=n=>n==null?'–':Math.round(n)+'%';
@@ -718,14 +826,16 @@ async function loadState(){
 /* ---- orb ---- */
 const cv=$('#orb'),cx=cv.getContext('2d');let W=0,H=0,dpr=1;
 function size(){dpr=Math.min(devicePixelRatio||1,2);const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
-const pal={idle:[55,200,255],busy:[150,235,255],alert:[255,177,61],listen:[56,232,160]};
-const GL='0123456789ABCDEF<>/\\|+-:';let ph=0,speed=1,glow=1;
+const pal={idle:[55,200,255],busy:[150,235,255],think:[176,130,255],alert:[255,177,61],listen:[56,232,160]};
+const GL='0123456789ABCDEF<>/\\|+-:';let ph=0,speed=1,glow=1,lvl=0;const lbuf=new Uint8Array(2048);
+function micLvl(){if(typeof convo!=='undefined'&&convo&&cAn){try{cAn.getByteTimeDomainData(lbuf);let q=0;for(let i=0;i<cAn.fftSize;i++){const v=(lbuf[i]-128)/128;q+=v*v}return Math.min(1,Math.sqrt(q/cAn.fftSize)*6)}catch(e){}}return 0}
 function ring(x,y,r,a0,a1,w,al,col){cx.beginPath();cx.arc(x,y,r,a0,a1);cx.lineWidth=w;cx.strokeStyle=`rgba(${col},${al})`;cx.stroke()}
 function frame(){
-  const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':(m==='idle'?'idle':'busy');
+  const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':m==='thinking'?'think':(m==='idle'?'idle':'busy');
+  const tl=(typeof speakingNow==='function'&&speakingNow())?.32+.22*Math.sin(ph*16):micLvl();lvl+=(tl-lvl)*.22;
   const tS=m==='idle'?1:m==='waiting'?1.5:3,tG=m==='idle'?1:1.45;speed+=(tS-speed)*.05;glow+=(tG-glow)*.05;ph+=.012*speed;
-  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.min(W*.5,H)*.36,col=pal[key].join(',');
-  const g=cx.createRadialGradient(x,y,0,x,y,R*2);g.addColorStop(0,`rgba(${col},${.30*glow})`);g.addColorStop(.5,`rgba(${col},${.09*glow})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
+  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.min(W*.5,H)*(W<520?.5:.36)*(1+lvl*.09),col=pal[key].join(',');
+  const g=cx.createRadialGradient(x,y,0,x,y,R*2);g.addColorStop(0,`rgba(${col},${(.30+lvl*.35)*glow})`);g.addColorStop(.5,`rgba(${col},${.09*glow})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   cx.lineCap='round';
   for(let k=0;k<2;k++){cx.save();cx.translate(x,y);cx.rotate(-.5+k*1.1+ph*.15*(k?-1:1));cx.beginPath();cx.ellipse(0,0,R*1.55,R*.5,0,0,Math.PI*2);cx.strokeStyle=k?'rgba(255,177,61,.55)':`rgba(${col},.6)`;cx.lineWidth=1.6;cx.shadowColor=k?'#ffb13d':`rgb(${col})`;cx.shadowBlur=10;cx.stroke();cx.restore()}
   for(let i=0;i<72;i++){const a=i/72*Math.PI*2+ph*.25,l=i%6?5:11,r0=R*1.2;cx.beginPath();cx.moveTo(x+Math.cos(a)*r0,y+Math.sin(a)*r0);cx.lineTo(x+Math.cos(a)*(r0+l),y+Math.sin(a)*(r0+l));cx.strokeStyle=`rgba(${col},${i%6?.22:.6})`;cx.lineWidth=i%6?1:1.6;cx.stroke()}
@@ -734,6 +844,8 @@ function frame(){
   for(let i=-3;i<=3;i++){const lat=i/4,rx=Rg*Math.sqrt(1-lat*lat);cx.beginPath();cx.ellipse(x,y+lat*Rg,rx,rx*.26,0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.38-Math.abs(lat)*.2})`;cx.stroke()}
   for(let i=0;i<6;i++){const a=spin+i*Math.PI/6;cx.beginPath();cx.ellipse(x,y,Math.abs(Math.cos(a))*Rg,Rg,0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.2+.26*Math.abs(Math.sin(a))})`;cx.stroke()}
   cx.beginPath();cx.arc(x,y,Rg,0,Math.PI*2);cx.strokeStyle=`rgba(${col},.65)`;cx.lineWidth=1.4;cx.stroke();
+  const nr=R*.2*(1+.1*Math.sin(ph*3)+lvl*.55),ng=cx.createRadialGradient(x,y,0,x,y,nr*3.4);ng.addColorStop(0,'rgba(255,255,255,.9)');ng.addColorStop(.22,`rgba(${col},.6)`);ng.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=ng;cx.beginPath();cx.arc(x,y,nr*3.4,0,7);cx.fill();
+  if(lvl>.03){ring(x,y,R*(1.08+lvl*.3),0,Math.PI*2,1.5+lvl*3,.12+lvl*.5,col);ring(x,y,R*(1.18+lvl*.5),0,Math.PI*2,1,.08+lvl*.3,col)}
   cx.setLineDash([1,6]);ring(x,y,R*1.34,0,Math.PI*2,1.4,.5,col);cx.setLineDash([]);
   cx.font='8px ui-monospace,Menlo,monospace';cx.textAlign='center';cx.textBaseline='middle';const off=Math.floor(ph*3);
   for(let i=0;i<64;i++){const a=i/64*Math.PI*2-ph*.18;cx.save();cx.translate(x+Math.cos(a)*R*1.46,y+Math.sin(a)*R*1.46);cx.rotate(a+Math.PI/2);cx.fillStyle=`rgba(${col},${.25+.35*((i+off)%7===0)})`;cx.fillText(GL[(i*7+off)%GL.length],0,0);cx.restore()}
@@ -747,7 +859,7 @@ let wt=0,amp=.08;
 function wave(){const m=mode();amp+=((m==='listening'?.9:m==='idle'?.07:m==='waiting'?.12:.5)-amp)*.08;wt+=.07+amp*.12;
   wx.clearRect(0,0,ww,wh);const n=Math.floor(ww/5),mid=wh/2;
   for(let i=0;i<n;i++){const t=i/n,env=Math.sin(t*Math.PI),v=Math.abs(Math.sin(i*.45+wt)*.55+Math.sin(i*.17-wt*1.3)*.45)*amp*env;
-    const h=Math.max(1.5,v*wh*.95);wx.fillStyle=m==='waiting'?'rgba(255,177,61,.9)':m==='listening'?'rgba(56,232,160,.9)':'rgba(70,170,255,.9)';wx.fillRect(i*5,mid-h/2,3,h)}
+    const h=Math.max(1.5,v*wh*.95*(1+lvl*1.2));wx.fillStyle=m==='waiting'?'rgba(255,177,61,.9)':m==='listening'?'rgba(56,232,160,.9)':m==='thinking'?'rgba(176,130,255,.9)':'rgba(70,170,255,.9)';wx.fillRect(i*5,mid-h/2,3,h)}
   requestAnimationFrame(wave)}
 function layout(){size();wsize()}
 addEventListener('resize',layout);
