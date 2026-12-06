@@ -35,7 +35,7 @@ import webbrowser
 from pathlib import Path
 
 from starlette.applications import Starlette
-from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from starlette.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response, FileResponse
 from starlette.routing import Route
 
 import fallback
@@ -629,7 +629,7 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
     meta = '<meta http-equiv="refresh" content="3">' if refresh else ""
     return HTMLResponse(
         f'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">{meta}'
-        '<title>Jhacvis</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#010610;'
+        '<title>JHACVIS</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#010610;'
         'color:#dcecff;font:16px -apple-system,sans-serif;text-align:center;padding:24px">'
         f'<div><div style="font:700 13px ui-monospace,Menlo,monospace;letter-spacing:.3em;color:#a4ecff;margin-bottom:14px">'
         f'J.H.A.C.V.I.S</div>{msg}</div>', status_code=status, headers={"Cache-Control": "no-store"})
@@ -640,6 +640,10 @@ PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
                 "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://sdk.scdn.co; "
                 "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co; frame-src https://sdk.scdn.co; "
                 "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: https://i.scdn.co"}
+
+
+async def icon(request):
+    return FileResponse(HOME / "icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
 async def index(request):
@@ -855,7 +859,7 @@ async def spotify_callback(request):
     except spotify.SpotifyError as e:
         return _note_page(f"<b>Spotify could not be connected.</b><br><span style='color:#6f8db3'>{_html.escape(str(e))}</span>", status=400)
     policy.audit("spotify_connect", "DRAFT", "user-allow", {}, "web")
-    return HTMLResponse("<!doctype html><meta charset=utf-8><title>Jhacvis</title><body style='background:#010610;color:#dcecff;"
+    return HTMLResponse("<!doctype html><meta charset=utf-8><title>JHACVIS</title><body style='background:#010610;color:#dcecff;"
                         "font:16px -apple-system,sans-serif;display:grid;place-items:center;min-height:100vh'>"
                         "<div>Spotify connected. <a style='color:#a4ecff' href='/'>Back to Jhacvis</a>"
                         "<script>location.replace('/')</script></div>", headers={"Cache-Control": "no-store"})
@@ -1183,7 +1187,7 @@ async def prune(request):
 
 
 app = Starlette(lifespan=_lifespan, routes=[
-    Route("/", index), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
+    Route("/", index), Route("/icon.png", icon), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
     Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
