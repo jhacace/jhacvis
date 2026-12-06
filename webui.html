@@ -410,6 +410,76 @@ html.scroll #ctabs button{min-height:40px}
 .lbl2{font:700 9.5px var(--mono);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin:2px 0}
 .tall summary{cursor:pointer;color:var(--cy2);font:700 10.5px var(--mono);letter-spacing:.08em;padding:6px 4px;min-height:44px;display:flex;align-items:center}
 .tclr{margin-left:10px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;font:700 9px var(--mono);letter-spacing:.08em;padding:3px 8px;cursor:pointer;text-transform:uppercase}.tclr.arm{color:#ffb4bb;border-color:var(--bad)}
+
+/* ---------- Desktop (Mac / large screens): roomy 3-column command center, every panel still visible ----------
+   Left: overview, services, today, alerts. Middle: orb banner over a large chat. Right: media, navigation, trips.
+   Only applies when the page is NOT in 'scroll' mode (>=1100px with a mouse); iPad and iPhone layouts are untouched. */
+@media(min-width:1100px){
+html:not(.scroll) body{font-size:14px;line-height:1.55}
+html:not(.scroll) #app{gap:16px;padding:16px 20px;
+  grid-template-columns:minmax(300px,.82fr) minmax(0,2fr) minmax(310px,.86fr);
+  grid-template-rows:auto clamp(210px,27vh,300px) minmax(0,1fr) auto;
+  grid-template-areas:"top top top" "left center right" "left mid right" "bot bot bot"}
+html:not(.scroll) .col{gap:16px}
+html:not(.scroll) #left,html:not(.scroll) #right{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
+html:not(.scroll) #left>.panel,html:not(.scroll) #right>.panel{flex:none!important}
+html:not(.scroll) #left>.panel:nth-child(2){min-height:150px}
+html:not(.scroll) #left>.panel:nth-child(3){min-height:300px;flex:1 0 auto!important}
+html:not(.scroll) #left>.panel:nth-child(4){min-height:120px}
+html:not(.scroll) #right>#wazep{min-height:300px;flex:1 0 auto!important}
+html:not(.scroll) .panel{border-radius:16px;box-shadow:0 0 18px rgba(40,140,255,.2),inset 0 0 30px rgba(40,130,255,.06)}
+html:not(.scroll) .ph{padding:13px 18px 11px;font-size:11px}
+html:not(.scroll) .pb{padding:14px 18px 16px}
+html:not(.scroll) #top{padding:10px 20px;border-radius:16px;gap:18px}
+html:not(.scroll) nav{gap:10px}html:not(.scroll) nav button{padding:10px 22px;font-size:11.5px;border-radius:10px}
+html:not(.scroll) #bot{padding:10px 20px;border-radius:16px}
+/* orb banner: orb on the left, status + last reply on the right */
+html:not(.scroll) #center{display:grid!important;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px;min-height:0;overflow:hidden}
+html:not(.scroll) #center #stage{grid-column:1;grid-row:1/3;min-height:0}
+html:not(.scroll) #center #core{grid-column:2;grid-row:1;height:auto;padding:12px 18px;gap:14px}
+html:not(.scroll) #center #now{grid-column:2;grid-row:2;min-height:0;overflow:auto;padding:14px 18px}
+html:not(.scroll) #core .mk2{width:56px;height:56px;font-size:20px}
+html:not(.scroll) #wave{height:38px}
+html:not(.scroll) #core .sub{font-size:12.5px}
+html:not(.scroll) #states{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+html:not(.scroll) #title h1{font-size:clamp(26px,3vw,44px)}
+html:not(.scroll) #cs{display:none}
+html:not(.scroll) #nowt{font-size:15px;-webkit-line-clamp:6}
+/* chat: the main workspace, bigger type and bubbles */
+html:not(.scroll) #mid{overflow:hidden}
+html:not(.scroll) #mid>.panel:nth-child(1){flex:1 1 0!important;min-height:340px}
+html:not(.scroll) #mid>.panel:nth-child(2),html:not(.scroll) #mid>.panel:nth-child(3){flex:none!important;min-height:110px;max-height:170px}
+html:not(.scroll) #log{padding:18px 22px;gap:14px}
+html:not(.scroll) .m{max-width:82%;font-size:14.5px;padding:12px 16px}
+html:not(.scroll) #ctabs{padding:12px 18px 4px}
+html:not(.scroll) #cmd{padding:12px 16px;gap:12px}
+html:not(.scroll) #q{font-size:14.5px;padding:12px 14px;border-radius:12px}
+html:not(.scroll) #send{width:46px;height:46px}
+/* Memory / Activity views take the whole workspace */
+html:not(.scroll) .view{grid-area:left/left/right/right}
+html:not(.scroll) .view .pb{padding:20px 26px}
+}
+
+/* ---------- iPad + iPhone: same roomier look as desktop (more padding, larger type, rounder panels) ---------- */
+html.tab .panel,html.mob .panel{border-radius:16px;box-shadow:0 0 18px rgba(40,140,255,.2),inset 0 0 30px rgba(40,130,255,.06)}
+html.tab .ph,html.mob .ph{padding:13px 16px 11px;font-size:11px}
+html.tab .pb,html.mob .pb{padding:14px 16px 16px}
+html.tab #top,html.mob #top{border-radius:16px}
+html.tab #bot,html.mob #bot{border-radius:16px}
+html.tab #app{gap:16px}html.mob #app{gap:12px}
+html.tab .col,html.mob .col{gap:14px}
+html.tab #log,html.mob #log{padding:16px 16px;gap:13px}
+html.tab .m{max-width:84%;font-size:15.5px;padding:12px 16px}
+html.mob .m{max-width:92%;font-size:15px;padding:11px 14px}
+html.tab #ctabs,html.mob #ctabs{padding:12px 14px 4px}
+html.tab #cmd,html.mob #cmd{padding:12px 14px;gap:12px}
+html.tab #q,html.mob #q{font-size:16px;padding:12px 14px;border-radius:12px}
+html.tab #send,html.mob #send{width:48px;height:48px}
+html.tab #core,html.mob #core{padding:12px 16px!important}
+html.tab #now,html.mob #now{padding:14px 16px}
+html.tab #dock,html.mob #dock{padding:8px}
+html.tab #dock button,html.mob #dock button{padding-top:10px;padding-bottom:10px}
+html.tab .view .pb,html.mob .view .pb{padding:18px 20px}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
