@@ -378,7 +378,7 @@ html.tab #app[data-p=home]>#mid{overflow:hidden}
 html.tab #log .m{font-size:15.5px}
 html.tab #stage #cs{display:none}
 html.tab #bot{align-self:end}
-html.tab.pt #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto clamp(210px,27dvh,330px) minmax(0,1fr) auto auto;grid-template-areas:"top" "center" "page" "bot" "dock"}
+html.tab.pt #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto clamp(260px,32dvh,400px) minmax(0,1fr) auto auto;grid-template-areas:"top" "center" "page" "bot" "dock"}
 html.tab.pt #core .l>.sub{display:none}
 html.tab.pt #app[data-p]>#center{display:grid;grid-template-columns:1.15fr 1fr;grid-template-rows:auto minmax(0,1fr);gap:12px}
 html.tab.pt #center #stage{grid-row:1/3;grid-column:1;min-height:0}html.tab.pt #center #core{grid-column:2;grid-row:1}html.tab.pt #center #now{grid-column:2;grid-row:2;min-height:0;overflow:hidden}
@@ -418,7 +418,7 @@ html.scroll #ctabs button{min-height:40px}
 html:not(.scroll) body{font-size:14px;line-height:1.55}
 html:not(.scroll) #app{gap:16px;padding:16px 20px;
   grid-template-columns:minmax(300px,.82fr) minmax(0,2fr) minmax(310px,.86fr);
-  grid-template-rows:auto clamp(210px,27vh,300px) minmax(0,1fr) auto;
+  grid-template-rows:auto clamp(270px,36vh,430px) minmax(0,1fr) auto;
   grid-template-areas:"top top top" "left center right" "left mid right" "bot bot bot"}
 html:not(.scroll) .col{gap:16px}
 html:not(.scroll) #left,html:not(.scroll) #right{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px;scrollbar-color:rgba(60,160,255,.45) transparent}
@@ -446,9 +446,9 @@ html:not(.scroll) #title h1{font-size:clamp(26px,3vw,44px)}
 html:not(.scroll) #cs{display:none}
 html:not(.scroll) #nowt{font-size:15px;-webkit-line-clamp:6}
 /* chat: the main workspace, bigger type and bubbles */
-html:not(.scroll) #mid{overflow:hidden}
-html:not(.scroll) #mid>.panel:nth-child(1){flex:1 1 0!important;min-height:340px}
-html:not(.scroll) #mid>.panel:nth-child(2),html:not(.scroll) #mid>.panel:nth-child(3){flex:none!important;min-height:110px;max-height:170px}
+html:not(.scroll) #mid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) clamp(110px,16vh,170px);gap:16px;overflow:hidden}
+html:not(.scroll) #mid>.panel:nth-child(1){grid-column:1/3;min-height:0}
+html:not(.scroll) #mid>.panel:nth-child(2),html:not(.scroll) #mid>.panel:nth-child(3){min-height:0}
 html:not(.scroll) #log{padding:18px 22px;gap:14px}
 html:not(.scroll) .m{max-width:82%;font-size:14.5px;padding:12px 16px}
 html:not(.scroll) #ctabs{padding:12px 18px 4px}
@@ -945,7 +945,7 @@ function frame(){
   const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':m==='thinking'?'think':(m==='idle'?'idle':'busy');
   const tl=(typeof speakingNow==='function'&&speakingNow())?.32+.22*Math.sin(ph*16):micLvl();lvl+=(tl-lvl)*.22;
   const tS=m==='idle'?1:m==='waiting'?1.5:3,tG=m==='idle'?1:1.45;speed+=(tS-speed)*.05;glow+=(tG-glow)*.05;ph+=.012*speed;
-  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.min(W*.5,H)*(W<520?.5:H<340?.27:.36)*(1+lvl*.09),col=pal[key].join(',');
+  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.max(24,Math.min((H*.5-12)/1.74,W*.5/1.72))*(1+lvl*.06),col=pal[key].join(',');
   const g=cx.createRadialGradient(x,y,0,x,y,R*2);g.addColorStop(0,`rgba(${col},${(.30+lvl*.35)*glow})`);g.addColorStop(.5,`rgba(${col},${.09*glow})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   cx.lineCap='round';
   for(let k=0;k<2;k++){cx.save();cx.translate(x,y);cx.rotate(-.5+k*1.1+ph*.15*(k?-1:1));cx.beginPath();cx.ellipse(0,0,R*1.55,R*.5,0,0,Math.PI*2);cx.strokeStyle=k?'rgba(255,177,61,.55)':`rgba(${col},.6)`;cx.lineWidth=1.6;cx.shadowColor=k?'#ffb13d':`rgb(${col})`;cx.shadowBlur=10;cx.stroke();cx.restore()}
@@ -960,7 +960,13 @@ function frame(){
   cx.setLineDash([1,6]);ring(x,y,R*1.34,0,Math.PI*2,1.4,.5,col);cx.setLineDash([]);
   cx.font='8px ui-monospace,Menlo,monospace';cx.textAlign='center';cx.textBaseline='middle';const off=Math.floor(ph*3);
   for(let i=0;i<64;i++){const a=i/64*Math.PI*2-ph*.18;cx.save();cx.translate(x+Math.cos(a)*R*1.46,y+Math.sin(a)*R*1.46);cx.rotate(a+Math.PI/2);cx.fillStyle=`rgba(${col},${.25+.35*((i+off)%7===0)})`;cx.fillText(GL[(i*7+off)%GL.length],0,0);cx.restore()}
-  for(let k=0;k<3;k++){cx.beginPath();cx.ellipse(x,y+R*1.55+k*6,R*(1.5-k*.3),R*(.2-k*.04),0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.5-k*.13})`;cx.lineWidth=1.2;cx.stroke()}
+  for(let k=0;k<3;k++){cx.beginPath();cx.ellipse(x,y+R*1.42+k*5,R*(1.4-k*.28),R*(.17-k*.035),0,0,Math.PI*2);cx.strokeStyle=`rgba(${col},${.5-k*.13})`;cx.lineWidth=1.2;cx.stroke()}
+  /* radar sweep, orbiting satellites with comet trails, and a segmented outer halo (all inside the fitted radius) */
+  if(cx.createConicGradient){const sw=cx.createConicGradient(ph*1.6,x,y);sw.addColorStop(0,`rgba(${col},0)`);sw.addColorStop(.86,`rgba(${col},0)`);sw.addColorStop(1,`rgba(${col},${.30*glow})`);cx.fillStyle=sw;cx.beginPath();cx.arc(x,y,R*1.3,0,Math.PI*2);cx.fill()}
+  for(let k=0;k<3;k++){const dir=k%2?-1:1,sp=(.9+k*.45)*dir,rr=R*(1.34-k*.1);
+    for(let t=0;t<16;t++){const a=ph*sp*1.3+k*2.1-t*.035*dir;cx.beginPath();cx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.94,Math.max(.5,2.6-t*.15),0,7);cx.fillStyle=`rgba(${k===1?'255,177,61':col},${(1-t/16)*.8})`;cx.fill()}
+    const a=ph*sp*1.3+k*2.1;cx.shadowColor=k===1?'#ffb13d':`rgb(${col})`;cx.shadowBlur=14;cx.beginPath();cx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.94,3.4,0,7);cx.fillStyle='#fff';cx.fill();cx.shadowBlur=0}
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2+ph*.2;ring(x,y,R*1.66,a,a+.38,2.2,.38+.25*Math.sin(ph*2+i),col)}
   requestAnimationFrame(frame)}
 
 /* ---- waveform (a state indicator, not a live audio level) ---- */
