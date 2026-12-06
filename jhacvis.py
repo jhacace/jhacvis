@@ -126,7 +126,7 @@ async def can_use_tool(tool_name: str, tool_input: dict, _ctx):
     if tier in ("READ", "INTERNAL"):
         policy.audit(tool_name, tier, "auto-allow", tool_input, "repl")
         return PermissionResultAllow()
-    if policy.short(tool_name) == "Bash" and policy.safe_bash((tool_input or {}).get("command")):
+    if policy.safe_tool(tool_name, tool_input):
         policy.audit(tool_name, tier, "auto-allow-safe", tool_input, "repl")
         return PermissionResultAllow()
     if tool_name in session_allow and tier != "OUTWARD":

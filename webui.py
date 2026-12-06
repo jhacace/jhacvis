@@ -281,7 +281,7 @@ class Hub:
         if tier in ("READ", "INTERNAL"):
             policy.audit(tool_name, tier, "auto-allow", tool_input, "web")
             return jhacvis.PermissionResultAllow()
-        if policy.short(tool_name) == "Bash" and policy.safe_bash((tool_input or {}).get("command")):
+        if policy.safe_tool(tool_name, tool_input):
             policy.audit(tool_name, tier, "auto-allow-safe", tool_input, "web")     # read-only command, /tmp writes only
             return jhacvis.PermissionResultAllow()
         if tool_name in self.session_allow and tier != "OUTWARD":

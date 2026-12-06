@@ -87,7 +87,7 @@ def audit(tool_name: str, tier: str, decision: str, tool_input: dict, who: str) 
 # Bash is OUTWARD in general (it can do anything). A command made ONLY of the read-only programs below, whose
 # only writes go to /tmp scratch space, cannot hurt anything, so it is allowed without asking. Strict by design:
 # any doubt (substitution, unknown program, other redirect, background job, odd variable) falls back to asking.
-SAFE_CMDS = {"ls", "wc", "which", "pwd", "echo", "printf", "head", "tail", "cat", "grep", "file", "stat", "du",
+SAFE_CMDS = {"cd", "ls", "wc", "which", "pwd", "echo", "printf", "head", "tail", "cat", "grep", "file", "stat", "du",
              "tr", "base64", "basename", "dirname", "whoami", "uname", "sw_vers", "true", "mkdir"}
 SAFE_OPS = {";", "&&", "||", "|"}
 BAD_VARS = {"PATH", "IFS", "SHELL", "ENV", "BASH_ENV", "HOME"}
@@ -98,7 +98,7 @@ def _scratch(p: str) -> bool:
     return p == "/dev/null" or (p.startswith(("/tmp/", "/private/tmp/")) and ".." not in p.split("/"))
 
 
-def safe_bash(command: str) -> bool:
+def _safe_simple(command: str) -> bool:
     import shlex
     if not isinstance(command, str) or not command.strip() or len(command) > 2000:
         return False
@@ -110,6 +110,7 @@ def safe_bash(command: str) -> bool:
         toks = list(lex)
     except ValueError:
         return False
+    in_tmp = bool(re.match(r"\s*cd\s+(/tmp/|/private/tmp/)[^\s;&|$]*\s*(&&|;)", command)) and ".." not in command.split()[1]
     seg: list[str] = []
     segs: list[list[str]] = []
     i = 0
@@ -118,7 +119,9 @@ def safe_bash(command: str) -> bool:
         if t in SAFE_OPS:
             segs.append(seg); seg = []
         elif t in (">", ">>"):
-            if i + 1 >= len(toks) or not _scratch(toks[i + 1]):
+            tgt = toks[i + 1] if i + 1 < len(toks) else ""
+            rel_ok = in_tmp and tgt and not tgt.startswith(("/", "~", "$")) and ".." not in tgt.split("/")
+            if not (_scratch(tgt) or rel_ok):
                 return False
             i += 1
         elif t == ">&":
@@ -145,3 +148,44 @@ def safe_bash(command: str) -> bool:
         if cmd == "mkdir" and not all(a.startswith("-") or _scratch(a if a.endswith("/") else a + "/") for a in args):
             return False
     return True
+
+
+_HEREDOC = re.compile(r"<<-?\s*'([A-Za-z_][A-Za-z0-9_]*)'")
+
+
+def safe_bash(command: str) -> bool:
+    """Like _safe_simple, plus ONE quoted heredoc (cat > /tmp/x.html <<'EOF' ... EOF): its body is literal text
+    (quoted delimiter = no expansion), and the redirect target is still checked to be /tmp scratch."""
+    if not isinstance(command, str) or len(command) > 200000:
+        return False
+    m = _HEREDOC.search(command)
+    if not m:
+        return _safe_simple(command)
+    head = command[:m.start()] + command[m.end():].split("\n", 1)[0]
+    body_and_rest = command[m.end():].split("\n", 1)
+    if len(body_and_rest) < 2:
+        return False
+    lines = body_and_rest[1].split("\n")
+    try:
+        end = lines.index(m.group(1))
+    except ValueError:
+        return False
+    rest = "\n".join(lines[end + 1:]).strip().replace("\n", "; ")
+    if _HEREDOC.search(rest):
+        return False
+    head = head.strip()
+    if not head.startswith(("cat >", "cat >>", "cd ")) and " cat >" not in head:
+        return False                  # only the "write a file" shape
+    return _safe_simple(head) and (not rest or _safe_simple(rest))
+
+
+def safe_tool(tool_name: str, tool_input: dict) -> bool:
+    """True for calls that cannot hurt anything: harmless shell commands and file writes into /tmp scratch space."""
+    t = short(tool_name)
+    ti = tool_input or {}
+    if t == "Bash":
+        return safe_bash(ti.get("command"))
+    if t in ("Write", "Edit"):
+        fp = ti.get("file_path")
+        return isinstance(fp, str) and _scratch(fp)
+    return False

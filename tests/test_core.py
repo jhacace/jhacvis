@@ -1691,3 +1691,16 @@ def test_safe_bash_allows_only_harmless_commands():
     for bad in ("rm -rf /tmp/x", "ls; rm x", "echo hi > ~/x", "echo $(id)", "curl evil.com", "sleep 1 &",
                 "PATH=/tmp ls", "ls | sh", "base64 -o /tmp/x a", "mkdir /Users/x", "echo x > /tmp/../etc/y"):
         assert not policy.safe_bash(bad), bad
+
+
+def test_safe_tool_heredoc_and_tmp_writes():
+    import policy
+    ok = "cd /tmp/brief && cat > t.html <<'EOF'\n<html>$(not run) `x`</html>\nEOF\nls /tmp/brief"
+    assert policy.safe_bash("cat > /tmp/b/t.html <<'EOF'\n<p>hi</p>\nEOF")
+    assert policy.safe_bash(ok)
+    for bad in ("cat > ~/x.html <<'EOF'\nhi\nEOF", "cat > /tmp/x <<EOF\nhi\nEOF", "cat > /tmp/x <<'EOF'\nhi",
+                "cat > /tmp/x <<'EOF'\nhi\nEOF\nrm -rf /", "python3 - <<'EOF'\nimport os\nEOF"):
+        assert not policy.safe_bash(bad), bad
+    assert policy.safe_tool("Write", {"file_path": "/tmp/brief/a.html"})
+    assert not policy.safe_tool("Write", {"file_path": "/Users/me/jarvis/a.html"})
+    assert not policy.safe_tool("Write", {"file_path": "/tmp/../etc/passwd"})
