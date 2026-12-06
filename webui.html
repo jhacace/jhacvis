@@ -395,6 +395,14 @@ html.mob .sysok small{display:none}html.mob #sysst{display:block;max-width:none;
 html.mob #stop2{padding:8px 10px;margin-left:0}
 html.tab #nowq{display:none}
 .ph .blink{color:var(--cy2);font:700 10px var(--mono);letter-spacing:.08em;text-decoration:none;margin-left:10px;white-space:nowrap;text-transform:none}.ph .blink:hover{color:#fff}
+#ctabs{display:flex;gap:6px;padding:8px 10px 2px;overflow-x:auto;scrollbar-width:none;flex:none}#ctabs::-webkit-scrollbar{display:none}
+#ctabs button{flex:none;position:relative;display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(150,200,255,.06);color:var(--mute);border-radius:99px;padding:7px 14px;font:700 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s,transform .12s}
+#ctabs button:active{transform:scale(.95)}#ctabs button .ic{font-size:12px;color:var(--cy)}
+#ctabs button.on{color:#fff;border-color:rgba(var(--acc),.7);background:rgba(var(--acc),.18);box-shadow:0 0 16px -4px rgba(var(--acc),.55)}
+#ctabs .dot{display:none;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:0 0 8px var(--warn)}#ctabs .dot.on{display:block}
+html.scroll #ctabs button{min-height:40px}
+.tabhint{align-self:center;margin:auto;max-width:80%;text-align:center;color:var(--mute);font-size:13px;line-height:1.5}
+.m[hidden]{display:none}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -437,6 +445,7 @@ html.tab #nowq{display:none}
 
   <div class="col" id="mid">
     <div class="panel" style="flex:3.2"><div class="ph"><i>›_</i>Command console<small id="exc">0 exchanges</small></div>
+      <div id="ctabs" role="tablist" aria-label="Chats"></div>
       <div id="log"></div>
       <div id="qa" class="qa" aria-label="Quick actions"></div>
       <div id="caption" class="caption"></div>
@@ -514,10 +523,12 @@ clockStrip();setInterval(clockStrip,15000);
 clock();setInterval(clock,1000);
 let liveEl=null;
 function nowSay(t){const n=$('#nowt');if(n&&t)n.textContent=cleanSpeech(t)}
-function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';log.append(liveEl)}liveEl.dataset.raw+=t;nowSay(liveEl.dataset.raw);liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
+function live(t){if(!liveEl){liveEl=el('div','m a live');liveEl.dataset.raw='';liveEl.dataset.sc=curTag;liveEl.hidden=scope!=='all'&&curTag!==scope;log.append(liveEl)}liveEl.dataset.raw+=t;nowSay(liveEl.dataset.raw);liveEl.replaceChildren(document.createTextNode(liveEl.dataset.raw));log.scrollTop=log.scrollHeight}
 function removeLive(){if(liveEl){liveEl.remove();liveEl=null}}
 function caption(t){const c=$('#caption');c.style.display=t?'block':'none';c.textContent=t?'🎙 '+t:''}
-function add(kind,text,via,by){const m=el('div','m '+kind);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
+let curTag='all';
+const tagOf=t=>{const m=String(t).match(/^\[\[scope:(\w+)\]\]\s*/);return m?{sc:m[1],clean:String(t).slice(m[0].length)}:{sc:'all',clean:String(t)}};
+function add(kind,text,via,by){if(kind==='u'){const g=tagOf(text);text=g.clean;curTag=g.sc}const m=el('div','m '+kind);m.dataset.sc=curTag;m.hidden=scope!=='all'&&curTag!==scope;if(kind!=='u'&&curTag!=='all'&&curTag!==scope)ctabDot(curTag,true);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
   if(kind==='a')nowSay(text);m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
@@ -544,7 +555,7 @@ function connect(){const es=new EventSource('/api/events');
   es.onmessage=e=>{const ev=JSON.parse(e.data);
     if(ev.scope==='mac'&&meRemote)return;                       /* the Mac's mic and voice are not this device's */
     const mine=ev.cid===CID||(!ev.cid&&!meRemote);               /* a reply or route for a request this page made (or the Mac's own mic) */
-    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via,i.by));exchanges=ev.items.filter(i=>i.type==='user').length}
+    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via,i.by));exchanges=ev.items.filter(i=>i.type==='user').length;setScope(scope)}
     else if(ev.type==='user'){caption('');vUser();add('u',ev.text);exchanges++}
     else if(ev.type==='delta'){live(ev.text);if(mine)vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
@@ -561,7 +572,26 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
 function send(t,force){t=t.trim();if(!t||(busy&&!force))return;
-  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:t,cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+/* ---- chat tabs: separate chats for Slack and Jira (add another entry here to add a tab) ---- */
+const SCOPES={all:{label:'All',icon:'\u25CE',ph:'> Enter command or speak\u2026'},
+ slack:{label:'Slack',icon:'#',ph:'> Ask about Slack\u2026',empty:'No Slack chats yet. Ask below or tap a shortcut.',
+  chips:[['@','My mentions','Show my unanswered Slack mentions and DMs from the last 2 days.'],['\u2709','DMs','Summarise my Slack DMs from today.'],['#','Channels','Give me a digest of what happened in my busiest Slack channels today.']]},
+ jira:{label:'Jira',icon:'\u25C6',ph:'> Ask about Jira\u2026',empty:'No Jira chats yet. Ask below or tap a shortcut.',
+  chips:[['\u25C6','My QA tickets','List the GD2 tickets in QA where I am the tester.'],['\u2691','Blocked','Show Jira issues assigned to me that are blocked or flagged.'],['\u25D4','Due soon','Show Jira issues assigned to me that are due within 7 days.']]}};
+let scope='all';try{scope=localStorage.getItem('jhacvis_scope')||'all'}catch(e){}if(!SCOPES[scope])scope='all';
+let baseChips=[];
+function ctabDot(sc,on){const d=document.querySelector('#ctabs [data-sc="'+sc+'"] .dot');if(d)d.classList.toggle('on',!!on)}
+function setScope(sc,quiet){if(!SCOPES[sc])sc='all';scope=sc;try{localStorage.setItem('jhacvis_scope',sc)}catch(e){}
+  document.querySelectorAll('#ctabs button').forEach(b=>b.classList.toggle('on',b.dataset.sc===sc));ctabDot(sc,false);
+  let shown=0;log.querySelectorAll('.m').forEach(m=>{const v=sc==='all'||m.dataset.sc===sc;m.hidden=!v;if(v)shown++});
+  const old=$('#tabhint');if(old)old.remove();if(!shown&&SCOPES[sc].empty){const h=el('div','tabhint',SCOPES[sc].empty);h.id='tabhint';log.append(h)}
+  const qa=$('#qa');qa.replaceChildren();
+  if(SCOPES[sc].chips)SCOPES[sc].chips.forEach(([i,l,p])=>{const b=el('button','qchip',i+' '+l);b.type='button';b.onclick=()=>send(p);qa.append(b)});else baseChips.forEach(c=>qa.append(c));
+  $('#q').placeholder=SCOPES[sc].ph;log.scrollTop=log.scrollHeight}
+Object.entries(SCOPES).forEach(([k,v])=>{const b=el('button','');b.type='button';b.dataset.sc=k;b.setAttribute('role','tab');
+  b.append(el('span','ic',v.icon),el('span','',v.label),el('i','dot'));b.onclick=()=>setScope(k);$('#ctabs').append(b)});
+setScope(scope);
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
@@ -741,6 +771,7 @@ function phoneTalk(){
 [['◔','Brief me','Give me my morning brief for today.'],['⚑','Urgent','Check for anything urgent across email, Slack and Jira right now.'],
  ['▦','Prep meeting','Prep me for my next meeting.'],['◑','Wrap up','Give me an end-of-day wrap-up.']].forEach(([i,l,p])=>{
   [$('#qa'),$('#nowq')].forEach(h=>{const b=el('button','qchip',i+' '+l);b.type='button';b.onclick=()=>send(p);h.append(b)})});
+baseChips=Array.from($('#qa').children);setScope(scope);
 const TRY=['pause the music','navigate home','what is on my calendar today?','volume 30','play some jazz','correct my grammar: me and him goes'];let ti=0;
 setInterval(()=>{const q=$('#q');if(q&&!q.value&&document.activeElement!==q){ti=(ti+1)%TRY.length;q.placeholder='> Try: '+TRY[ti]}},6000);
 function go(t){$('#app').dataset.t=t;

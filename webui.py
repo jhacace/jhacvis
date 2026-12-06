@@ -505,9 +505,10 @@ class Hub:
         self.origin = origin
         self.convo = convo  # a live voice conversation is answered in the instant voice; chat and prompts in the Fish voice
         self.cid = cid  # which page asked (None = the Mac's own mic)
-        if "voice" in sys.modules and quick.route(text, False) != {"kind": "hush"}:
+        bare = re.sub(r"^\[\[scope:\w+\]\]\s*", "", text)      # a chat tab's marker must not hide quick commands
+        if "voice" in sys.modules and quick.route(bare, False) != {"kind": "hush"}:
             sys.modules["voice"].unhush()  # a new request: speech is allowed again
-        cmd = quick.route(text, spotify.status()["connected"])
+        cmd = quick.route(bare, spotify.status()["connected"])
         if cmd:
             self.emit({"type": "user", "text": text})
             self.emit({"type": "busy"})
