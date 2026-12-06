@@ -23,8 +23,46 @@ FONT = HOME / "assets" / "fraunces-latin-600-normal.woff2"
 NAME = "Sir Ace"
 
 
+QA_CONFIG = HOME / "state" / "brief_qa.json"        # git-ignored: holds the Jira query (it names colleagues' account ids)
+
+
+def extra_sources() -> str:
+    """Prompt text for the Jira "In QA" section. Empty when state/brief_qa.json is absent.
+    count_jql = the whole team's queue (count only); jql = the user's own tickets (full detail)."""
+    import json
+    try:
+        c = json.loads(QA_CONFIG.read_text())
+        jql = " ".join(str(c["jql"]).split())
+    except (OSError, ValueError, KeyError):
+        return ""
+    site = str(c.get("site", "")).rstrip("/")
+    cid = str(c.get("cloud_id", ""))
+    team = ""
+    if c.get("count_jql"):
+        team = ("First call searchJiraIssuesUsingJql with cloudId " + cid + ", searchResultMode \"count\" and EXACTLY this JQL "
+                "(it is the whole team's queue: report ONLY its number, never list those tickets): "
+                + " ".join(str(c["count_jql"]).split()) + "\n")
+    return ("\nJira In QA: " + team + "Then call searchJiraIssuesUsingJql with cloudId " + cid +
+            ", fields [summary, assignee, customfield_10033, updated], maxResults 50 and EXACTLY this JQL "
+            "(these are the tickets assigned to the user to test): " + jql +
+            "\nAdd a section titled **In QA**: first bullet is the team count as returned (e.g. '8 tickets in QA across the team'), "
+            "then one bullet per ticket from the second query in the order returned, formatted "
+            "`[KEY](" + site + "/browse/KEY): summary (dev NAME, updated DATE)` using the assignee's display name. "
+            "If the second query returns none write 'None assigned to you.' If a query fails, name it under **Unavailable** "
+            "instead of guessing.\n")
+
+
 def _clean(s: str) -> str:
     return re.sub(r"^#{1,4}\s*|\*\*|:$", "", s.strip()).strip().rstrip(":").strip()
+
+
+def _has_bold_headline(md: str) -> bool:
+    for raw in md.split("\n"):
+        l = raw.strip()
+        if l:
+            if re.match(r"^\*\*[^*]+\*\*:?$|^#{1,4}\s|^\*\*(headline|summary|tl;dr):\*\*", l, re.I):
+                return True
+    return False
 
 
 def parse(md: str) -> dict:
@@ -36,7 +74,10 @@ def parse(md: str) -> dict:
             continue
         m = re.match(r"^\*\*([^*]+?):\*\*\s*(.+)$", l)                 # **Unavailable:** text
         h = re.match(r"^#{1,4}\s+(.*)$", l) or re.match(r"^\*\*([^*]+?)\*\*:?$", l)
-        if m:
+        if m and _clean(m[1]).lower() in ("headline", "summary", "tl;dr") and not out["headline"] and not out["sections"]:
+            out["headline"] = _clean(m[2])                       # "**Headline:** text" is the headline, not a section
+            cur = None
+        elif m:
             cur = {"title": _clean(m[1]), "items": [], "kind": "list"}
             cur["items"].append(m[2])
             out["sections"].append(cur)
@@ -51,17 +92,38 @@ def parse(md: str) -> dict:
         else:
             item = re.sub(r"^\s*(?:[-*•]|\d+[.)])\s+", "", l)
             if cur is None:
-                if not out["headline"]:
+                if not out["headline"] and not _has_bold_headline(md):
                     out["headline"] = _clean(item)
                     continue
-                cur = {"title": "Notes", "items": [], "kind": "list"}
-                out["sections"].append(cur)
+                if re.search(r"connector|endpoint|re-?authori[sz]", item, re.I):
+                    cur = {"title": "Heads-up", "items": [], "kind": "note"}
+                    out["sections"].append(cur)
+                else:
+                    continue                                   # stray narration ("Retry Jira with fixed JQL.") is dropped
             cur["items"].append(item)
     for s in out["sections"]:
         t = s["title"].lower()
         s["kind"] = "top" if "top 3" in t or "top three" in t else \
             "note" if t.startswith(("unavailable", "couldn", "not checked")) else "list"
+    qa = next((x for x in out["sections"] if x["title"].lower().startswith("in qa")), None)
+    if qa:
+        tickets = [i for i in qa["items"] if "/browse/" in i]
+        team = next((i for i in qa["items"] if "/browse/" not in i and re.search(r"\d", i) and len(i) < 90), "")
+        n = len(tickets)                                   # the user's own count is computed here, never trusted from the model
+        mine = f"{n} assigned to you" if n else "none assigned to you"
+        qa["items"] = [(team.rstrip(". ") + " · " if team else "") + mine] + tickets
+        qa["kind"] = "qa"
+        out["headline"] = re.sub(r"\b\d+(\s+(?:QA\s+)?tickets?\s+(?:are\s+)?(?:assigned to you|of yours))",
+                                 lambda m: f"{n}{m.group(1)}", out["headline"])
     return out
+
+
+def _me() -> str:
+    import json
+    try:
+        return str(json.loads(QA_CONFIG.read_text()).get("me", ""))
+    except (OSError, ValueError):
+        return ""
 
 
 def _inline(s: str) -> str:
@@ -115,6 +177,11 @@ def render(md: str, now: datetime | None = None) -> str:
         elif s["kind"] == "note":
             cards.append(f'<section class="card note"><h2>{html.escape(s["title"])}</h2>'
                          + "".join(f"<p>{_inline(i)}</p>" for i in s["items"]) + "</section>")
+        elif s["kind"] == "qa":
+            me = _me()
+            lis = "".join(f'<li class="{"mine" if me and me in i else ""}">{_inline(i)}</li>' for i in s["items"][1:])
+            cards.append(f'<section class="card qa"><h2>{html.escape(s["title"])}</h2>'
+                         f'<p class="cnt">{html.escape(s["items"][0])}</p><ul>{lis}</ul></section>')
         else:
             body = "<ul>" + "".join(f"<li>{_inline(i)}</li>" for i in s["items"]) + "</ul>"
             cards.append(f'<section class="card"><h2>{html.escape(s["title"])}</h2>{body}</section>')
@@ -137,7 +204,7 @@ main{padding:6px 18px 40px}
 .card ul,.card ol{margin:0;padding-left:20px}.card li{margin:7px 0}.card p{margin:6px 0}
 .top{border-color:var(--acc);box-shadow:0 8px 28px -14px var(--acc)}.top h2{color:var(--acc)}.top li{font-weight:500}
 .note{background:transparent;border-style:dashed}.note h2{color:var(--mute)}
-a{color:var(--acc)}code{font:13px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 6px;border-radius:6px}
+a{color:var(--acc)}.qa .cnt{font-weight:600;margin:0 0 6px}.qa li{font-size:14.5px}.qa li.mine{background:rgba(196,98,59,.12);border-radius:10px;padding:6px 10px;margin:8px -10px;list-style-position:inside}.qa li.mine:before{content:"Yours →  ";color:var(--acc);font-weight:600}code{font:13px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 6px;border-radius:6px}
 footer{text-align:center;color:var(--mute);font-size:12px;padding:0 0 28px}
 """
     date = now.strftime("%A, %-d %B %Y")

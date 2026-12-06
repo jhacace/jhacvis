@@ -93,17 +93,19 @@ def speak(text: str) -> None:
 
 
 async def brief() -> None:
+    import brief_render
     today = datetime.now().strftime("%A %B %d, %Y")
     text = await run(
         f"It is {today}. Build my morning brief from my connected sources: today's calendar "
-        "(times, who, prep needed), unread/important email needing a reply, Slack mentions and DMs "
+        "(times, who, prep needed), email (search Gmail with the exact query `is:unread newer_than:3d` across all mail, "
+        "not just the inbox; say how many are unread, group automated ones in one line, list anything from a real person; "
+        "never say nothing is unread unless that query returns zero), Slack mentions and DMs "
         "from the last day, Jira issues assigned to me that are blocked or due soon, and anything I'm "
         "waiting on from others for 2+ days. "
-        "Format: one-line headline, then short sections only for sources that have something. "
-        "End with 'Top 3 for today'. Keep it under 250 words."
+        "Format: first line is the one-line headline in bold with no label (no 'Headline:'), then short **Section** headings only for sources that have something. "
+        "End with 'Top 3 for today'. Keep it under 250 words, not counting the In QA list. " + brief_render.extra_sources()
     )
     BRIEFS.mkdir(exist_ok=True)
-    import brief_render
     path = brief_render.save(text)                     # saves briefs/DATE.md and builds the styled page
     headline = text.splitlines()[0].lstrip("# ").strip() if text else "Brief ready"
     notify("Jhacvis: morning brief", headline)

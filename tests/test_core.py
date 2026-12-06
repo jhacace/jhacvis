@@ -1723,3 +1723,50 @@ def test_brief_render_links_https_only():
     page = brief_render.render("**H**\n\n**Slack**\n- see [DM](https://x.slack.com/a/b) and [bad](javascript:alert(1))\n")
     assert 'href="https://x.slack.com/a/b"' in page and "noopener" in page
     assert "href=\"javascript" not in page
+
+
+def test_brief_render_labelled_headline():
+    import brief_render
+    p = brief_render.parse("**Headline:** Quiet Sunday.\n\n**Slack**\n- hi\n\n**Top 3 for today**\n1. a\n")
+    assert p["headline"] == "Quiet Sunday." and [s["title"] for s in p["sections"]] == ["Slack", "Top 3 for today"]
+
+
+def test_brief_render_drops_stray_narration_and_keeps_notices():
+    import brief_render
+    md = ("Retry Jira with fixed JQL.\n**Quiet day**\n\nYour Atlassian connection is using a deprecated endpoint.\n\n"
+          "**Slack**\n- hi\n")
+    p = brief_render.parse(md)
+    assert p["headline"] == "Quiet day"
+    assert [s["title"] for s in p["sections"]] == ["Heads-up", "Slack"]
+
+
+def test_extra_sources_reads_private_config():
+    import json, tempfile
+    from pathlib import Path
+    import brief_render
+    old = brief_render.QA_CONFIG
+    try:
+        d = Path(tempfile.mkdtemp())
+        brief_render.QA_CONFIG = d / "missing.json"
+        assert brief_render.extra_sources() == ""
+        cfg = d / "q.json"
+        cfg.write_text(json.dumps({"cloud_id": "abc", "site": "https://x.atlassian.net/", "jql": 'project = "X"\nAND status = "In QA"'}))
+        brief_render.QA_CONFIG = cfg
+        out = brief_render.extra_sources()
+        assert 'project = "X" AND status = "In QA"' in out and "https://x.atlassian.net/browse/KEY" in out and "abc" in out
+        cfg.write_text(json.dumps({"cloud_id": "abc", "site": "https://x", "count_jql": "team q", "jql": "mine q"}))
+        out = brief_render.extra_sources()
+        assert 'searchResultMode "count"' in out and "team q" in out and "mine q" in out
+    finally:
+        brief_render.QA_CONFIG = old
+
+
+def test_brief_render_qa_count_is_computed():
+    import brief_render
+    md = ("**7 tickets assigned to you and a quiet day**\n\n**In QA**\n- 8 tickets in QA across the team\n"
+          "- [A-1](https://x/browse/A-1): one\n- [A-2](https://x/browse/A-2): two\n"
+          "The query returned 2 tickets, not 7.\n")
+    p = brief_render.parse(md)
+    assert p["headline"].startswith("2 tickets assigned to you")
+    qa = [s for s in p["sections"] if s["kind"] == "qa"][0]
+    assert qa["items"][0] == "8 tickets in QA across the team · 2 assigned to you" and len(qa["items"]) == 3
