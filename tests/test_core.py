@@ -1716,3 +1716,10 @@ def test_brief_render_parses_and_escapes():
     page = brief_render.render(md)
     assert "<script>" not in page and "&lt;script&gt;" in page      # nothing from the brief can run
     assert "Reply to Marco" in page and "Sir Ace" in page
+
+
+def test_brief_render_links_https_only():
+    import brief_render
+    page = brief_render.render("**H**\n\n**Slack**\n- see [DM](https://x.slack.com/a/b) and [bad](javascript:alert(1))\n")
+    assert 'href="https://x.slack.com/a/b"' in page and "noopener" in page
+    assert "href=\"javascript" not in page

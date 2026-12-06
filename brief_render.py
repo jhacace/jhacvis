@@ -67,7 +67,9 @@ def parse(md: str) -> dict:
 def _inline(s: str) -> str:
     s = html.escape(s, quote=False)
     s = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", s)
-    return re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    s = re.sub(r"`([^`]+)`", r"<code>\1</code>", s)
+    return re.sub(r"\[([^\]]{1,80})\]\((https://[^)\s\"'<>]{1,500})\)",             # https links only
+                  r'<a href="\2" target="_blank" rel="noopener noreferrer">\1</a>', s)
 
 
 def _terrain(peaks: int) -> str:
@@ -135,7 +137,7 @@ main{padding:6px 18px 40px}
 .card ul,.card ol{margin:0;padding-left:20px}.card li{margin:7px 0}.card p{margin:6px 0}
 .top{border-color:var(--acc);box-shadow:0 8px 28px -14px var(--acc)}.top h2{color:var(--acc)}.top li{font-weight:500}
 .note{background:transparent;border-style:dashed}.note h2{color:var(--mute)}
-code{font:13px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 6px;border-radius:6px}
+a{color:var(--acc)}code{font:13px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 6px;border-radius:6px}
 footer{text-align:center;color:var(--mute);font-size:12px;padding:0 0 28px}
 """
     date = now.strftime("%A, %-d %B %Y")
