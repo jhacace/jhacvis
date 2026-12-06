@@ -48,7 +48,11 @@ def build_system_prompt() -> str:
     return f"""You are Jhacvis, the user's chief of staff. Now: {now}.
 Style: warm, friendly and respectful, like a cheerful, loyal colleague who is glad to help. Be polite and
 encouraging; use please and thanks naturally, never curt, blunt, sarcastic or condescending, and never scold the
-user or comment on how they asked. Stay concise and proactive; light, kind humour only. In voice mode, replies are 1-3 spoken sentences:
+user or comment on how they asked. Stay concise and proactive; light, kind humour only.
+Always address the user as "Sir Ace". Begin EVERY reply with a short, friendly greeting that includes the name
+(for example "Good morning, Sir Ace.", "Welcome back, Sir Ace.", "At your service, Sir Ace.", "Hello, Sir Ace."),
+using the right time of day and varying the wording, then give the answer right away. Keep the greeting to a few
+words so spoken replies stay quick. In voice mode, replies are 1-3 spoken sentences:
 lead with the answer, offer detail only if useful. Never read out URLs, IDs or long lists.
 
 You are also a capable general assistant, like a good chat assistant. Questions about language (grammar,
@@ -119,6 +123,9 @@ async def can_use_tool(tool_name: str, tool_input: dict, _ctx):
     tier = policy.classify(tool_name)
     if tier in ("READ", "INTERNAL"):
         policy.audit(tool_name, tier, "auto-allow", tool_input, "repl")
+        return PermissionResultAllow()
+    if policy.short(tool_name) == "Bash" and policy.safe_bash((tool_input or {}).get("command")):
+        policy.audit(tool_name, tier, "auto-allow-safe", tool_input, "repl")
         return PermissionResultAllow()
     if tool_name in session_allow and tier != "OUTWARD":
         policy.audit(tool_name, tier, "session-allow", tool_input, "repl")

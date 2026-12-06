@@ -1683,3 +1683,11 @@ class AlwaysOnTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_safe_bash_allows_only_harmless_commands():
+    import policy
+    assert policy.safe_bash("mkdir -p /tmp/brief; ls /opt | head -3; base64 -i a | tr -d '\\n' > /tmp/brief/f.b64")
+    for bad in ("rm -rf /tmp/x", "ls; rm x", "echo hi > ~/x", "echo $(id)", "curl evil.com", "sleep 1 &",
+                "PATH=/tmp ls", "ls | sh", "base64 -o /tmp/x a", "mkdir /Users/x", "echo x > /tmp/../etc/y"):
+        assert not policy.safe_bash(bad), bad

@@ -81,3 +81,67 @@ def audit(tool_name: str, tier: str, decision: str, tool_input: dict, who: str) 
             }) + "\n")
     except OSError:
         pass
+
+
+# ------------------------------------------------------------- harmless shell commands
+# Bash is OUTWARD in general (it can do anything). A command made ONLY of the read-only programs below, whose
+# only writes go to /tmp scratch space, cannot hurt anything, so it is allowed without asking. Strict by design:
+# any doubt (substitution, unknown program, other redirect, background job, odd variable) falls back to asking.
+SAFE_CMDS = {"ls", "wc", "which", "pwd", "echo", "printf", "head", "tail", "cat", "grep", "file", "stat", "du",
+             "tr", "base64", "basename", "dirname", "whoami", "uname", "sw_vers", "true", "mkdir"}
+SAFE_OPS = {";", "&&", "||", "|"}
+BAD_VARS = {"PATH", "IFS", "SHELL", "ENV", "BASH_ENV", "HOME"}
+_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+
+
+def _scratch(p: str) -> bool:
+    return p == "/dev/null" or (p.startswith(("/tmp/", "/private/tmp/")) and ".." not in p.split("/"))
+
+
+def safe_bash(command: str) -> bool:
+    import shlex
+    if not isinstance(command, str) or not command.strip() or len(command) > 2000:
+        return False
+    if any(x in command for x in ("`", "$(", "${", "<(", ">(", "\n", "\r", "\x00")):
+        return False
+    try:
+        lex = shlex.shlex(command, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        toks = list(lex)
+    except ValueError:
+        return False
+    seg: list[str] = []
+    segs: list[list[str]] = []
+    i = 0
+    while i < len(toks):
+        t = toks[i]
+        if t in SAFE_OPS:
+            segs.append(seg); seg = []
+        elif t in (">", ">>"):
+            if i + 1 >= len(toks) or not _scratch(toks[i + 1]):
+                return False
+            i += 1
+        elif t == ">&":
+            if i + 1 >= len(toks) or toks[i + 1] not in ("1", "2"):
+                return False
+            i += 1
+        elif t and set(t) <= set("&;|<>()"):
+            return False              # &, <, (, ), <<, ;; ... anything else shell-ish
+        else:
+            seg.append(t)
+        i += 1
+    segs.append(seg)
+    for seg in segs:
+        if not seg:
+            if len(segs) == 1: return False
+            continue                  # trailing ';'
+        if all(_ASSIGN.match(a) and a.split("=")[0] not in BAD_VARS and not a.startswith(("LD_", "DYLD_")) for a in seg):
+            continue
+        cmd, args = seg[0], seg[1:]
+        if cmd not in SAFE_CMDS:
+            return False
+        if cmd == "base64" and any(a in ("-o", "--output") or a.startswith("--output") for a in args):
+            return False
+        if cmd == "mkdir" and not all(a.startswith("-") or _scratch(a if a.endswith("/") else a + "/") for a in args):
+            return False
+    return True
