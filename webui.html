@@ -403,6 +403,13 @@ html.tab #nowq{display:none}
 html.scroll #ctabs button{min-height:40px}
 .tabhint{align-self:center;margin:auto;max-width:80%;text-align:center;color:var(--mute);font-size:13px;line-height:1.5}
 .m[hidden]{display:none}
+.trip{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}.trip:last-child{border:0}
+.tgo{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--text);padding:8px 4px;cursor:pointer;min-height:44px;font:inherit}.tgo b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tgo small{display:block;color:var(--mute);font-size:11px}
+.tgo:active{background:rgba(var(--acc),.1)}
+.tstar{flex:none;width:44px;height:44px;background:none;border:0;color:var(--mute);font-size:21px;cursor:pointer;border-radius:50%}.tstar.on{color:#ffcf5a;text-shadow:0 0 10px rgba(255,200,80,.6)}
+.lbl2{font:700 9.5px var(--mono);letter-spacing:.16em;color:var(--mute);text-transform:uppercase;margin:2px 0}
+.tall summary{cursor:pointer;color:var(--cy2);font:700 10.5px var(--mono);letter-spacing:.08em;padding:6px 4px;min-height:44px;display:flex;align-items:center}
+.tclr{margin-left:10px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:8px;font:700 9px var(--mono);letter-spacing:.08em;padding:3px 8px;cursor:pointer;text-transform:uppercase}.tclr.arm{color:#ffb4bb;border-color:var(--bad)}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -460,6 +467,7 @@ html.scroll #ctabs button{min-height:40px}
       <form id="wzform" style="display:none"><input id="wzq" maxlength="120" aria-label="Destination"><input id="wzfrom" maxlength="120" aria-label="Starting point"></form>
       <div id="wzchips" class="wzchips"></div>
       <div class="dres" id="dres"><div class="mute">Say or type “directions to …”, or tap something near you. Jhacvis then shows each turn as you go.</div></div></div></div>
+    <div class="panel" id="tripsp" style="flex:none"><div class="ph"><i>↻</i>Trips<small id="tripc"></small><button class="tclr" id="tclr" type="button">Clear</button></div><div class="pb"><div id="trips"><div class="mute">Loading…</div></div></div></div>
     <div class="panel emg" style="flex:none"><div class="ph"><i>⏻</i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">⏻ Emergency stop</button></div></div>
   </div>
 
@@ -782,6 +790,7 @@ document.querySelectorAll('button[data-t]').forEach(b=>b.onclick=()=>go(b.datase
 $('#stop2').onclick=()=>post('/api/stop');
 function pg(p){const a=$('#app');a.dataset.p=p;document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.p===p||(p==='home'&&b.dataset.p==='chat'&&document.documentElement.classList.contains('tab'))));
   const pane={home:'#center',chat:'#mid',today:'#left',media:'#right',more:'#more'}[p],e=pane&&$(pane);if(e&&p!=='chat')e.scrollTop=0;
+  if(p==='media')loadTrips();
   if(p==='chat'||(p==='home'&&document.documentElement.classList.contains('tab')))setTimeout(()=>{log.scrollTop=log.scrollHeight},30);
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
 document.querySelectorAll('#dock button').forEach(b=>b.onclick=()=>pg(b.dataset.p));
@@ -918,7 +927,7 @@ async function getRoute(to,opt){
     catch(e){dMsg('Location is off for this page. Allow location for Jhacvis in your browser settings, then try again.','smsg');return}}
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
   if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
-  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow()}
+  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();loadTrips()}
 let rtPos=null;
 function remain(){const n=rt.steps.length,i=Math.min(rtStep,n-1);let m=0;for(let k=i;k<n;k++)m+=rt.steps[k].distance_m||0;
   const st=rt.steps[i];const lead=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?(rt.steps[0].distance_m||0):0);return m+lead}
@@ -926,10 +935,10 @@ function renderRoute(){const D=$('#dres');D.replaceChildren();if(!rt)return;
   const n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i],nx=rt.steps[i+1];
   const box=el('div','nav'),card=el('div','nturn');card.append(turnIcon(st.text));
   const tx=el('div');const dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m);
-  tx.append(el('div','ndist',i>=n-1&&dist<30?'Arrived':kmFmt(dist)),el('div','nwhat',st.text));card.append(tx);box.append(card);
+  tx.append(el('div','ndist',i>=n-1&&dist<30?'Arrived':kmFmt(dist)),el('div','nwhat',st.text));if(i>=n-1&&dist<30&&rt.trip&&!rt.arr){rt.arr=1;tripAct({action:'mark',id:rt.trip,status:'arrived'})}card.append(tx);box.append(card);
   if(nx)box.append((()=>{const t=el('div','nthen');t.append(document.createTextNode('Then '),el('b','',nx.text));return t})());
   const rem=remain(),ft=el('div','nfoot'),eta=el('div','eta');eta.append(el('b','',minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))),document.createTextNode(' · '+kmFmt(rem)+' left'));
-  const end=el('button','btn','End');end.type='button';end.onclick=endNav;const wz2=el('a','wzgo sm','Waze');wz2.href='https://waze.com/ul';wz2.target='_blank';wz2.rel='noopener';ft.append(eta,wz2,end);box.append(ft);
+  const end=el('button','btn','End');end.type='button';end.onclick=endNav;const wz2=el('a','wzgo sm','Waze');wz2.href=rt.waze||'https://waze.com/ul';wz2.target='_blank';wz2.rel='noopener';wz2.onclick=()=>{if(rt&&rt.trip)tripAct({action:'mark',id:rt.trip,status:'waze'})};ft.append(eta,wz2,end);box.append(ft);
   const dt=document.createElement('details');dt.className='nlist';dt.append(el('summary','','All turns'));
   const ol=el('ol','dsteps');rt.steps.forEach((s2,k)=>{const li=el('li',k===i?'on':'');li.append(el('span','',s2.text),el('em','',s2.distance_m?kmFmt(s2.distance_m):''));ol.append(li)});dt.append(ol);box.append(dt,el('div','dattr','Directions © OpenStreetMap contributors. Free-flow times, no live traffic.'));
   D.append(box)}
@@ -948,12 +957,31 @@ function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('
   const done=()=>{endNav()};
   ok.onclick=()=>{const v=i.value.trim().slice(0,120);if(!v)return;try{localStorage.setItem('jhacvis_'+k,v)}catch(e){}getRoute(v)};
   no.onclick=done;i.onkeydown=e=>{if(e.key==='Enter')ok.click()};r.append(ok,no);w.append(i,r);D.append(w);setTimeout(()=>i.focus(),50)}
+/* ---- trips + favorites (stored on the Mac in state/trips.json; only trips started from Jhacvis are known) ---- */
+let tripData={trips:[],favorites:[],recents:[]};
+const ago=t=>{const d=new Date(t*1000),n=new Date(),dd=Math.round((new Date(n.getFullYear(),n.getMonth(),n.getDate())-new Date(d.getFullYear(),d.getMonth(),d.getDate()))/864e5),hm=d.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+  return dd<=0?'Today '+hm:dd===1?'Yesterday '+hm:d.toLocaleDateString([],{month:'short',day:'numeric'})+' '+hm};
+async function loadTrips(){if(window.__DEMO)return;try{const r=await fetch('/api/trips').then(x=>x.json());if(r&&r.trips){tripData=r;renderTrips();renderChips()}}catch(e){}}
+async function tripAct(b){try{const r=await post('/api/trips/act',b);if(r&&r.trips){tripData=r;renderTrips();renderChips()}}catch(e){}}
+const coord=(la,lo)=>la.toFixed(5)+', '+lo.toFixed(5);
+function goTo(lat,lon){getRoute(coord(lat,lon));const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'start'})}
+function tripRow(title,sub,lat,lon,fav){const r=el('div','trip'),g=el('button','tgo');g.type='button';g.append(el('b','',title),el('small','',sub));g.onclick=()=>goTo(lat,lon);
+  const s=el('button','tstar'+(fav?' on':''),fav?'\u2605':'\u2606');s.type='button';s.setAttribute('aria-label',(fav?'Remove ':'Add ')+title+(fav?' from':' to')+' favorites');
+  s.onclick=()=>tripAct({action:'fav',add:!fav,title,lat,lon});r.append(g,s);return r}
+function renderTrips(){const T=$('#trips');if(!T)return;T.replaceChildren();const d=tripData;$('#tripc').textContent=d.trips.length?d.trips.length+' trips':'';
+  if(!d.trips.length){T.append(el('div','mute','Directions you ask Jhacvis for appear here, with one tap to go again. Drives you start inside the Waze app itself are not visible to Jhacvis.'));return}
+  if(d.recents.length){T.append(el('div','lbl2','Recent places'));d.recents.forEach(g=>T.append(tripRow(g.title,(g.count>1?g.count+'\u00d7 \u00b7 ':'')+ago(g.last),g.lat,g.lon,g.fav)))}
+  const dt=document.createElement('details');dt.className='tall';dt.append(el('summary','','All trips ('+d.trips.length+')'));
+  d.trips.forEach(t=>dt.append(tripRow(t.title,kmFmt(t.dist_m)+' \u00b7 '+minFmt(t.dur_s)+' \u00b7 '+ago(t.t)+(t.status==='arrived'?' \u00b7 \u2713 arrived':t.status==='waze'?' \u00b7 opened in Waze':''),t.lat,t.lon,t.fav)));T.append(dt)}
+(function(){const b=$('#tclr');let armed=0;b.onclick=()=>{if(!armed){armed=1;b.textContent='Tap again';b.classList.add('arm');setTimeout(()=>{armed=0;b.textContent='Clear';b.classList.remove('arm')},3000);return}
+  armed=0;b.textContent='Clear';b.classList.remove('arm');tripAct({action:'clear'})}})();
 function renderChips(){const C=$('#wzchips');C.replaceChildren();
   const mk=(t,fn,cls)=>{const b=el('button',cls||'',t);b.type='button';b.onclick=fn;C.append(b)};
   const wz=el('a','wzgo','Open Waze');wz.href='https://waze.com/ul';wz.target='_blank';wz.rel='noopener';wz.setAttribute('aria-label','Open the Waze app');C.append(wz);
+  if(tripData.favorites.length){C.append(el('div','lbl','Favorites'));tripData.favorites.forEach(f=>{const b=el('button','','\u2605 '+f.title);b.type='button';b.onclick=()=>getRoute(coord(f.lat,f.lon));C.append(b)})}
   C.append(el('div','lbl','Near me'));
   [['Gas','gas station'],['Food','restaurant'],['Coffee','cafe'],['Parking','parking']].forEach(([t,q])=>mk(t,()=>getRoute(q,{nearby:true}),'big'))}
-renderChips();
+renderChips();loadTrips();setInterval(loadTrips,60000);
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;

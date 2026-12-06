@@ -14,6 +14,8 @@ import voice
 
 G = "mcp__claude_ai_%s__%s"
 policy.LOG = pathlib.Path(tempfile.mkdtemp()) / "audit.jsonl"  # never pollute the real audit log
+import trips
+trips.FILE = pathlib.Path(tempfile.mkdtemp()) / "trips.json"  # ...nor the real trip history
 
 
 class PolicyTests(unittest.TestCase):
@@ -1770,3 +1772,39 @@ def test_brief_render_qa_count_is_computed():
     assert p["headline"].startswith("2 tickets assigned to you")
     qa = [s for s in p["sections"] if s["kind"] == "qa"][0]
     assert qa["items"][0] == "8 tickets in QA across the team · 2 assigned to you" and len(qa["items"]) == 3
+
+
+def test_trips_history_favorites_and_privacy():
+    import tempfile, os
+    from pathlib import Path
+    import trips
+    old = trips.FILE
+    try:
+        trips.FILE = Path(tempfile.mkdtemp()) / "t.json"
+        d = {"name": "SM Mall of Asia, Pasay, Philippines", "lat": 14.5352, "lon": 120.9822}
+        a = trips.record("SM Mall", d, 12000, 1500, "iPhone")
+        trips.record("SM Mall", d, 12000, 1500, "iPad")
+        trips.record("gas station", {"name": "Petron, EDSA", "lat": 14.6, "lon": 121.0}, 3000, 400, "iPhone", nearby=True)
+        assert trips.mark(a, "waze") and trips.mark(a, "arrived") and trips.mark(a, "waze")
+        assert [t["status"] for t in trips.view()["trips"] if t["id"] == a] == ["arrived"]     # arrived is final
+        v = trips.view()
+        assert v["recents"][0]["title"] in ("Petron", "SM Mall") and {r["title"]: r["count"] for r in v["recents"]}["SM Mall"] == 2
+        assert "Petron" in [r["title"] for r in v["recents"]]                                  # nearby search is titled by the place found
+        trips.favorite(True, "SM Mall", 14.5352, 120.9822)
+        assert trips.view()["favorites"][0]["title"] == "SM Mall" and all(r["fav"] for r in trips.view()["recents"] if r["title"] == "SM Mall")
+        trips.clear()
+        assert trips.view()["trips"] == [] and len(trips.view()["favorites"]) == 1             # clear keeps favorites
+        assert oct(os.stat(trips.FILE).st_mode)[-3:] == "600"
+        assert "start" not in trips.FILE.read_text().lower()                                  # no start point stored
+    finally:
+        trips.FILE = old
+
+
+def test_route_call_does_not_write_trip_history():
+    import trips, webui
+    from pathlib import Path
+    before = trips.FILE.read_text() if trips.FILE.exists() else None
+    src = Path(webui.__file__).read_text()
+    body = src[src.index("def _route_call"):src.index("async def route_endpoint")]
+    assert "trips." not in body                       # only the HTTP endpoint records, so tests and the agent tool never touch history
+    assert (trips.FILE.read_text() if trips.FILE.exists() else None) == before

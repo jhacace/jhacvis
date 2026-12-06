@@ -45,6 +45,7 @@ import memory_tools
 import policy
 import quick
 import routing
+import trips
 import weather
 import spotify
 
@@ -901,9 +902,46 @@ async def route_endpoint(request):
         frm = (float(q["lat"]), float(q["lon"]))
     except (KeyError, ValueError):
         pass
-    res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None, q.get("nearby") == "1" and frm is not None)
+    nearby = q.get("nearby") == "1" and frm is not None
+    res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None, nearby)
+    if res["ok"]:                                      # recorded here only (the page's request), never by the agent's tool or tests
+        try:
+            res["trip"] = await asyncio.to_thread(trips.record, to, res["destination"], res.get("distance_m", 0),
+                                                  res.get("duration_s", 0), _ua_summary(request.headers.get("user-agent", "")).split(" · ")[0], nearby)
+        except (OSError, KeyError, ValueError):
+            pass                                       # history is a nicety: a disk problem must never block directions
     policy.audit("directions", "READ", "user-click" if res["ok"] else "failed", {}, "web-remote" if request.state.ident["remote"] else "web")
     return JSONResponse(res, status_code=200 if res["ok"] else 400)
+
+
+async def trips_get(request):
+    if (err := _guard(request, admin=True)):
+        return err
+    return JSONResponse(await asyncio.to_thread(trips.view))
+
+
+async def trips_post(request):
+    """action: mark (id, status waze|arrived) · fav (title, lat, lon, add) · clear."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    b = await request.json()
+    act = str(b.get("action", ""))
+    who = "web-remote" if request.state.ident["remote"] else "web"
+    try:
+        if act == "mark":
+            ok = await asyncio.to_thread(trips.mark, str(b.get("id", ""))[:16], str(b.get("status", "")))
+        elif act == "fav":
+            await asyncio.to_thread(trips.favorite, bool(b.get("add")), str(b.get("title", "")), float(b["lat"]), float(b["lon"]))
+            ok = True
+        elif act == "clear":
+            await asyncio.to_thread(trips.clear)
+            policy.audit("trips_clear", "DRAFT", "user-click", {}, who)
+            ok = True
+        else:
+            return JSONResponse({"ok": False, "error": "unknown action"}, status_code=400)
+    except (KeyError, ValueError, TypeError):
+        return JSONResponse({"ok": False, "error": "bad request"}, status_code=400)
+    return JSONResponse({"ok": ok, **(await asyncio.to_thread(trips.view))})
 
 
 _LOC: dict[str, dict] = {}  # where each device is right now: in memory only, never written to disk
@@ -1200,7 +1238,7 @@ async def prune(request):
 
 
 app = Starlette(lifespan=_lifespan, routes=[
-    Route("/", index), Route("/icon.png", icon), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
+    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
     Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
