@@ -137,4 +137,19 @@ def reconcile() -> dict:
     return {"dropped": len(lines) - (len(kept) - len(added)), "added": added}
 
 
-server = create_sdk_mcp_server(name="jhacvis", version="1.0.0", tools=[remember, recall, forget])
+@tool("render_brief",
+      "Save the finished morning brief and build its styled page (shown in Today and at /brief). Pass the brief as "
+      "markdown: first line a bold one-line headline, then **Section** headings (Calendar, Slack, Jira, ...) with "
+      "bullets, optional '**Unavailable:** ...', and end with '**Top 3 for today**' as a numbered list. "
+      "Never build HTML yourself and never use Bash or Write for the brief.",
+      {"markdown": str})
+async def render_brief(args: dict) -> dict:
+    import brief_render
+    text = str(args.get("markdown", "")).strip()
+    if len(text) < 20:
+        return _ok("error: pass the full brief as markdown")
+    brief_render.save(text)
+    return _ok("brief saved; the styled page is at /brief and in the Today panel")
+
+
+server = create_sdk_mcp_server(name="jhacvis", version="1.0.0", tools=[remember, recall, forget, render_brief])

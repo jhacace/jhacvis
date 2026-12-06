@@ -28,7 +28,7 @@ OUTWARD_WORDS = ("send", "post", "reply", "forward", "delete", "trash", "share",
 # Verbs that look read-ish by prefix but carry side effects.
 READ_VETO = ("writeback", "write_back", "run_ai", "run_metric")
 
-INTERNAL = {"remember", "recall", "forget", "memory_index"}
+INTERNAL = {"remember", "recall", "forget", "memory_index", "render_brief"}
 
 
 def short(tool_name: str) -> str:

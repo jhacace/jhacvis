@@ -103,8 +103,8 @@ async def brief() -> None:
         "End with 'Top 3 for today'. Keep it under 250 words."
     )
     BRIEFS.mkdir(exist_ok=True)
-    path = BRIEFS / f"{datetime.now():%Y-%m-%d}.md"
-    path.write_text(text + "\n")
+    import brief_render
+    path = brief_render.save(text)                     # saves briefs/DATE.md and builds the styled page
     headline = text.splitlines()[0].lstrip("# ").strip() if text else "Brief ready"
     notify("Jhacvis: morning brief", headline)
     if SPEAK:

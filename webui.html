@@ -394,6 +394,7 @@ html.mob #top>.sysok{flex:1 1 0;min-width:0;overflow:hidden;padding:5px 9px}
 html.mob .sysok small{display:none}html.mob #sysst{display:block;max-width:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9.5px;letter-spacing:.1em}
 html.mob #stop2{padding:8px 10px;margin-left:0}
 html.tab #nowq{display:none}
+.ph .blink{color:var(--cy2);font:700 10px var(--mono);letter-spacing:.08em;text-decoration:none;margin-left:10px;white-space:nowrap;text-transform:none}.ph .blink:hover{color:#fff}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -413,7 +414,7 @@ html.tab #nowq{display:none}
         <div class="ring"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(60,160,255,.2)" stroke-width="8"/><circle id="rg" cx="50" cy="50" r="42" fill="none" stroke="#38e8a0" stroke-width="8" stroke-linecap="round" stroke-dasharray="264" stroke-dashoffset="264" style="transition:stroke-dashoffset .8s;filter:drop-shadow(0 0 5px #38e8a0)"/></svg>
         <div class="v"><div><span id="rgv">–</span><small id="ringlbl">HEALTH</small></div></div></div></div></div></div>
     <div class="panel" style="flex:1.1"><div class="ph"><i>⇄</i>Services<small>from your activity</small></div><div class="pb" id="svc"></div></div>
-    <div class="panel" style="flex:2.1"><div class="ph"><i>▤</i>Today<small id="bdate"></small></div><div class="pb brief" id="brief"></div></div>
+    <div class="panel" style="flex:2.1"><div class="ph"><i>▤</i>Today<small id="bdate"></small><a class="blink" href="/brief" target="_blank" rel="noopener">Full page ↗</a></div><div class="pb brief" id="brief"></div></div>
     <div class="panel" style="flex:.55;min-height:80px"><div class="ph"><i>⚠</i>Alerts<small id="alc"></small></div><div class="pb" id="alerts"></div></div>
   </div>
 

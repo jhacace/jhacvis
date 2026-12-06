@@ -645,6 +645,15 @@ PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
                 "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: https://i.scdn.co"}
 
 
+async def brief_page(request):
+    if (err := _guard(request)):
+        return err
+    import brief_render
+    page = await asyncio.to_thread(brief_render.latest_html)
+    return HTMLResponse(page, headers={"Cache-Control": "no-store", "Content-Security-Policy":
+                        "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"})
+
+
 async def icon(request):
     return FileResponse(HOME / "icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
@@ -1190,7 +1199,7 @@ async def prune(request):
 
 
 app = Starlette(lifespan=_lifespan, routes=[
-    Route("/", index), Route("/icon.png", icon), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
+    Route("/", index), Route("/icon.png", icon), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
     Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),

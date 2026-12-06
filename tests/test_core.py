@@ -1704,3 +1704,15 @@ def test_safe_tool_heredoc_and_tmp_writes():
     assert policy.safe_tool("Write", {"file_path": "/tmp/brief/a.html"})
     assert not policy.safe_tool("Write", {"file_path": "/Users/me/jarvis/a.html"})
     assert not policy.safe_tool("Write", {"file_path": "/tmp/../etc/passwd"})
+
+
+def test_brief_render_parses_and_escapes():
+    import brief_render
+    md = ("**Quiet day <script>alert(1)</script>**\n\n**Calendar**\n- 10:00 Standup\n- 14:00 Review\n\n"
+          "**Unavailable:** Gmail scope error\n\n**Top 3 for today**\n1. Reply to Marco\n2. Ship it\n3. Rest\n")
+    p = brief_render.parse(md)
+    assert p["headline"].startswith("Quiet day")
+    assert [s["kind"] for s in p["sections"]] == ["list", "note", "top"]
+    page = brief_render.render(md)
+    assert "<script>" not in page and "&lt;script&gt;" in page      # nothing from the brief can run
+    assert "Reply to Marco" in page and "Sir Ace" in page
