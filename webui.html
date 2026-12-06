@@ -421,7 +421,7 @@ html:not(.scroll) #app{gap:16px;padding:16px 20px;
   grid-template-rows:auto clamp(210px,27vh,300px) minmax(0,1fr) auto;
   grid-template-areas:"top top top" "left center right" "left mid right" "bot bot bot"}
 html:not(.scroll) .col{gap:16px}
-html:not(.scroll) #left,html:not(.scroll) #right{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px}
+html:not(.scroll) #left,html:not(.scroll) #right{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;padding-right:2px;scrollbar-color:rgba(60,160,255,.45) transparent}
 html:not(.scroll) #left>.panel,html:not(.scroll) #right>.panel{flex:none!important}
 html:not(.scroll) #left>.panel:nth-child(2){min-height:150px}
 html:not(.scroll) #left>.panel:nth-child(3){min-height:300px;flex:1 0 auto!important}
@@ -945,7 +945,7 @@ function frame(){
   const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':m==='thinking'?'think':(m==='idle'?'idle':'busy');
   const tl=(typeof speakingNow==='function'&&speakingNow())?.32+.22*Math.sin(ph*16):micLvl();lvl+=(tl-lvl)*.22;
   const tS=m==='idle'?1:m==='waiting'?1.5:3,tG=m==='idle'?1:1.45;speed+=(tS-speed)*.05;glow+=(tG-glow)*.05;ph+=.012*speed;
-  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.min(W*.5,H)*(W<520?.5:.36)*(1+lvl*.09),col=pal[key].join(',');
+  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.min(W*.5,H)*(W<520?.5:H<340?.27:.36)*(1+lvl*.09),col=pal[key].join(',');
   const g=cx.createRadialGradient(x,y,0,x,y,R*2);g.addColorStop(0,`rgba(${col},${(.30+lvl*.35)*glow})`);g.addColorStop(.5,`rgba(${col},${.09*glow})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   cx.lineCap='round';
   for(let k=0;k<2;k++){cx.save();cx.translate(x,y);cx.rotate(-.5+k*1.1+ph*.15*(k?-1:1));cx.beginPath();cx.ellipse(0,0,R*1.55,R*.5,0,0,Math.PI*2);cx.strokeStyle=k?'rgba(255,177,61,.55)':`rgba(${col},.6)`;cx.lineWidth=1.6;cx.shadowColor=k?'#ffb13d':`rgb(${col})`;cx.shadowBlur=10;cx.stroke();cx.restore()}
