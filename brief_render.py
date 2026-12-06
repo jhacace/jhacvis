@@ -104,6 +104,7 @@ def parse(md: str) -> dict:
     for s in out["sections"]:
         t = s["title"].lower()
         s["kind"] = "top" if "top 3" in t or "top three" in t else \
+            "done" if t.startswith("handled") else \
             "note" if t.startswith(("unavailable", "couldn", "not checked")) else "list"
     qa = next((x for x in out["sections"] if x["title"].lower().startswith("in qa")), None)
     if qa:
@@ -177,6 +178,9 @@ def render(md: str, now: datetime | None = None) -> str:
         elif s["kind"] == "note":
             cards.append(f'<section class="card note"><h2>{html.escape(s["title"])}</h2>'
                          + "".join(f"<p>{_inline(i)}</p>" for i in s["items"]) + "</section>")
+        elif s["kind"] == "done":
+            cards.append(f'<section class="card done"><h2>{html.escape(s["title"])}</h2><ul>'
+                         + "".join(f"<li>{_inline(i)}</li>" for i in s["items"]) + "</ul></section>")
         elif s["kind"] == "qa":
             me = _me()
             lis = "".join(f'<li class="{"mine" if me and me in i else ""}">{_inline(i)}</li>' for i in s["items"][1:])
@@ -203,6 +207,7 @@ main{padding:6px 18px 40px}
 .card h2{font:600 13px/1 -apple-system,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);margin:0 0 10px}
 .card ul,.card ol{margin:0;padding-left:20px}.card li{margin:7px 0}.card p{margin:6px 0}
 .top{border-color:var(--acc);box-shadow:0 8px 28px -14px var(--acc)}.top h2{color:var(--acc)}.top li{font-weight:500}
+.done{background:transparent;border-color:var(--ok)}.done h2{color:var(--ok)}.done li{color:var(--mute);list-style:none;margin-left:-20px}.done li:before{content:"\u2713  ";color:var(--ok)}
 .note{background:transparent;border-style:dashed}.note h2{color:var(--mute)}
 a{color:var(--acc)}.qa .cnt{font-weight:600;margin:0 0 6px}.qa li{font-size:14.5px}.qa li.mine{background:rgba(196,98,59,.12);border-radius:10px;padding:6px 10px;margin:8px -10px;list-style-position:inside}.qa li.mine:before{content:"Yours →  ";color:var(--acc);font-weight:600}code{font:13px ui-monospace,Menlo,monospace;background:var(--line);padding:1px 6px;border-radius:6px}
 footer{text-align:center;color:var(--mute);font-size:12px;padding:0 0 28px}

@@ -1808,3 +1808,23 @@ def test_route_call_does_not_write_trip_history():
     body = src[src.index("def _route_call"):src.index("async def route_endpoint")]
     assert "trips." not in body                       # only the HTTP endpoint records, so tests and the agent tool never touch history
     assert (trips.FILE.read_text() if trips.FILE.exists() else None) == before
+
+
+def test_brief_follow_up_and_handled_section():
+    import proactive, brief_render, tempfile
+    from pathlib import Path
+    from datetime import datetime
+    old = proactive.BRIEFS
+    try:
+        d = Path(tempfile.mkdtemp())
+        proactive.BRIEFS = d
+        assert proactive.previous_brief() == "" and proactive.follow_up_prompt() == ""
+        (d / "2026-01-01.md").write_text("**Old**\n**Slack**\n- Marco asked about the key\n")
+        p = proactive.follow_up_prompt()
+        assert "Marco asked about the key" in p and "DATA" in p and "Handled since last brief" in p
+        (d / f"{datetime.now():%Y-%m-%d}.md").write_text("**Today**\n**Slack**\n- same day\n")
+        assert "Marco asked about the key" in proactive.previous_brief()      # an earlier day wins over today's own file
+    finally:
+        proactive.BRIEFS = old
+    page = brief_render.render("**H**\n\n**Handled since last brief**\n- Marco DM: you reacted\n")
+    assert 'class="card done"' in page and "you reacted" in page
