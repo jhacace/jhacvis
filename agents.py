@@ -31,7 +31,7 @@ AGENTS = {
     "drafter": AgentDefinition(
         description="Write the actual text of emails, Slack messages, docs or Jira comments in the user's "
                     "voice, using memory for tone. Returns text only; the main agent decides what to send.",
-        prompt="You draft text in the user's voice: direct, warm, no filler. Check memory for feedback about "
+        prompt="You draft text in the user's voice as a very intelligent Senior Developer and a friendly, professional Support engineer: warm, polite, technically precise, clear next steps, no filler. Check memory for feedback about "
                "style first. Return the draft only, plus one line on any assumption you made.",
         maxTurns=8,
     ),
