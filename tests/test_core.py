@@ -1828,3 +1828,56 @@ def test_brief_follow_up_and_handled_section():
         proactive.BRIEFS = old
     page = brief_render.render("**H**\n\n**Handled since last brief**\n- Marco DM: you reacted\n")
     assert 'class="card done"' in page and "you reacted" in page
+
+
+class TestSlackWatch(unittest.TestCase):
+    def test_new_items_skips_seen_and_own_messages_oldest_first(self):
+        import slack_watch
+        ms = [{"ts": "3.0", "user": "U2"}, {"ts": "1.0", "user": "U2"}, {"ts": "2.0", "user": "ME"}, {"ts": "4.0", "user": "U3"}]
+        out = slack_watch.new_items(ms, {"4.0"}, "ME")
+        self.assertEqual([m["ts"] for m in out], ["1.0", "3.0"])
+
+    def test_mute_window(self):
+        import json, tempfile, time
+        from pathlib import Path
+        import slack_watch
+        f = Path(tempfile.mkdtemp()) / "mute.json"
+        self.assertFalse(slack_watch.is_muted(path=f))           # no file: not muted
+        f.write_text(json.dumps({"until": time.time() + 600}))
+        self.assertTrue(slack_watch.is_muted(path=f))
+        f.write_text(json.dumps({"until": time.time() - 5}))
+        self.assertFalse(slack_watch.is_muted(path=f))
+
+    def test_quiet_hours(self):
+        from datetime import datetime
+        import slack_watch
+        self.assertTrue(slack_watch.in_quiet_hours(datetime(2026, 1, 1, 23)))
+        self.assertTrue(slack_watch.in_quiet_hours(datetime(2026, 1, 1, 6)))
+        self.assertFalse(slack_watch.in_quiet_hours(datetime(2026, 1, 1, 12)))
+
+
+class TestFishCache(unittest.TestCase):
+    def test_short_phrase_cached_second_call_makes_no_request(self):
+        import os, tempfile
+        from pathlib import Path
+        from unittest import mock
+        import voice
+        calls = []
+
+        def fake_fetch(text):
+            calls.append(text)
+            out = Path(tempfile.mkstemp(suffix=".mp3")[1])
+            out.write_bytes(b"mp3data")
+            return out
+        with mock.patch.dict(os.environ, {"JHACVIS_FISH_VOICE": "v", "FISH_API_KEY": "k"}), \
+                mock.patch.object(voice, "_fish_fetch", fake_fetch), \
+                mock.patch.object(voice, "TTS_CACHE", Path(tempfile.mkdtemp())):
+            a = voice._fish_audio("Good morning, Sir Ace.")
+            a.unlink()                                   # playback deletes its copy
+            b = voice._fish_audio("Good morning, Sir Ace.")
+            self.assertEqual(b.read_bytes(), b"mp3data")  # served from cache, original intact
+            b.unlink()
+            self.assertEqual(len(calls), 1)
+            long = "word " * 60
+            voice._fish_audio(long).unlink(); voice._fish_audio(long).unlink()
+            self.assertEqual(len(calls), 3)               # long text is never cached

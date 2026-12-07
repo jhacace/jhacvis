@@ -6,6 +6,7 @@
     <string>__JHACVIS_HOME__/.venv/bin/python</string>
     <string>__JHACVIS_HOME__/proactive.py</string>
     <string>prep</string>
+    <string>--speak</string>
   </array>
   <key>WorkingDirectory</key><string>__JHACVIS_HOME__</string>
   <key>EnvironmentVariables</key><dict>

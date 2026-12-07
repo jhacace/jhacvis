@@ -1,6 +1,7 @@
 """Voice I/O for Jhacvis: push-to-talk capture (ffmpeg), local STT (mlx-whisper), TTS (macOS say)."""
 import os
 import re
+import shutil
 import signal
 import subprocess
 import tempfile
@@ -168,7 +169,63 @@ def fish_enabled() -> bool:
 # (Daniel), because the free Fish queue can take 10+ seconds per sentence and a conversation cannot wait that long.
 
 
+TTS_CACHE = Path(__file__).parent / "state" / "tts_cache"
+CACHE_MAX_CHARS = 160   # only short phrases (greetings, alerts) are cached: they repeat, so they play instantly
+CACHE_MAX_FILES = 300
+
+
+def _cache_path(text: str) -> Path:
+    import hashlib
+    key = f"{os.environ.get('JHACVIS_FISH_VOICE')}|{fish_model()}|{FISH_SPEED}|{text}"
+    return TTS_CACHE / (hashlib.sha256(key.encode()).hexdigest()[:32] + ".mp3")
+
+
+def _playable_copy(src: Path) -> Path:
+    out = Path(tempfile.mkstemp(suffix=".mp3", prefix="jhacvis_tts_")[1])
+    shutil.copyfile(src, out)  # callers delete their file after playback, so never hand out the cached original
+    return out
+
+
 def _fish_audio(text: str) -> Path:
+    cp = _cache_path(text) if len(text) <= CACHE_MAX_CHARS else None
+    if cp and cp.exists() and cp.stat().st_size > 0:
+        os.utime(cp)
+        return _playable_copy(cp)
+    out = _fish_fetch(text)
+    if cp:
+        try:
+            TTS_CACHE.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(out, cp)
+            old = sorted(TTS_CACHE.glob("*.mp3"), key=lambda f: f.stat().st_mtime)[:-CACHE_MAX_FILES]
+            for f in old:
+                f.unlink(missing_ok=True)
+        except OSError:
+            pass
+    return out
+
+
+GREETINGS = ("Good morning, Sir Ace.", "Good afternoon, Sir Ace.", "Good evening, Sir Ace.", "Welcome back, Sir Ace.",
+             "At your service, Sir Ace.", "Hello, Sir Ace.")
+
+
+def prewarm() -> None:
+    """Fetch the usual opening greetings once, in the background, so the first words of a reply play with no wait."""
+    if not fish_enabled():
+        return
+
+    def go():
+        for g in GREETINGS:
+            try:
+                cp = _cache_path(g)
+                if not cp.exists():
+                    _fish_audio(g).unlink(missing_ok=True)
+            except Exception:  # noqa: BLE001 - best effort; a failure just means that phrase is fetched live
+                pass
+
+    threading.Thread(target=go, daemon=True).start()
+
+
+def _fish_fetch(text: str) -> Path:
     import httpx
 
     r = httpx.post(

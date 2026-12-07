@@ -32,6 +32,7 @@ import sys
 import threading
 import time
 import webbrowser
+from datetime import datetime, timedelta
 from pathlib import Path
 
 from starlette.applications import Starlette
@@ -545,7 +546,7 @@ async def _speech_watch() -> None:
 @contextlib.asynccontextmanager
 async def _lifespan(_app):
     task = asyncio.get_running_loop().create_task(_speech_watch())
-    asyncio.get_running_loop().run_in_executor(None, lambda: __import__("voice"))  # loads the voice engine and measures Fish now, not on the first reply
+    asyncio.get_running_loop().run_in_executor(None, lambda: __import__("voice").prewarm())  # loads the voice engine and measures Fish now, not on the first reply
     try:
         yield
     finally:
@@ -654,6 +655,18 @@ async def brief_page(request):
     page = await asyncio.to_thread(brief_render.latest_html)
     return HTMLResponse(page, headers={"Cache-Control": "no-store", "Content-Security-Policy":
                         "default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:"})
+
+
+FONT_DIR = HOME / "assets" / "fonts"
+
+
+async def font_file(request):
+    """Self-hosted UI fonts (public, static). Only plain woff2 names inside assets/fonts are served."""
+    name = request.path_params["name"]
+    f = FONT_DIR / name
+    if not re.fullmatch(r"[a-z0-9-]+\.woff2", name) or not f.is_file():
+        return PlainTextResponse("not found", status_code=404)
+    return FileResponse(f, media_type="font/woff2", headers={"Cache-Control": "public, max-age=2592000, immutable"})
 
 
 async def icon(request):
@@ -1219,6 +1232,39 @@ async def hush_endpoint(request):
     return JSONResponse({"ok": True})
 
 
+MUTE_FILE = HOME / "state" / "mute.json"
+
+
+async def mute_endpoint(request):
+    """Slack alert mute: GET -> {until}; POST {"minutes": N | "tomorrow" | 0} sets it. Used by slack_watch.py."""
+    if request.method == "POST":
+        if (err := _guard(request, post=True, admin=True)):
+            return err
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+        m = body.get("minutes", 0)
+        if m == "tomorrow":
+            t = datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
+            until = (t + timedelta(days=1)).timestamp() if t <= datetime.now() else t.timestamp()
+        elif isinstance(m, (int, float)) and 0 < m <= 7 * 24 * 60:
+            until = time.time() + float(m) * 60
+        else:
+            until = 0
+        MUTE_FILE.parent.mkdir(exist_ok=True)
+        MUTE_FILE.write_text(json.dumps({"until": until}))
+        policy.audit("slack_alert_mute", "DRAFT", "user-click", {"until": int(until)}, "web")
+    else:
+        if (err := _guard(request)):
+            return err
+    try:
+        until = float(json.loads(MUTE_FILE.read_text()).get("until", 0))
+    except Exception:
+        until = 0
+    return JSONResponse({"until": until if until > time.time() else 0})
+
+
 async def listen(request):
     if (err := _guard(request, post=True, admin=True, local_only=True)):
         return err
@@ -1238,10 +1284,10 @@ async def prune(request):
 
 
 app = Starlette(lifespan=_lifespan, routes=[
-    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
+    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),
