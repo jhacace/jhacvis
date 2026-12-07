@@ -49,6 +49,7 @@ import routing
 import trips
 import weather
 import spotify
+import preview
 
 HOME = Path(__file__).parent
 PORT = int(os.environ.get("JHACVIS_PORT", "8765"))
@@ -546,11 +547,14 @@ async def _speech_watch() -> None:
 @contextlib.asynccontextmanager
 async def _lifespan(_app):
     task = asyncio.get_running_loop().create_task(_speech_watch())
+    preview.set_emitter(hub.emit)
+    qa_task = asyncio.get_running_loop().create_task(_qa_watch())
     asyncio.get_running_loop().run_in_executor(None, lambda: __import__("voice").prewarm())  # loads the voice engine and measures Fish now, not on the first reply
     try:
         yield
     finally:
         task.cancel()
+        qa_task.cancel()
 
 
 # ---------------------------------------------------------------- auth
@@ -1308,7 +1312,110 @@ async def prune(request):
     return JSONResponse({"archived": memory_tools.archive(slugs)})
 
 
+# ---------------------------------------------------------------- preview + QA
+_PV_CSP = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; media-src 'none'"
+
+
+async def preview_file(request):
+    """Serve one approved file (see preview.ROOTS) for the stage. HTML is sandboxed: no scripts, no page access."""
+    if (err := _guard(request)):
+        return err
+    rp = preview.safe_path(request.query_params.get("p", ""))
+    if not rp:
+        return JSONResponse({"error": "not previewable"}, status_code=404)
+    kind = preview.EXT_KIND[rp.suffix.lower()]
+    h = {"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+         "Content-Security-Policy": _PV_CSP if kind in ("html", "md") else "default-src 'none'; img-src 'self' data:"}
+    if kind == "md":
+        return PlainTextResponse(rp.read_text(errors="replace")[:preview.MAX_TEXT * 4], headers=h)
+    return FileResponse(rp, headers=h)
+
+
+async def preview_remote(request):
+    """Fetch ONE public https image for the stage. Strict on purpose: https only, no redirects, public addresses only
+    (no localhost/private/link-local), image content types only, 8 MB cap. The page's CSP stays closed to the internet."""
+    if (err := _guard(request)):
+        return err
+    try:
+        body, ctype = await asyncio.to_thread(preview.fetch_remote_image, request.query_params.get("u", ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return Response(body, media_type=ctype, headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
+                                                    "Content-Security-Policy": "default-src 'none'"})
+
+
+async def preview_post(request):
+    """Show something on every connected stage. Admin only (the Claude tool uses the same validation)."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    try:
+        b = await request.json()
+        ev = preview.show(src=b.get("src", ""), text=b.get("text", ""), title=b.get("title", ""), kind=b.get("kind", ""))
+    except ValueError as e:
+        return JSONResponse({"error": str(e)}, status_code=400)
+    return JSONResponse({"ok": True, "kind": ev["kind"]})
+
+
+def _orch():
+    import qa_tools
+    return qa_tools.orch()
+
+
+async def qa_tasks(request):
+    if (err := _guard(request)):
+        return err
+    o = _orch()
+    return JSONResponse({"tasks": o.store.list(limit=20), "pending": o.store.pending_approvals()})
+
+
+async def qa_act(request):
+    """Human-only controls: approve | deny | cancel | resume. No Claude tool maps to this."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    b = await request.json()
+    tid, act, o = str(b.get("id", "")), str(b.get("action", "")), _orch()
+    ok = (o.approve(tid, "approved", "web") if act == "approve" else o.approve(tid, "denied", "web") if act == "deny"
+          else o.cancel(tid) if act == "cancel" else o.resume(tid) if act == "resume" else False)
+    policy.audit("qa_" + act, "DRAFT", "user-allow" if ok else "noop", {"task": tid}, "web")
+    return JSONResponse({"ok": bool(ok)})
+
+
+async def _qa_watch() -> None:
+    """Runs queued QA tasks in the background and puts approvals and finished reports on the stage."""
+    seen: set[str] = set()
+    try:
+        o = await asyncio.to_thread(_orch)
+    except Exception:
+        return
+    loop = asyncio.get_running_loop()
+    loop.create_task(o.worker())
+    while True:
+        try:
+            for a in o.store.pending_approvals():
+                key = f"a{a['task_id']}:{a['idx']}"
+                if key not in seen:
+                    seen.add(key)
+                    hub.emit({"type": "preview", "kind": "qa", "title": "Approval needed: " + (a.get("title") or "QA run"),
+                              "text": a["question"], "task": a["task_id"]})
+            for t in o.store.list("succeeded", 5):
+                key = f"d{t['id']}"
+                if key in seen or time.time() - t["updated"] > 600:
+                    continue
+                seen.add(key)
+                r = json.loads(t["result"] or "{}")
+                try:
+                    if r.get("report"):
+                        ev = preview.build_event(src=r["report"], title=r.get("headline", "QA report"))
+                        hub.emit(ev)
+                except ValueError:
+                    pass
+        except Exception:
+            pass
+        await asyncio.sleep(2)
+
+
 app = Starlette(lifespan=_lifespan, routes=[
+    Route("/api/preview/file", preview_file), Route("/api/preview/remote", preview_remote), Route("/api/preview", preview_post, methods=["POST"]), Route("/api/qa/tasks", qa_tasks), Route("/api/qa/act", qa_act, methods=["POST"]),
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),

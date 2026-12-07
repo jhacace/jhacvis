@@ -44,6 +44,14 @@ def classify(tool_name: str) -> str:
     sl = re.sub(r"^slack_", "", _snake(s))  # Slack tools are namespaced slack_<verb>_...
     if tool_name.startswith("mcp__jhacvis__") and sl in INTERNAL:
         return "INTERNAL"
+    if tool_name == "mcp__preview__show_preview":
+        return "OUTWARD"          # a remote address leaks its URL to that site, so it asks; local files/text pass via safe_tool()
+    if tool_name.startswith("mcp__qa__"):
+        if sl.startswith("get_"):
+            return "READ"
+        if sl in ("start_qa_run", "cancel_qa_task"):
+            return "DRAFT"        # queues/cancels work: asks once per session, denied unattended. There is NO approve tool.
+        return "UNKNOWN"
     if tool_name.startswith("mcp__media__"):
         if sl.startswith("get_"):
             return "READ"
@@ -185,6 +193,9 @@ def safe_tool(tool_name: str, tool_input: dict) -> bool:
     ti = tool_input or {}
     if t == "Bash":
         return safe_bash(ti.get("command"))
+    if tool_name == "mcp__preview__show_preview":
+        src = str(ti.get("src") or "")
+        return not src.lower().startswith(("http://", "https://"))   # inline text or an approved local file
     if t in ("Write", "Edit"):
         fp = ti.get("file_path")
         return isinstance(fp, str) and _scratch(fp)
