@@ -38,6 +38,11 @@ typography:
     fontWeight: 400
     lineHeight: 1.5
     letterSpacing: "0.005em"
+  small-body:
+    fontFamily: "Barlow, -apple-system, BlinkMacSystemFont, SF Pro Text, system-ui, sans-serif"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.5
   label:
     fontFamily: "Barlow Condensed, Arial Narrow, system-ui, sans-serif"
     fontSize: "12px"
