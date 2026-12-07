@@ -12,6 +12,7 @@ import asyncio
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 from datetime import datetime
@@ -44,7 +45,9 @@ def _load_fish_env() -> None:
         for line in (Path.home() / ".zshenv").read_text().splitlines():
             m = re.match(r"\s*export\s+(FISH_API_KEY|JHACVIS_FISH_VOICE)=(.*)", line)
             if m and not os.environ.get(m.group(1)):
-                os.environ[m.group(1)] = m.group(2).strip().strip("'\"")
+                parts = shlex.split(m.group(2), comments=True)  # shell rules: quotes and a trailing # comment are not part of the value
+                if parts:
+                    os.environ[m.group(1)] = parts[0]
     except OSError:
         pass
 
@@ -220,6 +223,9 @@ async def wrap() -> None:
 
 
 SLACK_SEEN = HOME / "state" / "slack_ai_seen.json"
+ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI
+# Channels where EVERY new message (not written by me) raises an alert, besides DMs and @mentions: (name, channel id).
+WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]
 SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every 15 minutes
 
 
@@ -232,7 +238,7 @@ def slack_options() -> ClaudeAgentOptions:
         cwd=str(HOME),
         setting_sources=["user"],
         model=SLACK_MODEL,
-        max_turns=4,
+        max_turns=8,   # up to 3 searches (DMs, mentions, watched channels) plus the answer
     )
 
 
@@ -243,27 +249,61 @@ async def slack() -> None:
         print("slack: muted or quiet hours, skipped (no tokens used)")
         return
     out: list[str] = []
-    async for msg in query(prompt=(
-            "Search my Slack once or twice with slack_search_public_and_private (nothing else, do not open threads): "
-            "direct messages and @mentions of me from the last 20 minutes, excluding messages I wrote myself. "
-            "Reply with ONLY a JSON array (no prose, no code fence) of objects "
-            '{"id": "<message ts>", "from": "<sender name>", "where": "DM or #channel", "summary": "<=12 words"}. '
-            "Empty array if none."), options=slack_options()):
-        if isinstance(msg, AssistantMessage):
-            out += [b.text for b in msg.content if isinstance(b, TextBlock)]
+    try:
+        await _slack_query(out)
+    except Exception as e:  # unattended: a model error or turn limit must not crash the job; the next run tries again
+        print(f"slack: model run failed ({type(e).__name__}), will retry next run", file=sys.stderr)
+        return
     m = re.search(r"\[.*\]", "\n".join(out), re.S)
     try:
         items = json.loads(m.group(0)) if m else []
     except json.JSONDecodeError:
         print("slack: unparseable output", file=sys.stderr)
         return
+    _slack_publish(items)
+
+
+async def _slack_query(out: list[str]) -> None:
+    async for msg in query(prompt=(
+            "Search my Slack with slack_search_public_and_private (nothing else, do not open threads): "
+            "(1) direct messages and @mentions of me from the last 20 minutes, and (2) every new message in "
+            + ", ".join(f"#{n} (filter in:<#{i}>)" for n, i in WATCH_CHANNELS)
+            + " from the last 20 minutes. Exclude messages I wrote myself. "
+            "Reply with ONLY a JSON array (no prose, no code fence) of objects "
+            '{"id": "<message ts>", "from": "<sender name>", "where": "DM or #channel", "summary": "<=12 words"}. '
+            "Use the channel name as where (e.g. #triage-greendot-product-bugs) for channel messages. Empty array if none."), options=slack_options()):
+        if isinstance(msg, AssistantMessage):
+            out += [b.text for b in msg.content if isinstance(b, TextBlock)]
+
+
+def _slack_publish(items: list) -> None:
     SLACK_SEEN.parent.mkdir(exist_ok=True)
     seen = set(json.loads(SLACK_SEEN.read_text())) if SLACK_SEEN.exists() else set()
-    new = [i for i in items if isinstance(i, dict) and i.get("id") and i["id"] not in seen][:5]
+    try:
+        cur = json.loads(ALERTS_FILE.read_text())
+    except Exception:
+        cur = []
+    have = {(a.get("from"), a.get("where"), a.get("summary")) for a in cur}  # the model can restate one message with a different id
+    new, keys = [], set(have)
+    for i in items:
+        if isinstance(i, dict) and i.get("id") and i["id"] not in seen:
+            k = (str(i.get("from", "someone"))[:60], str(i.get("where", "message"))[:80], str(i.get("summary", ""))[:200])
+            if k not in keys:
+                keys.add(k)
+                new.append(i)
+    new = new[:5]
+    if new:
+        import time as _t
+        cur += [{"id": str(i["id"]), "from": str(i.get("from", "someone"))[:60], "where": str(i.get("where", "message"))[:80],
+                 "summary": str(i.get("summary", ""))[:200], "t": _t.time()} for i in new]
+        ALERTS_FILE.write_text(json.dumps(cur[-50:]))
+        ALERTS_FILE.chmod(0o600)
     for i in new:
         notify(f"Slack {i.get('where', 'message')} from {i.get('from', 'someone')}", str(i.get("summary", "")))
         if SPEAK:
-            speak(f"New Slack {'message' if i.get('where') == 'DM' else 'mention'} from {i.get('from', 'someone')}. {i.get('summary', '')}")
+            w = str(i.get("where", ""))
+            kind = "message" if w == "DM" else f"message in {w.lstrip('#').replace('-', ' ')}" if w.startswith("#") else "mention"
+            speak(f"New Slack {kind} from {i.get('from', 'someone')}. {i.get('summary', '')}")
     SLACK_SEEN.write_text(json.dumps(sorted(seen | {i["id"] for i in new})[-500:]))
     print(f"slack: {len(items)} found, {len(new)} new")
 

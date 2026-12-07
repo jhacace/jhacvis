@@ -674,6 +674,15 @@ html.scroll .tg#speaklbl{font-size:12px}
 .stop2:hover,.stop:hover{background:rgba(255,90,78,.26)}
 html.tab #app[data-p=chat]>#left{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 @media(min-width:1100px){html.tab #app[data-p=chat] #brief,html.tab #app[data-p=home] #brief{max-height:190px}}
+
+/* Slack alert rows + toasts */
+.al.slack{display:flex;align-items:flex-start;gap:0}.al.slack>div{flex:1;min-width:0}
+.al.slack .adis{flex:none;margin-left:10px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:4px 9px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+.al.slack .adis:hover{color:#fff;border-color:var(--b2)}
+#toasts{position:fixed;top:84px;right:22px;z-index:40;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 24px))}
+.al.toast{background:#0b1f33;border:1px solid var(--gold);border-radius:8px;padding:12px 14px;box-shadow:0 18px 38px -18px rgba(0,0,0,.9);cursor:pointer;animation:tin .28s cubic-bezier(.16,1,.3,1)}
+@keyframes tin{from{opacity:0;transform:translateX(16px)}}
+html.mob #toasts{top:76px;right:12px;left:12px;width:auto}
 /* split-flap flip: the one authored motion for state words, clock minute and counters */
 .flip{transform-origin:50% 50%;animation:flap .28s cubic-bezier(.16,1,.3,1) both}.ph small.flip,.stt.flip{display:inline-block}
 @keyframes flap{0%{transform:perspective(400px) rotateX(-88deg);opacity:.2}60%{opacity:1}100%{transform:perspective(400px) rotateX(0);opacity:1}}
@@ -1116,14 +1125,27 @@ function renderCore(){if(!lastState&&!sysd)return;const L=$('#csl');L.replaceChi
   const it=(a,b)=>{const x=el('div','cs');x.append(el('em','',a),el('b','',b));L.append(x)};
   it('Brain','Claude · online');it('Backup',sysd&&sysd.backups&&sysd.backups.length?sysd.backups.length+' ready':'none');it('Voice',sysd?sysd.voice.replace(' (free)',''):'–');it('Memory',lastState?lastState.memory.length+' saved':'–');
   it('Schedules',sysd?sysd.jobs+' loaded':'–');it('Mic',sysd?sysd.mic:'–');it('Approvals','always asks')}
+/* ---- Slack alerts inbox: written by the background job, shown here, with a toast for each new one ---- */
+let slackAlerts=[],slackSeen=null;
+function slackRow(a,toast){const r=el('div','al slack'+(toast?' toast':''));const w=el('div');
+  w.append(el('b','',a.from+' \u00b7 '+a.where),el('span','',(a.summary||'')+(toast?'':' \u00b7 '+ago(a.t))));
+  const d=el('button','adis','Dismiss');d.type='button';d.setAttribute('aria-label','Dismiss alert from '+a.from);
+  d.onclick=async e=>{e.stopPropagation();if(toast)r.remove();try{await post('/api/alerts',{id:a.id});loadSlackAlerts()}catch(x){}};
+  r.append(icon('alert'),w,d);return r}
+function toastAlert(a){let h=document.getElementById('toasts');if(!h){h=el('div');h.id='toasts';document.body.append(h)}
+  const t=slackRow(a,true);t.onclick=()=>t.remove();h.append(t);setTimeout(()=>t.remove(),12000)}
+async function loadSlackAlerts(){if(window.__DEMO)return;try{const r=await fetch('/api/alerts').then(x=>x.json());const items=r.items||[];
+  if(slackSeen)items.filter(a=>!slackSeen.has(a.id)).slice(0,2).forEach(toastAlert);
+  slackSeen=new Set(items.map(a=>a.id));slackAlerts=items;renderAlerts()}catch(e){}}
 function renderAlerts(){const A=$('#alerts');A.replaceChildren();const list=[];
   if(sysd){if(sysd.disk>85)list.push(['bad','Disk almost full',sysd.disk+'% used']);if(sysd.cpu>90)list.push(['','CPU load high',sysd.cpu+'%']);
     if(sysd.batt!=null&&sysd.batt<20)list.push(['bad','Battery low',sysd.batt+'%'])}
   if(lastState){if(lastState.stale.length)list.push(['info',lastState.stale.length+' stale memories','Untouched for 90+ days — see the Memory tab']);
     const b=lastState.briefs[0];if(b){const m=b.text.match(/\*\*Unavailable:?\*\*:?\s*([^\n]+)/i)||b.text.match(/([^\n.]*(?:insufficient-scope|not authorized|re-authorize)[^\n.]*\.)/i);
       if(m)list.push(['','Source unavailable in brief',m[1].slice(0,260)])}}
-  $('#alc').textContent=list.length?list.length:'';
-  if(!list.length)A.append(el('div','mute','No alerts. All clear.'));
+  $('#alc').textContent=(list.length+slackAlerts.length)||'';
+  slackAlerts.forEach(a=>A.append(slackRow(a)));
+  if(!list.length&&!slackAlerts.length)A.append(el('div','mute','No alerts. All clear.'));
   list.forEach(([c,t,s])=>{const a=el('div','al '+c);const w=el('div');w.append(el('b','',t),el('span','',s));a.append(icon('alert'),w);A.append(a)})}
 async function loadDevices(){const D=$('#devv');if(!D)return;let r;
   try{r=await fetch('/api/devices');if(!r.ok){D.replaceChildren();return}r=await r.json()}catch(e){return}
@@ -1292,7 +1314,7 @@ function renderGo(){
   const g=el('div','insgrid');g.append(tile(String(d.trips.length),'Trips'),tile(kmFmt(km),'Distance'),tile(minFmt(sec),'Road time'),tile(String(arr),'Arrived'));I.append(g);
   if(top)I.append(el('div','insrow','Most visited: '+top.title+' ('+(top.count||1)+'\u00d7)'));
   if(last)I.append(el('div','insrow','Last trip: '+last.title+' \u00b7 '+ago(last.t)))}
-renderChips();loadTrips();setInterval(loadTrips,60000);
+renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;

@@ -1881,3 +1881,19 @@ class TestFishCache(unittest.TestCase):
             long = "word " * 60
             voice._fish_audio(long).unlink(); voice._fish_audio(long).unlink()
             self.assertEqual(len(calls), 3)               # long text is never cached
+
+
+class TestFishEnvLoader(unittest.TestCase):
+    def test_zshenv_quotes_and_trailing_comment_are_not_part_of_the_value(self):
+        import os, sys, tempfile
+        from pathlib import Path
+        from unittest import mock
+        sys.argv = sys.argv[:1]
+        import proactive
+        home = Path(tempfile.mkdtemp())
+        (home / ".zshenv").write_text('export FISH_API_KEY=abc123\nexport JHACVIS_FISH_VOICE="voice_id-9"   # my fish voice\n')
+        with mock.patch.dict(os.environ, {}, clear=False), mock.patch.object(Path, "home", return_value=home):
+            os.environ.pop("FISH_API_KEY", None); os.environ.pop("JHACVIS_FISH_VOICE", None)
+            proactive._load_fish_env()
+            self.assertEqual(os.environ["FISH_API_KEY"], "abc123")
+            self.assertEqual(os.environ["JHACVIS_FISH_VOICE"], "voice_id-9")

@@ -1233,6 +1233,7 @@ async def hush_endpoint(request):
 
 
 MUTE_FILE = HOME / "state" / "mute.json"
+ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"
 
 
 async def mute_endpoint(request):
@@ -1265,6 +1266,30 @@ async def mute_endpoint(request):
     return JSONResponse({"until": until if until > time.time() else 0})
 
 
+async def alerts_endpoint(request):
+    """In-app alert inbox written by proactive.py slack. GET lists; POST {"id": "..."} or {"all": true} dismisses."""
+    if request.method == "POST":
+        if (err := _guard(request, post=True, admin=True)):
+            return err
+        try:
+            body = await request.json()
+        except Exception:
+            body = {}
+    else:
+        if (err := _guard(request)):
+            return err
+        body = {}
+    try:
+        items = json.loads(ALERTS_FILE.read_text())
+    except Exception:
+        items = []
+    if request.method == "POST":
+        items = [] if body.get("all") else [a for a in items if a.get("id") != str(body.get("id", ""))]
+        ALERTS_FILE.parent.mkdir(exist_ok=True)
+        ALERTS_FILE.write_text(json.dumps(items))
+    return JSONResponse({"items": items[-30:][::-1]})
+
+
 async def listen(request):
     if (err := _guard(request, post=True, admin=True, local_only=True)):
         return err
@@ -1287,7 +1312,7 @@ app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),
