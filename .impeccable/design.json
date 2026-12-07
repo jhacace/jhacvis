@@ -1,0 +1,133 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-06T00:00:00Z",
+  "title": "Design System: Jhacvis",
+  "extensions": {
+    "colorMeta": {
+      "void-navy": { "role": "neutral", "displayName": "Void Navy", "canonical": "#02070d", "tonalRamp": ["#010305", "#02070d", "#07121c", "#0d1f2e", "#16303f", "#27495b", "#41687b", "#6a91a4"] },
+      "plate-glass": { "role": "neutral", "displayName": "Plate Glass", "canonical": "rgba(5, 17, 30, 0.80)", "tonalRamp": ["#030a12", "#05111e", "#091b2c", "#0f2a40", "#173a54", "#245270", "#3a7090", "#5f95b3"] },
+      "hairline": { "role": "neutral", "displayName": "Ice Hairline", "canonical": "rgba(120, 215, 255, 0.30)", "tonalRamp": ["#12303c", "#1b4556", "#285e75", "#397d9a", "#4f9dbd", "#78d7ff", "#a6e6ff", "#d3f4ff"] },
+      "jarvis-cyan": { "role": "primary", "displayName": "Jarvis Cyan", "canonical": "#4fd8ff", "tonalRamp": ["#08262f", "#0e4151", "#13627b", "#1a86a8", "#2aa6e0", "#4fd8ff", "#8fe8ff", "#d3f6ff"] },
+      "ice-cyan": { "role": "primary", "displayName": "Ice Cyan", "canonical": "#bff2ff", "tonalRamp": ["#14323a", "#245662", "#3a808f", "#5aa9bb", "#85cade", "#bff2ff", "#dcf8ff", "#f0fcff"] },
+      "reactor-gold": { "role": "secondary", "displayName": "Reactor Gold", "canonical": "#ffb81c", "tonalRamp": ["#2e2005", "#4d3608", "#73520c", "#a07310", "#d29a14", "#ffb81c", "#ffd36b", "#ffecbf"] },
+      "critical-red": { "role": "tertiary", "displayName": "Critical Red", "canonical": "#ff5a4e", "tonalRamp": ["#32100d", "#561a15", "#82261e", "#b3352b", "#e04a3e", "#ff5a4e", "#ff948b", "#ffd0cc"] },
+      "ok-green": { "role": "tertiary", "displayName": "Ok Green", "canonical": "#34d399", "tonalRamp": ["#0a2a20", "#0f4a38", "#16694f", "#1f9370", "#28b886", "#34d399", "#7de6bc", "#c4f4e0"] },
+      "hologram-white": { "role": "neutral", "displayName": "Hologram White", "canonical": "#e3f3fa", "tonalRamp": ["#2a3b44", "#40565f", "#5e7c88", "#86a5b3", "#aac6d2", "#e3f3fa", "#f0f9fc", "#fbfeff"] },
+      "mist-blue": { "role": "neutral", "displayName": "Mist Blue", "canonical": "#8fb3c9", "tonalRamp": ["#1a2a33", "#2c4452", "#42647a", "#5f869d", "#8fb3c9", "#abc8d9", "#c8dde8", "#e4eef4"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Wordmark title block on the orb pane." },
+      "headline": { "displayName": "Headline", "purpose": "Clock and date numerals." },
+      "title": { "displayName": "Title", "purpose": "Orb state word and logo, wide-tracked condensed caps." },
+      "body": { "displayName": "Body", "purpose": "Chat messages and fields; the only Barlow sans role." },
+      "label": { "displayName": "Label", "purpose": "Panel headers, tabs, chips, buttons, tags; 12px floor." },
+      "instrument": { "displayName": "Instrument", "purpose": "Counters in overview tiles." }
+    },
+    "shadows": [
+      { "name": "plate", "value": "0 18px 38px -20px rgba(0,0,0,.85), inset 0 1px 0 rgba(190,242,255,.06)", "purpose": "Offset soft shadow under every plate, top bar and bottom bar. No glow." },
+      { "name": "talk", "value": "0 12px 26px -14px rgba(79,216,255,.6)", "purpose": "The primary Talk control only." }
+    ],
+    "motion": [
+      { "name": "flap", "value": "280ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Split-flap flip: rotateX(-88deg) to 0 with perspective(400px) and opacity 0.2 to 1, on state words, clock minute and counters. Instant under prefers-reduced-motion." }
+    ],
+    "breakpoints": [
+      { "name": "mob", "value": "width < 700px or height < 520px (single column iPhone)" },
+      { "name": "tab", "value": "width >= 700px and height >= 520px (desktop, iPad)" },
+      { "name": "three-column", "value": "min-width 1100px (desktop / iPad landscape command center)" },
+      { "name": "compact-top-bar", "value": "max-width 430px, tighter at 350px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Plate",
+      "kind": "card",
+      "refersTo": "plate",
+      "description": "Hairline hologram panel with corner brackets and a header row.",
+      "html": "<div class=\"ds-plate\"><div class=\"ds-ph\">OVERVIEW<small>3 alerts</small></div><div class=\"ds-body\">Needs you: 2</div></div>",
+      "css": ".ds-plate{position:relative;width:260px;background:rgba(5,17,30,.80);border:1px solid rgba(120,215,255,.30);border-radius:10px;box-shadow:0 18px 38px -20px rgba(0,0,0,.85),inset 0 1px 0 rgba(190,242,255,.06);color:#e3f3fa;font:15px/1.5 Barlow,system-ui,sans-serif}.ds-plate:after{content:\"\";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;--k:#4fd8ff;--s:12px;--w:2px;background:linear-gradient(var(--k),var(--k)) 0 0/var(--s) var(--w) no-repeat,linear-gradient(var(--k),var(--k)) 0 0/var(--w) var(--s) no-repeat,linear-gradient(var(--k),var(--k)) 100% 0/var(--s) var(--w) no-repeat,linear-gradient(var(--k),var(--k)) 100% 0/var(--w) var(--s) no-repeat,linear-gradient(var(--k),var(--k)) 0 100%/var(--s) var(--w) no-repeat,linear-gradient(var(--k),var(--k)) 0 100%/var(--w) var(--s) no-repeat,linear-gradient(var(--k),var(--k)) 100% 100%/var(--s) var(--w) no-repeat,linear-gradient(var(--k),var(--k)) 100% 100%/var(--w) var(--s) no-repeat}.ds-ph{display:flex;align-items:center;gap:8px;padding:11px 16px 9px;border-bottom:1px solid rgba(120,215,255,.15);font:600 13px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.16em;color:#bff2ff;text-transform:uppercase}.ds-ph small{margin-left:auto;font:500 12px Barlow,sans-serif;letter-spacing:.02em;text-transform:none;color:#8fb3c9}.ds-body{padding:12px 16px}"
+    },
+    {
+      "name": "Control Button",
+      "kind": "button",
+      "refersTo": "button-control",
+      "description": "Outlined hologram control; fills only when active.",
+      "html": "<button class=\"ds-btn\">Today</button> <button class=\"ds-btn on\">Chat</button>",
+      "css": ".ds-btn{background:rgba(79,216,255,.06);border:1px solid rgba(120,215,255,.34);color:#bff2ff;border-radius:6px;padding:8px 12px;font:600 12.5px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.12em;text-transform:uppercase;cursor:pointer;min-height:40px}.ds-btn:hover{background:rgba(79,216,255,.14);border-color:rgba(150,232,255,.8)}.ds-btn.on{background:rgba(79,216,255,.20);border-color:#4fd8ff;color:#fff}.ds-btn:focus-visible{outline:2px solid #bff2ff;outline-offset:3px}"
+    },
+    {
+      "name": "Talk Button",
+      "kind": "button",
+      "refersTo": "button-talk",
+      "description": "The primary action; cyan outline, wide tracking.",
+      "html": "<button class=\"ds-talk\">TALK</button>",
+      "css": ".ds-talk{border-radius:8px;background:rgba(79,216,255,.14);border:1px solid #4fd8ff;color:#fff;box-shadow:0 12px 26px -14px rgba(79,216,255,.6);font:700 15px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.2em;padding:12px 28px;cursor:pointer}.ds-talk:hover{background:rgba(79,216,255,.24)}.ds-talk:focus-visible{outline:2px solid #bff2ff;outline-offset:3px}"
+    },
+    {
+      "name": "Emergency Stop",
+      "kind": "button",
+      "refersTo": "button-stop",
+      "description": "Flat red critical control; always in the top and bottom bars.",
+      "html": "<button class=\"ds-stop\">STOP</button>",
+      "css": ".ds-stop{border-radius:6px;background:rgba(255,90,78,.14);border:1px solid #ff5a4e;color:#ffd9d5;font:700 12.5px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.12em;padding:10px 16px;cursor:pointer}.ds-stop:hover{background:rgba(255,90,78,.26)}.ds-stop:focus-visible{outline:2px solid #bff2ff;outline-offset:3px}"
+    },
+    {
+      "name": "Chat Messages",
+      "kind": "custom",
+      "refersTo": "message-assistant",
+      "description": "Assistant on a hairline plate, Sir Ace in gold-tinted bubble.",
+      "html": "<div class=\"ds-m a\">Good morning, Sir Ace.</div><div class=\"ds-m u\">What is on today?</div>",
+      "css": ".ds-m{max-width:240px;margin:6px 0;padding:10px 14px;border-radius:10px;font:15px/1.5 Barlow,system-ui,sans-serif}.ds-m.a{background:rgba(8,26,43,.88);border:1px solid rgba(120,215,255,.30);color:#e3f3fa;border-bottom-left-radius:3px}.ds-m.u{margin-left:auto;background:rgba(255,184,28,.10);border:1px solid rgba(255,184,28,.42);color:#fff3d6;border-bottom-right-radius:3px}"
+    },
+    {
+      "name": "Alert Row",
+      "kind": "custom",
+      "refersTo": "alert-attention",
+      "description": "Attention (gold) and critical (red) alert rows with icon.",
+      "html": "<div class=\"ds-al\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v5M12 18v.01\"/></svg><span>Reply needed from Dana</span></div><div class=\"ds-al bad\"><svg viewBox=\"0 0 24 24\"><path d=\"M12 3l10 18H2z\"/><path d=\"M12 10v5M12 18v.01\"/></svg><span>Production alert</span></div>",
+      "css": ".ds-al{display:flex;align-items:center;gap:10px;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,184,28,.4);background:rgba(255,184,28,.06);color:#e3f3fa;font:12px Barlow,sans-serif}.ds-al svg{width:15px;height:15px;fill:none;stroke:#ffb81c;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}.ds-al.bad{border-color:rgba(255,90,78,.5);background:rgba(255,90,78,.08);color:#ffd9d5}.ds-al.bad svg{stroke:#ff5a4e}"
+    },
+    {
+      "name": "Instrument Tile",
+      "kind": "card",
+      "refersTo": "instrument-tile",
+      "description": "Counter tile whose numeral flips when it changes.",
+      "html": "<div class=\"ds-tile\"><b class=\"ds-flip\">12</b><small>Exchanges</small></div>",
+      "css": ".ds-tile{display:inline-block;min-width:110px;padding:10px 12px;border-radius:6px;border:1px solid rgba(120,215,255,.15);background:rgba(79,216,255,.05)}.ds-tile b{display:block;font:600 26px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.04em;color:#bff2ff;font-variant-numeric:tabular-nums}.ds-tile small{font:500 12px 'Barlow Condensed','Arial Narrow',sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#8fb3c9}.ds-flip{display:block;transform-origin:50% 50%;animation:ds-flap .28s cubic-bezier(.16,1,.3,1) both}@keyframes ds-flap{0%{transform:perspective(400px) rotateX(-88deg);opacity:.2}60%{opacity:1}100%{transform:perspective(400px) rotateX(0);opacity:1}}@media(prefers-reduced-motion:reduce){.ds-flip{animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Stark Hologram",
+    "overview": "Jhacvis is JARVIS made real for one person's day: a calm holographic HUD on a deep navy-black ground that shows what needs Sir Ace first. Translucent plates carry 1px ice-cyan hairlines and small HUD corner brackets. Cyan is the assistant and plain information. Gold means \"look at this\". Red means critical, and it also marks Stop. Condensed uppercase type handles labels, headers and numerals, so the screen reads like instruments, not like a web page. Barlow carries every sentence meant for reading.\n\nThe system borrows a departures board's discipline: strict rows, tabular numerals, and one authored motion, a split-flap flip on values that change. It is dense but breathable, and quiet by default. Color and motion carry meaning (state, urgency), never decoration. One codebase serves three postures (desk and iPad landscape, iPad portrait, iPhone) from one stylesheet.",
+    "keyCharacteristics": [
+      "Dark navy ground with a faint 26px cyan grid and soft radial washes behind the plates.",
+      "Plates are hairline-bordered glass with corner brackets and an offset soft shadow, not a glow.",
+      "Cyan = Jarvis and info, gold = needs attention, green = ok, red = critical and Stop.",
+      "Barlow Condensed uppercase for labels, headers and numerals; Barlow for reading text.",
+      "Controls are outlined and fill only when active.",
+      "One motion: the 280 ms split-flap flip, instant under reduced motion."
+    ],
+    "rules": [
+      { "name": "The Gold Means Look Rule", "body": "Gold marks only what needs Sir Ace; if everything is gold, nothing is. Reserve it for needs-you, attention alerts and the muted state.", "section": "colors" },
+      { "name": "The Red Is Critical Rule", "body": "Red is for critical alerts and Stop. It never decorates, and attention that is not critical stays gold.", "section": "colors" },
+      { "name": "The Cyan Is Jarvis Rule", "body": "Cyan is the assistant's voice and neutral information; it is never a warning.", "section": "colors" },
+      { "name": "The Twelve Pixel Floor Rule", "body": "Functional labels are 12px or larger on every layout. Condensed type runs small, so never go under it.", "section": "typography" },
+      { "name": "The One Voice Rule", "body": "Anything that is a label, header or number is condensed caps; anything a person reads as a sentence is Barlow. Never mix the roles.", "section": "typography" },
+      { "name": "The Offset Not Glow Rule", "body": "Plates sit above the grid by an offset shadow, never by a glowing aura. Light comes from hairlines and brackets.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do keep every plate as hairline glass with corner brackets and an offset soft shadow.",
+      "Do use gold only for what needs Sir Ace, red only for critical and Stop, cyan for the assistant and information.",
+      "Do set labels, headers and numerals in Barlow Condensed uppercase and sentences in Barlow, with tabular numerals on anything that counts.",
+      "Do keep Stop and approvals one tap away on every layout, and 44px tall on coarse pointers.",
+      "Do make any new changing value flip with the existing `flap` animation, and keep it instant under reduced motion.",
+      "Do keep new labels at 12px or larger."
+    ],
+    "donts": [
+      "Don't wrap plates in glow halos or heavy neon; depth is an offset shadow plus hairlines.",
+      "Don't introduce new motion beyond the flip; no looping or decorative animation.",
+      "Don't use red for anything non-critical or gold for decoration.",
+      "Don't fill controls at rest; they are outlined and fill only when active.",
+      "Don't hide a panel behind a tab on iPad portrait or iPhone; stack it."
+    ]
+  }
+}
