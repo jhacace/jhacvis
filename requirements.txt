@@ -1,0 +1,13 @@
+# Jhacvis dependencies (install into .venv: .venv/bin/pip install -r requirements.txt)
+# then: .venv/bin/playwright install chromium     (QA browser tests)
+#       brew install ollama && ollama pull llama3.1:8b   (optional local AI; Jhacvis works without it)
+claude-agent-sdk==0.2.190
+httpx==0.29.0
+pydantic==2.14.4
+sse-starlette==3.7.1
+starlette==1.10.0
+uvicorn==0.55.0
+rumps==0.4.0
+pyobjc-framework-WebKit==13.1
+playwright==1.65.3
+pytest==9.2.0
