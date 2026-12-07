@@ -1,8 +1,8 @@
 """Navigation helpers for Jhacvis (mcp__media__*), as an in-process MCP server.
 
-Waze has no public API for traffic, ETAs or navigation state, and nothing can control or mirror the Waze app.
-What it does offer is a deep link: opening it on a phone or iPad starts navigation in the Waze app installed on
-THAT device. So Jhacvis builds links and never touches the Waze app itself:
+Google Maps has no API for Jhacvis to read live traffic or control the app. What it does offer is a deep link: opening it
+on a phone or iPad starts navigation in the Google Maps app installed on THAT device, with live traffic. So Jhacvis builds
+links and never touches the Maps app itself:
   get_*  read-only, no side effects (it only builds a URL)  -> READ in policy.py, no approval needed
 """
 import asyncio
@@ -14,25 +14,30 @@ from claude_agent_sdk import create_sdk_mcp_server, tool
 import routing
 import spotify
 
-WAZE = "https://waze.com/ul"
+MAPS = "https://www.google.com/maps/dir/?api=1"
 MAX_DEST = 200
+MODES = ("driving", "walking", "bicycling", "transit")
 FAVORITES = ("home", "work")
 
 
-def waze_link(destination: str) -> str:
-    """Tap-to-navigate link for a place name or address."""
+def maps_link(destination: str, mode: str = "driving") -> str:
+    """Tap-to-navigate Google Maps link for a place or address. On a phone or iPad it opens the Google Maps app, which
+    starts from the device's own location and shows live traffic."""
     d = " ".join(str(destination).split())[:MAX_DEST]
     if not d:
         raise ValueError("empty destination")
-    return f"{WAZE}?q={quote(d, safe='')}&navigate=yes"
+    m = str(mode).lower()
+    if m not in MODES:
+        m = "driving"
+    return f"{MAPS}&destination={quote(d, safe='')}&travelmode={m}"
 
 
-def waze_favorite_link(place: str) -> str:
-    """Navigate to the Home or Work saved inside the user's own Waze app (no address needed)."""
+def maps_favorite_link(place: str) -> str:
+    """Navigate to the user's saved Home or Work (Google Maps resolves the labels from the signed-in account)."""
     p = str(place).strip().lower()
     if p not in FAVORITES:
         raise ValueError(f"place must be one of {FAVORITES}")
-    return f"{WAZE}?favorite={p}&navigate=yes"
+    return f"{MAPS}&destination={p.capitalize()}&travelmode=driving"
 
 
 def _ok(t: str) -> dict:
@@ -43,25 +48,26 @@ def _err(t: str) -> dict:
     return {"content": [{"type": "text", "text": f"error: {t}"}], "is_error": True}
 
 
-@tool("get_waze_link",
-      "Build a tap-to-navigate Waze link for a place or address. Show it to the user as a markdown link, e.g. "
-      "[Navigate in Waze](url). Tapping it on their phone or iPad opens the Waze app installed on that device. "
-      "You cannot read traffic or ETAs from Waze, and you cannot start navigation yourself.",
-      {"destination": str})
-async def get_waze_link(args: dict) -> dict:
+@tool("get_maps_link",
+      "Build a tap-to-navigate Google Maps link for a place or address. Show it to the user as a markdown link, e.g. "
+      "[Navigate in Google Maps](url). Tapping it on their phone or iPad opens the Google Maps app on that device, with live "
+      "traffic. mode: driving, walking, bicycling or transit. You cannot read traffic or ETAs yourself. To show the map on the "
+      "main screen use show_map instead.",
+      {"destination": str, "mode": str})
+async def get_maps_link(args: dict) -> dict:
     try:
-        return _ok(waze_link(args.get("destination", "")))
+        return _ok(maps_link(args.get("destination", ""), args.get("mode", "driving")))
     except ValueError as e:
         return _err(str(e))
 
 
-@tool("get_waze_favorite_link",
-      "Build a Waze link that navigates to the user's own saved Home or Work inside their Waze app. "
-      "Show it as a markdown link. place must be 'home' or 'work'.",
+@tool("get_maps_favorite_link",
+      "Build a Google Maps link that navigates to the user's saved Home or Work. Show it as a markdown link. "
+      "place must be 'home' or 'work'.",
       {"place": str})
-async def get_waze_favorite_link(args: dict) -> dict:
+async def get_maps_favorite_link(args: dict) -> dict:
     try:
-        return _ok(waze_favorite_link(args.get("place", "")))
+        return _ok(maps_favorite_link(args.get("place", "")))
     except ValueError as e:
         return _err(str(e))
 
@@ -69,7 +75,7 @@ async def get_waze_favorite_link(args: dict) -> dict:
 @tool("get_directions",
       "Street-by-street driving directions from one place to another, from OpenStreetMap data. Give BOTH from_place and "
       "destination as place names or addresses. The time is a free-flow estimate with NO live traffic. Summarise the main "
-      "roads plus total distance and time; for live traffic offer the Waze link from get_waze_link. The user's own screen "
+      "roads plus total distance and time; for live traffic offer the Google Maps link from get_maps_link. The user's own screen "
       "also has a Directions panel that starts from their location.",
       {"destination": str, "from_place": str})
 async def get_directions(args: dict) -> dict:
@@ -150,6 +156,6 @@ async def control_spotify_transfer(args: dict) -> dict:
 
 server = create_sdk_mcp_server(
     name="media", version="1.0.0",
-    tools=[get_waze_link, get_waze_favorite_link, get_directions, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
+    tools=[get_maps_link, get_maps_favorite_link, get_directions, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
            control_spotify_play, control_spotify_pause, control_spotify_next, control_spotify_previous,
            control_spotify_volume, control_spotify_transfer])

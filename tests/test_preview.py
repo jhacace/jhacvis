@@ -36,6 +36,47 @@ class PreviewTests(unittest.TestCase):
         preview.show(text="x"); self.assertEqual(self.sent[0]["type"], "preview")
 
 
+class MapsTests(unittest.TestCase):
+    def test_directions_without_origin_come_from_the_asking_device(self):
+        ev = preview.maps_event(destination="SM Mall of Asia", mode="walking")
+        self.assertTrue(ev["here"]); self.assertEqual((ev["dest"], ev["flag"]), ("SM Mall of Asia", "w"))
+        self.assertNotIn("Current", ev["url"]); self.assertNotIn("saddr", ev["url"])      # no made-up start point
+        ev2 = preview.maps_event(destination="Cebu", origin="Manila")
+        self.assertNotIn("here", ev2); self.assertIn("saddr=Manila", ev2["url"])
+        self.assertNotIn("here", preview.maps_event(place="Tokyo Tower"))
+        with self.assertRaises(ValueError): preview.maps_event()
+
+    def test_location_bound_maps_are_sent_only_to_the_requesting_device(self):
+        import webui
+        sent = []
+        h = webui.Hub(); h.cid = "phone-1"; h.subs.add(type("Q", (), {"put_nowait": lambda self, e: sent.append(e)})())
+        h.emit(preview.maps_event(destination="Cebu")); h.emit(preview.maps_event(place="Tokyo Tower"))
+        self.assertEqual(sent[0].get("cid"), "phone-1"); self.assertNotIn("cid", sent[1])   # a plain place map is for everyone
+
+
+class YouTubeTests(unittest.TestCase):
+    def test_ids(self):
+        for u in ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5", "https://youtu.be/dQw4w9WgXcQ?si=x", "https://youtube.com/shorts/dQw4w9WgXcQ",
+                  "https://www.youtube.com/embed/dQw4w9WgXcQ", "https://m.youtube.com/watch?feature=x&v=dQw4w9WgXcQ"):
+            self.assertEqual(preview.youtube_id(u), "dQw4w9WgXcQ", u)
+        for u in ("http://youtu.be/dQw4w9WgXcQ", "https://evil.com/watch?v=dQw4w9WgXcQ", "https://youtube.com.evil.com/watch?v=dQw4w9WgXcQ",
+                  "https://www.youtube.com/watch?v=short", "https://www.youtube.com/watch?v=dQw4w9WgXcQ%22onload", "https://youtu.be/"):
+            self.assertIsNone(preview.youtube_id(u), u)
+
+    def test_event_and_policy(self):
+        ev = preview.build_event(src="https://youtu.be/dQw4w9WgXcQ?utm=secret")
+        self.assertEqual((ev["kind"], ev["video"]), ("video", "dQw4w9WgXcQ")); self.assertNotIn("secret", str(ev))
+        t = "mcp__preview__show_preview"
+        self.assertTrue(policy.safe_tool(t, {"src": "https://youtu.be/dQw4w9WgXcQ"}))
+        self.assertFalse(policy.safe_tool(t, {"src": "https://evil.com/?v=dQw4w9WgXcQ"}))
+        self.assertEqual(policy.classify("mcp__preview__close_preview"), "INTERNAL")
+
+    def test_close_emits(self):
+        sent = []; preview.set_emitter(sent.append)
+        import asyncio; asyncio.run(preview.close_preview.handler({}))
+        preview.set_emitter(None); self.assertEqual(sent, [{"type": "preview_close"}])
+
+
 class RemoteImageTests(unittest.TestCase):
     def test_refuses_unsafe_addresses(self):
         for bad in ("http://example.com/a.png", "https://127.0.0.1/a.png", "https://localhost/a.png", "https://10.0.0.5/a.png",

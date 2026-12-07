@@ -269,8 +269,8 @@ class Hub:
         # carry the id of the page that asked, so a phone never speaks or navigates for a request made elsewhere.
         if ev["type"] in ("listening", "caption", "mic_blocked", "hush", "speaking"):
             ev.setdefault("scope", "mac")
-        if ev["type"] in ("delta", "assistant", "directions"):
-            ev.setdefault("cid", getattr(self, "cid", None))
+        if ev["type"] in ("delta", "assistant", "directions") or (ev["type"] == "preview" and ev.get("here")):
+            ev.setdefault("cid", getattr(self, "cid", None))   # "from where I am" is that device's position, so only it shows it
         if ev["type"] in ("user", "assistant", "error"):
             self.history.append(ev)
             self.history[:] = self.history[-200:]
@@ -648,7 +648,7 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 # ---------------------------------------------------------------- routes
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
                 "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://sdk.scdn.co; "
-                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co; frame-src https://sdk.scdn.co; "
+                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://ipwho.is; frame-src https://sdk.scdn.co https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/; "
                 "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: https://i.scdn.co"}
 
 
@@ -902,7 +902,13 @@ def _route_call(to: str, frm, from_text: str | None, nearby: bool = False) -> di
     except routing.RouteError as e:
         return {"ok": False, "error": str(e)}
     dest = d["destination"]
-    d["waze"] = f"https://waze.com/ul?ll={dest['lat']:.6f}%2C{dest['lon']:.6f}&navigate=yes"
+    ll = f"{dest['lat']:.6f},{dest['lon']:.6f}"
+    d["maps"] = f"https://www.google.com/maps/dir/?api=1&destination={ll.replace(',', '%2C')}&travelmode=driving"   # opens the Google Maps app, live traffic
+    o = d.get("origin")
+    try:
+        d["map"] = preview.maps_event(destination=ll, origin=f"{o['lat']:.6f},{o['lon']:.6f}" if o else "", title="Route to " + str(dest.get("name", ""))[:60])
+    except ValueError:
+        pass
     return {"ok": True, **d}
 
 
@@ -1350,7 +1356,13 @@ async def preview_post(request):
         return err
     try:
         b = await request.json()
-        ev = preview.show(src=b.get("src", ""), text=b.get("text", ""), title=b.get("title", ""), kind=b.get("kind", ""))
+        if b.get("kind") == "earth":
+            ev = preview.earth_event(b.get("place", "")); hub.emit(ev)
+        elif b.get("kind") == "map":
+            ev = preview.maps_event(b.get("place", ""), b.get("origin", ""), b.get("destination", ""), b.get("view", "map"), b.get("mode", "driving"), b.get("title", ""))
+            hub.emit(ev)
+        else:
+            ev = preview.show(src=b.get("src", ""), text=b.get("text", ""), title=b.get("title", ""), kind=b.get("kind", ""))
     except ValueError as e:
         return JSONResponse({"error": str(e)}, status_code=400)
     return JSONResponse({"ok": True, "kind": ev["kind"]})

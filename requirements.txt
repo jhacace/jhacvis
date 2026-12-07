@@ -9,5 +9,6 @@ starlette==1.10.0
 uvicorn==0.55.0
 rumps==0.4.0
 pyobjc-framework-WebKit==13.1
+pyobjc-framework-CoreLocation==13.1
 playwright==1.65.3
 pytest==9.2.0

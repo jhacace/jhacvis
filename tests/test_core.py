@@ -794,26 +794,28 @@ class StreamingAndBackupHubTests(unittest.TestCase):
 
 
 class NavigationTests(unittest.TestCase):
-    def test_waze_links_are_encoded_and_cannot_be_injected(self):
+    def test_maps_links_are_encoded_and_cannot_be_injected(self):
         import media_tools as m
-        self.assertEqual(m.waze_link("66 Acacia Avenue"), "https://waze.com/ul?q=66%20Acacia%20Avenue&navigate=yes")
-        evil = m.waze_link("x&navigate=no#frag&ll=1,2 javascript:alert(1)")
-        self.assertEqual(evil.count("&"), 1)                              # only our own &navigate=yes survives
-        self.assertTrue(evil.startswith("https://waze.com/ul?q=") and evil.endswith("&navigate=yes"))
+        self.assertEqual(m.maps_link("66 Acacia Avenue"), "https://www.google.com/maps/dir/?api=1&destination=66%20Acacia%20Avenue&travelmode=driving")
+        evil = m.maps_link("x&travelmode=walking#frag&origin=1,2 javascript:alert(1)")
+        self.assertEqual(evil.count("&"), 2)                              # only our own api/destination/travelmode separators survive
+        self.assertTrue(evil.startswith("https://www.google.com/maps/dir/?api=1&destination=") and evil.endswith("&travelmode=driving"))
         self.assertNotIn("#", evil)
-        self.assertLessEqual(len(m.waze_link("a" * 5000)), 300)           # destination is capped
+        self.assertTrue(m.maps_link("Cebu", "walking").endswith("&travelmode=walking"))
+        self.assertTrue(m.maps_link("Cebu", "teleport").endswith("&travelmode=driving"))      # modes are an allow-list
+        self.assertLessEqual(len(m.maps_link("a" * 5000)), 340)           # destination is capped
         with self.assertRaises(ValueError):
-            m.waze_link("   ")
+            m.maps_link("   ")
 
     def test_favorite_links_only_allow_home_and_work(self):
         import media_tools as m
-        self.assertEqual(m.waze_favorite_link(" Home "), "https://waze.com/ul?favorite=home&navigate=yes")
-        self.assertEqual(m.waze_favorite_link("work"), "https://waze.com/ul?favorite=work&navigate=yes")
+        self.assertEqual(m.maps_favorite_link(" Home "), "https://www.google.com/maps/dir/?api=1&destination=Home&travelmode=driving")
+        self.assertEqual(m.maps_favorite_link("work"), "https://www.google.com/maps/dir/?api=1&destination=Work&travelmode=driving")
         with self.assertRaises(ValueError):
-            m.waze_favorite_link("home&avoid_tolls=true")
+            m.maps_favorite_link("home&avoid_tolls=true")
 
     def test_navigation_tools_need_no_approval_and_nothing_else_is_exposed(self):
-        self.check("READ", "mcp__media__get_waze_link", "mcp__media__get_waze_favorite_link")
+        self.check("READ", "mcp__media__get_maps_link", "mcp__media__get_maps_favorite_link")
         self.assertEqual(policy.classify("mcp__media__start_navigation"), "UNKNOWN")  # anything new asks / fails closed
 
     def check(self, tier, *names):
@@ -824,7 +826,7 @@ class NavigationTests(unittest.TestCase):
         import webui
         csp = webui.PAGE_HEADERS["Content-Security-Policy"]
         self.assertIn("script-src 'unsafe-inline' https://sdk.scdn.co;", csp)       # Spotify's player script, nothing else
-        self.assertIn("frame-src https://sdk.scdn.co;", csp)                          # the player's own frame; no map frames any more
+        self.assertIn("frame-src https://sdk.scdn.co https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/;", csp)                          # the player's own frame; no map frames any more
         self.assertNotIn("waze.com", csp)
         self.assertNotIn("script-src *", csp)
         self.assertNotIn("'unsafe-eval'", csp)
@@ -1221,8 +1223,8 @@ class InstantCommandTests(unittest.TestCase):
         self.assertEqual(r("volume 30"), {"kind": "spotify", "action": "volume", "value": 30})
         self.assertEqual(r("set the volume to 400")["value"], 100)
         self.assertEqual(r("turn it down"), {"kind": "spotify", "action": "volume_rel", "value": -10})
-        self.assertEqual(r("take me home"), {"kind": "waze_fav", "value": "home"})
-        self.assertEqual(r("Navigate to 12 Oak Street!"), {"kind": "waze", "value": "12 oak street"})
+        self.assertEqual(r("take me home"), {"kind": "maps_fav", "value": "home"})
+        self.assertEqual(r("Navigate to 12 Oak Street!"), {"kind": "maps", "value": "12 oak street"})
         self.assertEqual(r("play Bohemian Rhapsody"), {"kind": "spotify_search_play", "value": "bohemian rhapsody"})
         self.assertEqual(r("what's playing?"), {"kind": "spotify_now"})
 
@@ -1243,10 +1245,10 @@ class InstantCommandTests(unittest.TestCase):
     def test_run_builds_links_and_reports_errors_without_raising(self):
         import quick, spotify
         from unittest import mock
-        out = quick.run({"kind": "waze_fav", "value": "home"})
-        self.assertIn("(https://waze.com/ul?favorite=home&navigate=yes)", out)
-        out = quick.run({"kind": "waze", "value": "Café & Bar #1"})
-        self.assertIn("https://waze.com/ul?q=Caf%C3%A9%20%26%20Bar%20%231&navigate=yes", out)
+        out = quick.run({"kind": "maps_fav", "value": "home"})
+        self.assertIn("(https://www.google.com/maps/dir/?api=1&destination=Home&travelmode=driving)", out)
+        out = quick.run({"kind": "maps", "value": "Café & Bar #1"})
+        self.assertIn("https://www.google.com/maps/dir/?api=1&destination=Caf%C3%A9%20%26%20Bar%20%231&travelmode=driving", out)
         with mock.patch.object(spotify, "control", side_effect=spotify.SpotifyError("No active Spotify device.")):
             self.assertEqual(quick.run({"kind": "spotify", "action": "pause"}), "No active Spotify device.")
         calls = []
@@ -1479,16 +1481,17 @@ class DirectionsTests(unittest.TestCase):
             ok = c.get("/api/route?to=Central%20Park%20Zoo&lat=40.75&lon=-73.98").json()
         self.assertTrue(ok["ok"])
         self.assertEqual(len(ok["steps"]), 4)
-        self.assertTrue(ok["waze"].startswith("https://waze.com/ul?ll=40.78"))        # live-traffic hand-off to the Waze app
+        self.assertTrue(ok["maps"].startswith("https://www.google.com/maps/dir/?api=1&destination=40.78"))   # live-traffic hand-off to Google Maps
+        self.assertEqual(ok["map"]["kind"], "map"); self.assertTrue(ok["map"]["url"].startswith("https://www.google.com/maps?saddr=40.75"))   # the map shown on the Jhacvis screen
         bad = c.get("/api/route?to=Somewhere").json()                                  # no start point given
         self.assertFalse(bad["ok"])
         self.assertIn("starting point", bad["error"])
 
-    def test_instant_lane_sends_directions_to_the_page_and_navigate_to_waze(self):
+    def test_instant_lane_sends_directions_to_the_page_and_navigate_to_maps(self):
         import quick
         self.assertEqual(quick.route("how do I get to the airport", False), {"kind": "directions", "value": "the airport"})
         self.assertEqual(quick.route("directions to 12 Oak Street", False)["kind"], "directions")
-        self.assertEqual(quick.route("navigate to the airport", False)["kind"], "waze")
+        self.assertEqual(quick.route("navigate to the airport", False)["kind"], "maps")
         self.assertIsNone(quick.route("how do I get to bed", False))
 
     def test_claude_tool_is_read_only_and_does_not_leak_the_start(self):
@@ -1785,7 +1788,7 @@ def test_trips_history_favorites_and_privacy():
         a = trips.record("SM Mall", d, 12000, 1500, "iPhone")
         trips.record("SM Mall", d, 12000, 1500, "iPad")
         trips.record("gas station", {"name": "Petron, EDSA", "lat": 14.6, "lon": 121.0}, 3000, 400, "iPhone", nearby=True)
-        assert trips.mark(a, "waze") and trips.mark(a, "arrived") and trips.mark(a, "waze")
+        assert trips.mark(a, "maps") and trips.mark(a, "arrived") and trips.mark(a, "maps")
         assert [t["status"] for t in trips.view()["trips"] if t["id"] == a] == ["arrived"]     # arrived is final
         v = trips.view()
         assert v["recents"][0]["title"] in ("Petron", "SM Mall") and {r["title"]: r["count"] for r in v["recents"]}["SM Mall"] == 2

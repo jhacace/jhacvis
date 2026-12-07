@@ -185,13 +185,13 @@ nav button.on{border-color:var(--b2);background:rgba(79,216,255,.16);box-shadow:
 /* center */
 #stage{flex:1;position:relative;min-height:260px;overflow:hidden}
 /* ---- Today: slow upward loop (pauses on hover, focus or touch; off for reduced motion) ---- */
-#brief.tick{overflow:hidden!important;max-height:var(--tkh,320px)!important;height:var(--tkh,320px);position:relative;
+#brief.tick,.lp.tick{overflow:hidden!important;max-height:var(--tkh,320px)!important;height:var(--tkh,320px);position:relative;
   -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
-#brief .trk{will-change:transform}
-#brief.tick .trk{animation:tkup var(--tkd,40s) linear infinite}
-#brief.tick:hover .trk,#brief.tick:focus-within .trk,#brief.tick.hold .trk{animation-play-state:paused}
+#brief .trk,.lp .trk{will-change:transform}
+#brief.tick .trk,.lp.tick .trk{animation:tkup var(--tkd,40s) linear infinite}
+#brief.tick:hover .trk,#brief.tick:focus-within .trk,#brief.tick.hold .trk,.lp.tick:hover .trk,.lp.tick:focus-within .trk,.lp.tick.hold .trk{animation-play-state:paused}
 @keyframes tkup{to{transform:translateY(-50%)}}
-#brief .trk>.tk+.tk{padding-top:14px}
+#brief .trk>.tk,.lp .trk>.tk{padding-bottom:14px}
 /* ---- stage resize handle ---- */
 #rsz{position:absolute;right:0;bottom:0;width:34px;height:34px;z-index:7;cursor:nwse-resize;touch-action:none;border:0;background:none;padding:0;color:var(--cy)}
 #rsz svg{width:18px;height:18px;position:absolute;right:5px;bottom:5px;fill:none;stroke:currentColor;stroke-width:1.6;opacity:.75}
@@ -203,15 +203,45 @@ html:not(.scroll).rw #app{grid-template-columns:minmax(300px,.82fr) minmax(0,2fr
 html.tab.rw:not(.pt) #app{grid-template-columns:var(--cw) minmax(0,1fr)}
 @media(min-width:1100px){html.tab.rw:not(.pt) #app{grid-template-columns:var(--cw) minmax(0,1.15fr) minmax(320px,.62fr)}}
 html:not(.scroll) #rsz{right:auto;left:0;cursor:nesw-resize}html:not(.scroll) #rsz svg{right:auto;left:5px;transform:scaleX(-1)}
+
+/* resize polish: edge strip, live size readout, glow while dragging, smooth reset */
+#rse{position:absolute;left:34px;right:34px;bottom:0;height:12px;z-index:6;cursor:ns-resize;touch-action:none}
+#rse::after{content:"";position:absolute;left:50%;bottom:3px;width:44px;height:3px;border-radius:3px;background:var(--cy);opacity:.0;transform:translateX(-50%);transition:opacity .15s}
+#stage:hover #rse::after,#rse.on::after{opacity:.7}
+#rsb{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:8;padding:4px 10px;border-radius:8px;border:1px solid var(--b2);background:rgba(1,6,16,.88);
+  color:var(--cy2);font:600 12px var(--mono);letter-spacing:.1em;pointer-events:none;opacity:0;transition:opacity .12s}
+#rsb.on{opacity:1}#rsb.snap{color:#021510;background:var(--ok);border-color:var(--ok)}
+#stage.rszg{border-color:rgba(var(--acc),.85)!important;box-shadow:0 0 0 1px rgba(var(--acc),.5),0 0 34px -8px rgba(var(--acc),.55)!important}
+html.rsanim #stage,html.rsanim #app{transition:height .25s ease,grid-template-columns .25s ease}
 body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-events:none}
+
+/* map dark mode: Google's embed has no dark theme, so the frame is inverted + hue-rotated (keeps roads and labels readable); not used for satellite */
+#pvc iframe.mapdark{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.92) saturate(.75);background:#0b1620}
+/* destination box on the map view */
+#pvc.mapv{flex-direction:column}#pvc.mapv iframe{flex:1 1 0;min-height:160px}
+.pvs{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
+.pvs input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:16px var(--sans);outline:0}
+.pvs input{border-color:var(--b2);box-shadow:0 0 0 1px rgba(var(--acc),.25)}.pvs input:focus{border-color:var(--cy2);box-shadow:0 0 0 2px rgba(var(--acc),.45)}.pvs input::placeholder{color:var(--mute)}
+.pvs select{min-height:40px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:600 12px var(--mono);padding:0 6px}
+.pvst{padding:6px 12px;font-size:13px;color:var(--cy2);border-bottom:1px solid var(--line);flex:none}.pvst:empty{display:none}
+.pvst.turn{padding:10px 12px;display:flex;flex-direction:column;gap:6px;max-height:42%;overflow:auto}
+.pvtr{display:flex;gap:12px;align-items:center}.pvic .narr{width:54px;height:54px}.pvic .narr svg{width:34px;height:34px}
+.pvmain{flex:1;min-width:0}.pveta{flex:none;text-align:right;font:600 12px var(--mono);color:var(--cy2);letter-spacing:.06em;max-width:90px}
+.pvst.turn .dsteps li.on{color:#fff;font-weight:600}.pvst.turn .nthen{padding:0}
+.pvs button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--b2);background:rgba(79,216,255,.16);color:#fff;font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+/* video: widescreen 16:9 player, rounded, centered, filling the stage (cinema mode) */
+#pvc.vid{align-items:center;justify-content:center;padding:clamp(10px,3vw,32px);background:radial-gradient(ellipse at 50% 40%,rgba(18,44,70,.55),#01050c 70%)}
+.vplay{width:100%;max-width:min(100%,calc((100vh - 150px)*16/9));max-width:min(100%,calc((100dvh - 150px)*16/9));aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;
+  box-shadow:0 0 0 1px rgba(120,215,255,.35),0 28px 70px -24px rgba(0,0,0,.9),0 0 46px -12px rgba(79,216,255,.4)}
+.vplay iframe{display:block;width:100%;height:100%;border:0}
 
 /* ---- preview: the stage shows anything Jhacvis wants to show, then returns to the orb ---- */
 #pv{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:rgba(1,6,16,.96)}#pv[hidden]{display:none}
-#pv.full{position:fixed;inset:0;z-index:60}
+#pv.full{position:fixed;inset:0;z-index:60;background:#01050c}
 #stage.pv #cs,#stage.pv #title{display:none}
-#pvh{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
-#pvt{flex:1;min-width:0;font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cy2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#pvh button,#pvh a{min-height:36px;padding:0 12px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid var(--b2);background:rgba(9,27,44,.5);color:#fff;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-decoration:none}
+#pvh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
+#pvt{flex:1 1 100%;order:-1;min-width:0;font:600 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cy2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pvh button,#pvh a{white-space:nowrap;min-height:36px;padding:0 12px;display:inline-flex;align-items:center;border-radius:8px;border:1px solid var(--b2);background:rgba(9,27,44,.5);color:#fff;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer;text-decoration:none}
 #pvc{flex:1;min-height:0;overflow:auto;display:flex}
 #pvc img{max-width:100%;max-height:100%;object-fit:contain;margin:auto}
 #pvc iframe{flex:1;width:100%;height:100%;border:0;background:#fff}
@@ -560,7 +590,6 @@ html.tab #log{height:auto;min-height:0}
 html.tab .m{font-size:15px;max-width:80%}
 /* today + media tabs: two roomy columns */
 html.tab #app[data-p=today]>#left,html.tab #app[data-p=media]>#right{display:flex;flex-flow:row wrap;align-content:flex-start;align-items:flex-start;gap:16px}
-html.tab #app[data-p=today]>#left>.panel:nth-child(3){flex:1 1 100%!important;order:-1;min-height:0}
 html.tab #app[data-p=today]>#left>.panel,html.tab #app[data-p=media]>#right>.panel{flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
 /* Drive tab (navigation, music, trips): navigation is the main card on the left; music and trips stack on the right */
 html.tab #app[data-p=media]>#right{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(4,max-content);gap:16px;align-content:start;align-items:stretch;overflow-y:auto}
@@ -730,6 +759,23 @@ html.tab #dock button svg{width:22px;height:22px}
 .flip{transform-origin:50% 50%;animation:flap .28s cubic-bezier(.16,1,.3,1) both}.ph small.flip,.stt.flip{display:inline-block}
 @keyframes flap{0%{transform:perspective(400px) rotateX(-88deg);opacity:.2}60%{opacity:1}100%{transform:perspective(400px) rotateX(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.flip{animation:none}}
+/* Today tab (Mac + iPad): row 1 = Today | Alerts fills ALL the height that is left; row 2 = Overview | Services at natural height */
+html.tab #app[data-p=today]>#left{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;gap:16px;align-content:stretch;align-items:stretch;height:100%;min-height:0;overflow:hidden}
+html.tab #app[data-p=today]>#left>.panel{min-width:0;min-height:0;flex:none!important;display:flex;flex-direction:column}
+html.tab #app[data-p=today]>#left>.panel:nth-child(3){grid-column:1;grid-row:1}
+html.tab #app[data-p=today]>#left>.panel:nth-child(4){grid-column:2;grid-row:1}
+html.tab #app[data-p=today]>#left>.panel:nth-child(1){grid-column:1;grid-row:2}
+html.tab #app[data-p=today]>#left>.panel:nth-child(2){grid-column:2;grid-row:2}
+html.tab #app[data-p=today]>#left>.panel:nth-child(3)>.pb,html.tab #app[data-p=today]>#left>.panel:nth-child(4)>.pb{flex:1 1 0;min-height:0;max-height:none;overflow:hidden}
+html.tab #app[data-p=today] #brief.tick.fill,html.tab #app[data-p=today] .lp.tick.fill{height:auto;max-height:none!important}   /* the panel decides the height, the loop just fills it */
+
+@media(min-width:560px){
+html.mob #app[data-p=today]>#left{flex-flow:row wrap;align-content:flex-start;align-items:stretch;gap:12px 16px}
+html.mob #app[data-p=today]>#left>.panel:nth-child(3){order:1;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
+html.mob #app[data-p=today]>#left>.panel:nth-child(4){order:2;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
+html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:3;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
+html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:4;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
+}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -759,7 +805,8 @@ html.tab #dock button svg{width:22px;height:22px}
       <canvas id="orb"></canvas>
       <div id="cs"><h3>CORE STATUS</h3><div id="csd">DIAGNOSTICS</div><div id="csl"></div></div>
       <div id="title"><h1>JHACVIS</h1><small id="tsub">awaiting instruction</small></div>
-      <div id="pv" hidden role="region" aria-label="Preview"><div id="pvh"><b id="pvt"></b><a id="pvo" target="_blank" rel="noopener noreferrer" hidden>Open</a><button id="pvf" type="button" aria-label="Enlarge preview">Enlarge</button><button id="pvx" type="button" aria-label="Close preview and show the orb">Close</button></div><div id="pvc"></div></div>
+      <div id="pv" hidden role="region" aria-label="Preview"><div id="pvh"><b id="pvt"></b><a id="pvo" target="_blank" rel="noopener noreferrer" hidden>Open</a><a id="pve" target="_blank" rel="noopener noreferrer" hidden>Earth</a><button id="pvg" type="button" hidden aria-label="Spoken directions on or off">Voice on</button><button id="pvd" type="button" hidden aria-label="Switch the map between dark and light">Dark</button><button id="pvf" type="button" aria-label="Enlarge preview">Enlarge</button><button id="pvx" type="button" aria-label="Close preview and show the orb">Close</button></div><div id="pvc"></div></div>
+      <div id="rse" aria-hidden="true"></div><div id="rsb" aria-hidden="true"></div>
       <button id="rsz" type="button" aria-label="Resize the Jhacvis screen: drag, or use arrow keys. Double-tap to reset."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8L8 20M20 15l-5 5"/></svg></button>
     </div>
     <div class="panel" id="core">
@@ -819,8 +866,8 @@ const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/js
 const hhmm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
 
 /* ---- safe markdown (DOM nodes only) ---- */
-const WZ=/^\[([^\]]{1,80})\]\((https:\/\/(?:www\.)?waze\.com\/ul\?[^)\s]{1,600})\)$/;
-function inline(p,s){s.split(/(!?\[[^\]]{0,80}\]\((?:\/api\/preview\/file\?|https:\/\/)[^)\s]{1,800}\)|\[[^\]]{1,80}\]\(https:\/\/(?:www\.)?waze\.com\/ul\?[^)\s]{1,600}\)|\*\*[^*]+\*\*|`[^`]+`)/g).forEach(x=>{if(!x)return;
+const WZ=/^\[([^\]]{1,80})\]\((https:\/\/www\.google\.com\/maps\/(?:dir|search)\/\?api=1&[^)\s]{1,600})\)$/;   /* tap-to-navigate Google Maps links */
+function inline(p,s){s.split(/(!?\[[^\]]{0,80}\]\((?:\/api\/preview\/file\?|https:\/\/)[^)\s]{1,800}\)|\[[^\]]{1,80}\]\(https:\/\/www\.google\.com\/maps\/(?:dir|search)\/\?api=1&[^)\s]{1,600}\)|\*\*[^*]+\*\*|`[^`]+`)/g).forEach(x=>{if(!x)return;
   const pm=x.match(/^(!?)\[([^\]]*)\]\(((?:\/api\/preview\/file\?|https:\/\/)[^)\s]+)\)$/);
   if(pm&&!WZ.test(x)){p.append(previewLink(pm[1]==='!',pm[2],pm[3]));return}
   const wm=x.match(WZ);if(wm){const a=el('a','',wm[1]);a.href=wm[2];a.target='_blank';a.rel='noopener noreferrer';p.append(a);return}
@@ -828,48 +875,116 @@ function inline(p,s){s.split(/(!?\[[^\]]{0,80}\]\((?:\/api\/preview\/file\?|http
   else if(x.startsWith('`')&&x.endsWith('`')&&x.length>2)p.append(el('code','',x.slice(1,-1)));else p.append(document.createTextNode(x))})}
 
 
-/* ---- resizable Jhacvis screen (height everywhere, width on the desktop column), remembered per device ---- */
-(function(){const h=document.documentElement,st=$('#stage'),g=$('#rsz');if(!st||!g)return;
-  let sz={};try{sz=JSON.parse(localStorage.getItem('jhacvis_stage')||'{}')}catch(e){}
-  const clampH=v=>Math.round(Math.max(170,Math.min(innerHeight*.85,v))),side=()=>!h.classList.contains('scroll')?'classic':h.classList.contains('tab')&&!h.classList.contains('pt')?'left':'',desk=()=>!!side();
+/* ---- resizable Jhacvis screen: drag the corner (height + width) or the bottom edge (height). Snaps to 16:9 and common
+   sizes with a live readout; double-click or double-tap resets; arrow keys nudge; remembered per device ---- */
+(function(){const h=document.documentElement,st=$('#stage'),g=$('#rsz'),e=$('#rse'),bd=$('#rsb');if(!st||!g)return;
+  let sz={};try{sz=JSON.parse(localStorage.getItem('jhacvis_stage')||'{}')}catch(x){}
+  const clampH=v=>Math.round(Math.max(170,Math.min(innerHeight*.85,v))),
+    side=()=>!h.classList.contains('scroll')?'classic':h.classList.contains('tab')&&!h.classList.contains('pt')?'left':'',desk=()=>!!side();
   const apply=()=>{const hh=sz.h?clampH(sz.h):0;h.classList.toggle('rs',!!hh);if(hh)h.style.setProperty('--sh',hh+'px');else h.style.removeProperty('--sh');
     const w=sz.w&&desk()?Math.round(Math.max(300,Math.min(innerWidth*.6,sz.w))):0;h.classList.toggle('rw',!!w);if(w)h.style.setProperty('--cw',w+'px');else h.style.removeProperty('--cw')};
-  const save=()=>{try{localStorage.setItem('jhacvis_stage',JSON.stringify(sz))}catch(e){}};
-  let x0,y0,h0,w0,on=false;
-  g.addEventListener('pointerdown',e=>{on=true;g.setPointerCapture(e.pointerId);g.classList.add('on');document.body.classList.add('rszing');
-    x0=e.clientX;y0=e.clientY;h0=st.getBoundingClientRect().height;w0=st.getBoundingClientRect().width;e.preventDefault()});
-  g.addEventListener('pointermove',e=>{if(!on)return;sz.h=clampH(h0+(e.clientY-y0));if(desk())sz.w=side()==='classic'?w0+(x0-e.clientX):w0+(e.clientX-x0);apply()});
-  const end=()=>{if(!on)return;on=false;g.classList.remove('on');document.body.classList.remove('rszing');save()};
-  g.addEventListener('pointerup',end);g.addEventListener('pointercancel',end);
-  g.addEventListener('dblclick',()=>{sz={};save();apply()});
-  let tap=0;g.addEventListener('touchend',()=>{const n=Date.now();if(n-tap<350){sz={};save();apply()}tap=n});
-  g.addEventListener('keydown',e=>{const d={ArrowDown:[0,20],ArrowUp:[0,-20],ArrowRight:[20,0],ArrowLeft:[-20,0]}[e.key];if(!d)return;e.preventDefault();
-    sz.h=clampH((sz.h||st.getBoundingClientRect().height)+d[1]);if(desk())sz.w=(sz.w||st.getBoundingClientRect().width)+(side()==='classic'?-d[0]:d[0]);apply();save()});
+  const save=()=>{try{localStorage.setItem('jhacvis_stage',JSON.stringify(sz))}catch(x){}};
+  const reset=()=>{h.classList.add('rsanim');sz={};save();apply();setTimeout(()=>h.classList.remove('rsanim'),320)};
+  const read=(t,snap)=>{const r=st.getBoundingClientRect();bd.textContent=snap||Math.round(r.width)+' × '+Math.round(r.height);bd.classList.add('on');bd.classList.toggle('snap',!!snap);clearTimeout(bd._t);if(!t)bd._t=setTimeout(()=>bd.classList.remove('on'),900)};
+  /* snap targets for height: 16:9 of the current width, plus a compact and a large size */
+  const snapH=(hh,wd)=>{const cands=[[Math.round(wd*9/16),'16:9'],[260,'compact'],[Math.round(innerHeight*.6),'large']];
+    for(const [v,l] of cands)if(Math.abs(hh-v)<=12&&v>=170)return[v,l];return[hh,'']};
+  let mode='',x0,y0,h0,w0;
+  const down=m=>ev=>{mode=m;ev.currentTarget.setPointerCapture(ev.pointerId);ev.currentTarget.classList.add('on');st.classList.add('rszg');document.body.classList.add('rszing');
+    x0=ev.clientX;y0=ev.clientY;const r=st.getBoundingClientRect();h0=r.height;w0=r.width;ev.preventDefault()};
+  const move=ev=>{if(!mode)return;let wd=w0;
+    if(mode==='c'&&desk()){wd=Math.max(300,w0+(side()==='classic'?x0-ev.clientX:ev.clientX-x0));sz.w=wd}
+    const [hh,lab]=snapH(clampH(h0+(ev.clientY-y0)),wd);sz.h=hh;apply();read(true,lab)};
+  const up=ev=>{if(!mode)return;mode='';[g,e].forEach(n=>n.classList.remove('on'));st.classList.remove('rszg');document.body.classList.remove('rszing');save();read(false)};
+  [[g,'c'],[e,'e']].forEach(([n,m])=>{n.addEventListener('pointerdown',down(m));n.addEventListener('pointermove',move);n.addEventListener('pointerup',up);n.addEventListener('pointercancel',up);n.addEventListener('dblclick',reset)});
+  let tap=0;[g,e].forEach(n=>n.addEventListener('touchend',()=>{const t=Date.now();if(t-tap<350)reset();tap=t}));
+  g.addEventListener('keydown',ev=>{const d={ArrowDown:[0,20],ArrowUp:[0,-20],ArrowRight:[20,0],ArrowLeft:[-20,0]}[ev.key];if(!d)return;ev.preventDefault();
+    sz.h=clampH((sz.h||st.getBoundingClientRect().height)+d[1]);if(desk())sz.w=(sz.w||st.getBoundingClientRect().width)+(side()==='classic'?-d[0]:d[0]);apply();save();read(false)});
   if(window.ResizeObserver)new ResizeObserver(()=>{if(typeof layout==='function')layout()}).observe(st);
   addEventListener('resize',apply);apply()})();
 
 /* ---- Today loop ---- */
-function tickToday(){const B=$('#brief');if(!B)return;
-  B.classList.remove('tick');B.style.removeProperty('--tkh');const trk=B.querySelector('.trk');if(!trk)return;
+function tickLoop(B){if(!B)return;
+  B.classList.remove('tick','fill');B.style.removeProperty('--tkh');const trk=B.querySelector('.trk');if(!trk)return;
   trk.querySelectorAll('.tk[aria-hidden]').forEach(n=>n.remove());
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const first=trk.querySelector('.tk'),full=first.getBoundingClientRect().height,
-    cs=getComputedStyle(B),bounded=cs.overflowY!=='visible'&&B.clientHeight>0&&B.scrollHeight>B.clientHeight+2,
+    cs=getComputedStyle(B),bounded=cs.overflowY!=='visible'&&B.clientHeight>0,
     cap=bounded?B.clientHeight:Math.min(innerWidth<700?280:320,Math.round(innerHeight*.45));
+  B._cap=cap;if(!B.offsetParent||cap<40)return;            /* hidden on another tab: the size observer retries when it shows */
   if(full<=cap+8)return;                                   /* fits already: nothing to scroll */
-  const c=first.cloneNode(true);c.setAttribute('aria-hidden','true');c.querySelectorAll('a,button').forEach(n=>n.tabIndex=-1);trk.append(c);
-  B.style.setProperty('--tkh',cap+'px');B.style.setProperty('--tkd',Math.max(24,Math.round(full/26))+'s');B.classList.add('tick')}
-(function(){const B=$('#brief');if(!B)return;let t;if(window.IntersectionObserver)new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!B.classList.contains('tick')&&B.querySelector('.trk'))setTimeout(tickToday,320)}).observe(B);addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(tickToday,250)});
-  B.addEventListener('touchstart',()=>{B.classList.add('hold');clearTimeout(B._h);B._h=setTimeout(()=>B.classList.remove('hold'),6000)},{passive:true})})();
+  let c;if(B._fill){c=el('div','tk');B._fill(c)}else c=first.cloneNode(true);   /* a rebuilt copy keeps buttons (Dismiss) working */
+  c.setAttribute('aria-hidden','true');c.querySelectorAll('a,button,input').forEach(n=>n.tabIndex=-1);trk.append(c);
+  if(bounded)B.classList.add('fill');else B.style.setProperty('--tkh',cap+'px');
+  B.style.setProperty('--tkd',Math.max(24,Math.round(full/26))+'s');B.classList.add('tick')}
+const tickToday=()=>tickLoop($('#brief'));
+/* build a looping panel: fill(container) appends the content; it is called again for the second copy of the loop */
+function loopOf(B,fill){B._fill=fill;B.classList.add('lp');B.classList.remove('tick');B.style.removeProperty('--tkh');B.replaceChildren();
+  const trk=el('div','trk'),tk=el('div','tk');trk.append(tk);B.append(trk);fill(tk);requestAnimationFrame(()=>requestAnimationFrame(()=>tickLoop(B)))}
+(function(){let t;['#brief','#alerts'].forEach(q=>{const B=$(q);if(!B)return;
+  if(window.ResizeObserver){let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(B.offsetParent&&B.clientHeight>40&&Math.abs(B.clientHeight-(B._cap||0))>6&&B.querySelector('.trk'))tickLoop(B)},200)}).observe(B)}   /* page switch / panel resize */
+
+  if(window.IntersectionObserver)new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!B.classList.contains('tick')&&B.querySelector('.trk'))setTimeout(()=>tickLoop(B),320)}).observe(B);
+  B.addEventListener('touchstart',()=>{B.classList.add('hold');clearTimeout(B._h);B._h=setTimeout(()=>B.classList.remove('hold'),6000)},{passive:true})});
+  const all=()=>{tickLoop($('#brief'));tickLoop($('#alerts'))};
+  addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(all,250)});
+  const app=$('#app');if(app&&window.MutationObserver)new MutationObserver(()=>{clearTimeout(t);t=setTimeout(all,380)}).observe(app,{attributes:true,attributeFilter:['data-p']})})();   /* each tab gives the panels a different height */
 
 /* ---- preview surface ---- */
 const pv=$('#pv'),pvc=$('#pvc');
-function pvClose(){pv.hidden=true;pv.classList.remove('full');$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true}
+function pvFull(on){if(on===pv.classList.contains('full'))return;pv.classList.toggle('full',on);(on?document.body:$('#stage')).append(pv)}   /* full = lifted out of the glass panel so it really covers the page */
+function nat(m){try{window.webkit.messageHandlers.jhacvis.postMessage(m);return true}catch(e){return false}}   /* only exists inside the Mac app */
+let earthOn=false;
+function earthRect(){const r=pvc.getBoundingClientRect();return{x:Math.round(r.left),y:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height)}}
+function earthSync(){if(earthOn)nat(Object.assign({a:'earth_rect'},earthRect()))}
+function earthOff(){if(earthOn){earthOn=false;nat({a:'earth_close'})}}
+if(window.ResizeObserver)new ResizeObserver(earthSync).observe(pvc);addEventListener('resize',earthSync);
+function pvClose(){earthOff();const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
+/* this device's own position (the phone or iPad in your hand, not the Mac running the server) */
+function devicePos(){return new Promise(ok=>{if(lastPos&&Date.now()-lastPos.t<180000)return ok([lastPos.lat,lastPos.lon]);
+  if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude,t:Date.now()};ok([lastPos.lat,lastPos.lon])},()=>ok(null),{timeout:8000,maximumAge:60000})})}
 async function pvOpen(ev){
-  pvc.replaceChildren();$('#pvt').textContent=ev.title||'Preview';const o=$('#pvo');o.hidden=true;let k=ev.kind;
+  if(ev.here&&ev.dest){const pos=await devicePos();   /* directions from where THIS device is */
+    if(pos)ev=Object.assign({},ev,{url:'https://www.google.com/maps?saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&daddr='+encodeURIComponent(ev.dest)+'&dirflg='+(/^[dwrb]$/.test(ev.flag)?ev.flag:'d')+(ev.sat?'&t=k':'')+'&output=embed'});
+    else ev=Object.assign({},ev,{title:ev.title+' (location is off on this device, showing the destination)'})}
+  earthOff();driveMap.on=!!ev.live;pvc.dataset.live=ev.live?'1':'';pvFull(ev.kind==='video'||!!ev.live||innerWidth<700);pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=ev.kind==='video'||!!ev.live;const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
   if(k==='image'){const i=document.createElement('img');i.alt=ev.title||'';i.src=ev.url;pvc.append(i)}
   else if(k==='html'||k==='pdf'){const f=document.createElement('iframe');f.title=ev.title||'Preview';f.referrerPolicy='no-referrer';
     f.setAttribute('sandbox','');f.src=ev.url;pvc.append(f)}
+  else if(k==='earth'&&/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.jhacvis){
+    pvc.append(el('div','pvt','Loading Google Earth…'));$('#stage').classList.add('pv');pv.hidden=false;
+    earthOn=true;requestAnimationFrame(()=>requestAnimationFrame(()=>nat(Object.assign({a:'earth',url:ev.earth},earthRect()))));return}
+  else if(k==='map'||k==='earth'){const ok=/^https:\/\/www\.google\.com\/maps\?/.test(ev.url||'');
+    if(!ok)pvc.append(el('div','pvt','Not a valid map.'));
+    else{const f=document.createElement('iframe');f.title=ev.title||'Map';f.src=ev.url;f.referrerPolicy='no-referrer-when-downgrade';f.allow='fullscreen';
+      f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-forms');
+      {pvc.className='mapv';const bar=el('form','pvs'),inp=document.createElement('input'),md=document.createElement('select'),go=el('button','','Go');
+        inp.type='search';inp.maxLength=120;inp.placeholder=ev.live?'New destination…':'Where to? Type a destination';inp.setAttribute('aria-label','Destination');inp.autocomplete='off';inp.enterKeyHint='go';inp.value=ev.dest||'';
+        [['d','Drive'],['w','Walk'],['r','Transit'],['b','Bike']].forEach(([v,t])=>{const o2=document.createElement('option');o2.value=v;o2.textContent=t;md.append(o2)});md.setAttribute('aria-label','Travel mode');go.type='submit';
+        const stt=el('div','pvst');stt.id='pvst';stt.setAttribute('aria-live','polite');
+        bar.onsubmit=async e=>{e.preventDefault();const dest=inp.value.trim().slice(0,120);if(!dest)return;inp.blur();
+          go.disabled=true;go.textContent='…';stt.textContent='Finding your location…';
+          try{
+            if(ev.live||md.value==='d'){   /* Drive = a real trip: turn-by-turn on the Go tab, this map follows you */
+              await getRoute(dest);
+              if(rt){await showDriveMap();return}
+              stt.textContent=(($('#dres')||{}).textContent||'Could not start the route.').slice(0,200);return}
+            const pos=await devicePos(),fl=md.value,tm={w:'walking',r:'transit',b:'bicycling'}[fl];   /* walk, transit, bike: directions on the map */
+            f.src='https://www.google.com/maps?'+(pos?'saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&':'')+(pos?'daddr=':'q=')+encodeURIComponent(dest)+(pos?'&dirflg='+fl:'')+(/[?&]t=k(&|$)/.test(f.src)?'&t=k':'')+'&output=embed';
+            $('#pvt').textContent=(pos?'Directions to ':'Map: ')+dest;stt.textContent=pos?'':'Location is off on this device, so this shows the destination only.';
+            const oo=$('#pvo');oo.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode='+tm;oo.textContent='Maps';oo.hidden=false;
+            const ee=$('#pve');ee.href='https://earth.google.com/web/search/'+encodeURIComponent(dest);ee.textContent='Earth';ee.hidden=false;
+          }finally{go.disabled=false;go.textContent='Go'}};
+        if(ev.live)md.hidden=true;bar.append(inp,md,go);pvc.append(bar,stt);if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>inp.focus(),400)}
+      pvc.append(f);
+      if(!/[?&]t=k(&|$)/.test(ev.url||'')){const d=$('#pvd'),on=()=>{try{return localStorage.getItem('jhacvis_mapdark')!=='0'}catch(e){return true}};   /* dark by default, remembered */
+        f.classList.toggle('mapdark',on());d.hidden=false;d.textContent=on()?'Light':'Dark';d.onclick=()=>{try{localStorage.setItem('jhacvis_mapdark',on()?'0':'1')}catch(e){}f.classList.toggle('mapdark',on());d.textContent=on()?'Light':'Dark'}}
+      if(/^https:\/\/www\.google\.com\/maps\//.test(ev.href||'')){o.href=ev.href;o.textContent='Maps';o.setAttribute('aria-label','Open this in Google Maps');o.hidden=false}
+      if(/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')){const e=$('#pve');e.href=ev.earth;e.textContent=k==='earth'?'Open Earth':'Earth';e.hidden=false}}}
+  else if(k==='video'){if(!/^[A-Za-z0-9_-]{11}$/.test(ev.video||'')){pvc.append(el('div','pvt','Not a valid video.'))}
+    else{pvc.className='vid';const w=el('div','vplay'),f=document.createElement('iframe');f.title=ev.title||'Video';f.src='https://www.youtube-nocookie.com/embed/'+ev.video+'?rel=0&modestbranding=1&playsinline=1';
+      f.allow='fullscreen; picture-in-picture; encrypted-media';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+      f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');w.append(f);pvc.append(w)}}
   else if(k==='link'){const d=el('div','pvq'),a=el('a','btn go','Open in browser');a.href=ev.href;a.target='_blank';a.rel='noopener noreferrer';
     d.append(el('p','',ev.href),a);pvc.append(d)}
   else if(k==='md'||k==='text'||k==='qa'){let t=ev.text||'';
@@ -878,13 +993,15 @@ async function pvOpen(ev){
     if(k==='qa'){d.append(el('p','',t));const b=el('div','btns'),a=el('button','btn go','Approve'),n=el('button','btn no','Deny');a.type=n.type='button';
       const act=x=>async()=>{a.disabled=n.disabled=true;try{await post('/api/qa/act',{id:ev.task,action:x})}catch(e){}pvClose()};a.onclick=act('approve');n.onclick=act('deny');b.append(a,n);d.append(b)}
     else d.append(md(t));pvc.append(d)}
-  $('#stage').classList.add('pv');pv.hidden=false;pv.classList.toggle('full',innerWidth<700)}
+  $('#stage').classList.add('pv');pv.hidden=false}
 function previewLink(img,label,url){
   if(url.startsWith('/api/preview/file')&&img){const i=document.createElement('img');i.className='thumb';i.alt=label;i.src=url;i.onclick=()=>pvOpen({kind:'image',url,title:label});return i}
   const b=el('button','thumb',(img?'Preview image':'Open link')+(label?': '+label:''));b.type='button';   /* remote content loads only when tapped */
+  const yt=(url.match(/^https:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com\/(?:watch\?(?:[^\s)]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/)||[])[1];
+  if(yt){b.textContent='Play video'+(label?': '+label:'');b.onclick=()=>pvOpen({kind:'video',video:yt,title:label||'YouTube video'});return b}
   const local=url.startsWith('/api/preview/file'),ext=(url.split('?')[0].match(/\.(png|jpe?g|gif|webp)$/i)||[])[1];
   b.onclick=()=>pvOpen(local?{kind:img||ext?'image':/\.(html?)(%|$)/i.test(url)?'html':/\.pdf/i.test(url)?'pdf':'md',url,title:label||url}:img||ext?{kind:'image',url:'/api/preview/remote?u='+encodeURIComponent(url),title:label||url}:{kind:'link',href:url,title:label||url});return b}
-$('#pvx').onclick=pvClose;$('#pvf').onclick=()=>pv.classList.toggle('full');
+$('#pvx').onclick=pvClose;$('#pvf').onclick=()=>pvFull(!pv.classList.contains('full'));
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!pv.hidden)pvClose()});
 function md(text){const root=el('div','md');let list=null,para=null;const flush=()=>{list=null;para=null};
   text.replace(/\r/g,'').split('\n').forEach(raw=>{const l=raw.trimEnd();let m;if(!l.trim()){flush();return}
@@ -959,7 +1076,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='mic_blocked'){serverMic=false;caption('');if((SR||canRecord())&&!rec&&!convo){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');micTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
     else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via,ev.by);if(mine)vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
-    else if(ev.type==='preview'){pvOpen(ev)}
+    else if(ev.type==='preview'){if(ev.here&&!mine)return;pvOpen(ev)}   /* a map "from where I am" belongs to the device that asked */else if(ev.type==='preview_close'){pvClose()}
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
     else if(ev.type==='directions'){if(!mine)return;$('#wzq').value=ev.to;getRoute(ev.to);const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
@@ -968,6 +1085,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
 function send(t,force){t=t.trim();if(!t||(busy&&!force))return;
+  if(!pv.hidden&&/^(?:jhacvis[, ]+)?(?:please )?(?:close|hide|dismiss|remove|stop|exit)(?: the)?(?: youtube)? (?:video|player|preview|screen|picture|image)(?: please)?[.!]?$/i.test(t)){pvClose();return}   /* instant, no model needed */
   if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
 /* ---- chat tabs: separate chats for Slack and Jira (add another entry here to add a tab) ---- */
 const ICO={
@@ -1057,7 +1175,7 @@ function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUt
 function fetchBlob(t){return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(r=>{if(!r.ok)throw new Error('tts');return r.blob()})}
 function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();audioEl.onended=()=>{URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
 async function aNext(){aBusy=true;let cur=null;
-  const mk=it=>({t:it.t,p:(serverVoice&&it.fish)?fetchBlob(it.t):null});          // chat uses the Fish voice; a live conversation uses the device's instant voice
+  const mk=it=>({t:it.t,p:it.p||((serverVoice&&it.fish)?fetchBlob(it.t):null)});          // chat uses the Fish voice; a live conversation uses the device's instant voice
   while(aQueue.length||cur){if(!cur)cur=mk(aQueue.shift());
     let nxt=null;if(aQueue.length)nxt=mk(aQueue.shift());                            // fetch the next sentence while this one plays
     try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){try{await playDevice(cur.t)}catch(_){}}
@@ -1245,16 +1363,17 @@ function toastAlert(a){let h=document.getElementById('toasts');if(!h){h=el('div'
 async function loadSlackAlerts(){if(window.__DEMO)return;try{const r=await fetch('/api/alerts').then(x=>x.json());const items=r.items||[];
   if(slackSeen)items.filter(a=>!slackSeen.has(a.id)).slice(0,2).forEach(toastAlert);
   slackSeen=new Set(items.map(a=>a.id));slackAlerts=items;renderAlerts()}catch(e){}}
-function renderAlerts(){const A=$('#alerts');A.replaceChildren();const list=[];
+function renderAlerts(){const A=$('#alerts');const list=[];
   if(sysd){if(sysd.disk>85)list.push(['bad','Disk almost full',sysd.disk+'% used']);if(sysd.cpu>90)list.push(['','CPU load high',sysd.cpu+'%']);
     if(sysd.batt!=null&&sysd.batt<20)list.push(['bad','Battery low',sysd.batt+'%'])}
   if(lastState){if(lastState.stale.length)list.push(['info',lastState.stale.length+' stale memories','Untouched for 90+ days — see the Memory tab']);
     const b=lastState.briefs[0];if(b){const m=b.text.match(/\*\*Unavailable:?\*\*:?\s*([^\n]+)/i)||b.text.match(/([^\n.]*(?:insufficient-scope|not authorized|re-authorize)[^\n.]*\.)/i);
       if(m)list.push(['','Source unavailable in brief',m[1].slice(0,260)])}}
   $('#alc').textContent=(list.length+slackAlerts.length)||'';
-  slackAlerts.forEach(a=>A.append(slackRow(a)));
-  if(!list.length&&!slackAlerts.length)A.append(el('div','mute','No alerts. All clear.'));
-  list.forEach(([c,t,s])=>{const a=el('div','al '+c);const w=el('div');w.append(el('b','',t),el('span','',s));a.append(icon('alert'),w);A.append(a)})}
+  const sig=JSON.stringify([list,slackAlerts]);if(A.dataset.sig===sig)return;A.dataset.sig=sig;   /* rebuild (and restart the loop) only when alerts change */
+  loopOf(A,tk=>{slackAlerts.forEach(a=>tk.append(slackRow(a)));
+    if(!list.length&&!slackAlerts.length)tk.append(el('div','mute','No alerts. All clear.'));
+    list.forEach(([c,t,s2])=>{const a=el('div','al '+c);const w=el('div');w.append(el('b','',t),el('span','',s2));a.append(icon('alert'),w);tk.append(a)})})}
 async function loadDevices(){const D=$('#devv');if(!D)return;let r;
   try{r=await fetch('/api/devices');if(!r.ok){D.replaceChildren();return}r=await r.json()}catch(e){return}
   D.replaceChildren();D.append(el('div','sec2','Signed-in devices'));
@@ -1330,8 +1449,57 @@ function layout(){size();wsize()}
 addEventListener('resize',layout);
 requestAnimationFrame(()=>{layout();frame();wave()});
 
-/* ---- Directions: street by street from OpenStreetMap (free, no live traffic); "Start in Waze" hands over for live traffic ---- */
+/* ---- Directions: street by street from OpenStreetMap (free, no live traffic); "Maps" hands over to Google Maps for live traffic ---- */
 let rt=null,watchId=null,rtStep=1;
+
+/* ---- spoken turn-by-turn: Jhacvis says each turn in the Fish voice as you drive (device voice if Fish is slow or off). Metric.
+   Clips for the upcoming turn are made ahead of time, so they play on cue instead of seconds late. ---- */
+const guide={step:-1,said:{},arrived:false,cache:new Map(),started:false};
+const guideOn=()=>{try{return localStorage.getItem('jhacvis_guide')!=='0'}catch(e){return true}};
+const sayDist=m=>m>=950?(Math.round(m/100)/10)+(Math.round(m/100)/10===1?' kilometre':' kilometres'):(Math.max(10,Math.round(m/50)*50))+' metres';
+const lcf=t=>t?t.charAt(0).toLowerCase()+t.slice(1):t;
+function guideClip(text){if(!serverVoice)return null;let p=guide.cache.get(text);if(!p){p=fetchBlob(text);p.catch(()=>{});guide.cache.set(text,p);if(guide.cache.size>12)guide.cache.delete(guide.cache.keys().next().value)}
+  return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),3500))])}   /* a slow Fish clip never delays a turn: the device voice takes over */
+function guideSay(text){if(!guideOn()||!text)return;text=cleanSpeech(text);if(!text)return;aQueue.unshift({t:text,fish:true,p:guideClip(text)});if(!aBusy)aNext()}
+function guidePhrases(i){if(!rt)return[];const st=rt.steps[i];if(!st)return[];const prev=(rt.steps[i-1]||{}).distance_m||0,out=[];
+  [[1000,'In 1 kilometre, '+lcf(st.text)],[300,'In 300 metres, '+lcf(st.text)],[60,'Now, '+lcf(st.text)]].forEach(([th,t])=>{if(th===60||prev>th+100)out.push([th,cleanSpeech(t)])});return out}
+function guideStart(){if(!rt||!rt.destination)return;guide.step=-1;guide.said={};guide.arrived=false;guide.started=true;guide.cache.clear();
+  const name=String(rt.destination.name||'your destination').split(',')[0],mins=Math.max(1,Math.round(rt.duration_s/60));
+  guidePhrases(1).forEach(([,t])=>{if(guideOn()&&serverVoice)guideClip(t)});   /* start making the first turn's announcements now */
+  guideSay('Starting route to '+name+'. '+sayDist(rt.distance_m)+', about '+mins+(mins===1?' minute. ':' minutes. ')+(rt.steps[0]?rt.steps[0].text+'.':''))}
+function guideTick(){if(!rt||watchId==null||!guideOn()||!guide.started||!rtPos)return;
+  const n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i];
+  if(guide.step!==i){guide.step=i;guide.said={};guidePhrases(i).forEach(([,t])=>{if(serverVoice)guideClip(t)})}
+  const d=st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):null;if(d==null)return;
+  if(i>=n-1){if(d<30&&!guide.arrived){guide.arrived=true;guideSay('You have arrived at '+String(rt.destination.name||'your destination').split(',')[0]+'.')}return}
+  const ph=guidePhrases(i).filter(([th])=>d<=th&&!guide.said[th]);if(!ph.length)return;
+  const [th,t]=ph[ph.length-1];[1000,300,60].forEach(x=>{if(x>=th)guide.said[x]=1});   /* say the closest announcement, skip the ones already passed */
+  guideSay(t)}
+function guideBtn(){const b=el('button','btn','');b.type='button';const paint=()=>{b.textContent=guideOn()?'Voice on':'Voice off';b.setAttribute('aria-pressed',guideOn()?'true':'false')};paint();
+  b.setAttribute('aria-label','Spoken directions');b.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();paint();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')};b.classList.add('gbtn');return b}
+
+/* ---- driving map on the Jhacvis screen: Google Maps directions from where you are, re-centred as you move ---- */
+const driveMap={on:false,t:0,pos:null};
+function driveUrl(pos){const d=rt&&rt.destination;if(!d)return'';const o=pos||rtPos||(rt.origin?[rt.origin.lat,rt.origin.lon]:null);
+  return 'https://www.google.com/maps?'+(o?'saddr='+o[0].toFixed(5)+','+o[1].toFixed(5)+'&':'')+'daddr='+d.lat.toFixed(5)+','+d.lon.toFixed(5)+'&dirflg=d&output=embed'}
+async function showDriveMap(){if(!rt||!rt.destination)return;const pos=rtPos;driveMap.t=Date.now();driveMap.pos=pos;
+  await pvOpen({kind:'map',url:driveUrl(pos),href:rt.maps,earth:rt.map&&rt.map.earth,title:'Driving to '+String(rt.destination.name||'destination').split(',')[0],live:true});renderRoute();driveStatus()}
+/* turn-by-turn inside the map window: big next-turn card, "then", ETA, and the full list; refreshed on every GPS step */
+function driveStatus(){const t=$('#pvst');if(!t||!rt||!driveMap.on)return;
+  if(!t._r||!t.contains(t._r.row)){   /* build once; later updates only change text so an opened list stays open */
+    t.className='pvst turn';t.replaceChildren();const R={};R.row=el('div','pvtr');R.icon=el('div','pvic');R.main=el('div','pvmain');R.dist=el('div','ndist');R.what=el('div','nwhat');
+    R.main.append(R.dist,R.what);R.eta=el('div','pveta');R.row.append(R.icon,R.main,R.eta);R.then=el('div','nthen');
+    R.det=document.createElement('details');R.det.className='nlist';R.det.append(el('summary','','All turns'));R.ol=el('ol','dsteps');R.det.append(R.ol);
+    t.append(R.row,R.then,R.det);t._r=R;R.ol.replaceChildren(...rt.steps.map(x=>{const li=el('li','');li.append(el('span','',x.text),el('em','',x.distance_m?kmFmt(x.distance_m):''));return li}))}
+  const R=t._r,n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i],nx=rt.steps[i+1];
+  const dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m),arrived=i>=n-1&&dist<30,rem=remain();
+  R.icon.replaceChildren(turnIcon(st.text));R.dist.textContent=arrived?'Arrived':kmFmt(dist);R.what.textContent=st.text;
+  R.eta.textContent=minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))+' · '+kmFmt(rem);
+  R.then.textContent=nx?'Then '+nx.text:'';[...R.ol.children].forEach((li,k)=>li.className=k===i?'on':'')}
+function driveMapTick(pos){if(!driveMap.on||pv.hidden||!pos||pvc.dataset.live!=='1')return;   /* only while the driving map itself is showing */const f=pvc.querySelector('iframe');if(!f)return;
+  if(Date.now()-driveMap.t<10000||(driveMap.pos&&hav(driveMap.pos[0],driveMap.pos[1],pos[0],pos[1])<40))return;   /* not more than every 10 s or 40 m: a reload flashes */
+  driveMap.t=Date.now();driveMap.pos=pos;f.src=driveUrl(pos)}
+
 const kmFmt=m=>m>=1000?(m/1000).toFixed(m>=10000?0:1)+' km':(Math.round(m/10)*10)+' m';
 const minFmt=sec=>{const m=Math.max(1,Math.round(sec/60));return m<60?m+' min':Math.floor(m/60)+' h '+(m%60)+' min'};
 const hav=(a,b,c,d)=>{const r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b),x=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return 12742000*Math.asin(Math.sqrt(x))};
@@ -1342,16 +1510,39 @@ function turnIcon(t){t=(t||'').toLowerCase();const d=document.createElement('div
   if(/u-turn|around/.test(t))deg=180;else if(side)deg=side*(/sharp/.test(t)?135:/slight|keep/.test(t)?45:90);sv.style.transform='rotate('+deg+'deg)';return d}
 function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
 function navShow(on){$('#wzchips').style.display=on?'none':'flex';if(on)$('#navsm').textContent='driving';else showPlace()}
+let routeArgs=null;
+async function locState(){try{if(navigator.permissions&&navigator.permissions.query)return(await navigator.permissions.query({name:'geolocation'})).state}catch(e){}return'unknown'}
+function locHelp(st){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(st==='denied')return ios?'Location is blocked for this page. On this iPhone/iPad: Settings > Privacy & Security > Location Services > your browser (Safari or Chrome) > While Using the App. For Safari also: Settings > Safari > Location > Ask or Allow. Then reload this page.'
+    :'Location is blocked for this page. Click the location icon (a pin) at the right of the address bar, choose Allow, then reload. If it is still blocked, turn on Location Services for your browser in macOS System Settings > Privacy & Security.';
+  return'Jhacvis needs this device\'s location to start from where you are. Tap Allow location and choose Allow When Using the App. You can also type a start point, or use an approximate location.'}
+async function approxPos(){   /* city-level position from this device's own internet connection; used only when you choose it */
+  try{const j=await fetch('https://ipwho.is/?fields=success,latitude,longitude').then(r=>r.json());
+    if(j&&j.success&&j.latitude!=null){lastPos={lat:+j.latitude,lon:+j.longitude,t:Date.now(),approx:true};
+      post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:lastPos.lat,lon:lastPos.lon,acc:5000}).then(r=>{if(r&&r.ok){placeName=r.place||'';showPlace()}}).catch(()=>{});return true}}catch(e){}return false}
+async function locCard(err){const st=await locState(),D=$('#dres');D.replaceChildren();const w=el('div','wzadr locc');w.setAttribute('role','alert');
+  const stuck=st==='granted'||(err&&(err.code===2||err.code===3));   /* allowed, but the device still cannot work out where it is */
+  w.append(el('div','mute',stuck?'Location is allowed, but this device could not work out where it is'+(err&&err.code===3?' in time':'')+'. That happens on a Mac with no GPS when Wi-Fi positioning is unavailable, or indoors. Use an approximate location, or type a start point.':locHelp(st)));const retry=()=>{if(routeArgs)getRoute(routeArgs[0],routeArgs[1])};
+  const row=el('div','srow');
+  if(st!=='denied'&&!stuck){const a=el('button','btn main','Allow location');a.type='button';   /* inside a tap, so iOS will show its permission prompt */
+    a.onclick=()=>{a.disabled=true;navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude,t:Date.now()};retry()},er=>{a.disabled=false;locCard(er)},{timeout:12000,maximumAge:0,enableHighAccuracy:false})};row.append(a)}
+  const ap=el('button',stuck?'btn main':'btn','Use approximate location');ap.type='button';ap.onclick=async()=>{ap.disabled=true;ap.textContent='Finding…';if(await approxPos())retry();else{ap.disabled=false;ap.textContent='Could not find it';}};row.append(ap);
+  w.append(row);
+  const f=document.createElement('input');f.maxLength=120;f.placeholder='Or type a start point (a place or address)';f.setAttribute('aria-label','Starting point');f.autocomplete='street-address';
+  const go=el('button','btn','Start from here');go.type='button';const doIt=()=>{const v=f.value.trim().slice(0,120);if(!v)return;$('#wzfrom').value=v;retry()};go.onclick=doIt;f.onkeydown=e=>{if(e.key==='Enter')doIt()};
+  const r2=el('div','srow');r2.append(f,go);w.append(r2);D.append(w)}
 async function getRoute(to,opt){
   to=(to||'').trim().slice(0,120);const k=to.toLowerCase();if((k==='home'||k==='work')&&!(opt&&opt.nearby)){const a=savedPlace(k);if(!a){askAddr(k);return}to=a}
-  if(!to)return;stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
+  if(!to)return;routeArgs=[to,opt];stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
   const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
   if(from)qs.set('from',from);
-  else{try{let la,lo;if(lastPos&&Date.now()-lastPos.t<180000){la=lastPos.lat;lo=lastPos.lon}else{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());la=p.coords.latitude;lo=p.coords.longitude}qs.set('lat',la.toFixed(5));qs.set('lon',lo.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
-    catch(e){dMsg('Location is off for this page. Allow location for Jhacvis in your browser settings, then try again.','smsg');return}}
+  else{try{let la,lo;if(lastPos&&Date.now()-lastPos.t<(lastPos.approx?3600000:180000)){la=lastPos.lat;lo=lastPos.lon}else{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());la=p.coords.latitude;lo=p.coords.longitude}qs.set('lat',la.toFixed(5));qs.set('lon',lo.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
+    catch(e){locCard(e);return}}
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
   if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
-  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();loadTrips()}
+  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();loadTrips();
+  if(!from)guideStart();                                   /* only when following your position: a typed start point is just a preview */
+  if(!from&&innerWidth>=700)showDriveMap()}   /* wide screens (Mac, iPad): the map opens on the Jhacvis screen; phones use the Map button */
 let rtPos=null;
 function remain(){const n=rt.steps.length,i=Math.min(rtStep,n-1);let m=0;for(let k=i;k<n;k++)m+=rt.steps[k].distance_m||0;
   const st=rt.steps[i];const lead=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?(rt.steps[0].distance_m||0):0);return m+lead}
@@ -1361,17 +1552,22 @@ function renderRoute(){const D=$('#dres');D.replaceChildren();if(!rt)return;
   const tx=el('div');const dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m);
   tx.append(el('div','ndist',i>=n-1&&dist<30?'Arrived':kmFmt(dist)),el('div','nwhat',st.text));if(i>=n-1&&dist<30&&rt.trip&&!rt.arr){rt.arr=1;tripAct({action:'mark',id:rt.trip,status:'arrived'})}card.append(tx);box.append(card);
   if(nx)box.append((()=>{const t=el('div','nthen');t.append(document.createTextNode('Then '),el('b','',nx.text));return t})());
+  if(lastPos&&lastPos.approx)box.append(el('div','mute','Starting point is approximate (from your internet connection).'));
   const rem=remain(),ft=el('div','nfoot'),eta=el('div','eta');eta.append(el('b','',minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))),document.createTextNode(' · '+kmFmt(rem)+' left'));
-  const end=el('button','btn','End');end.type='button';end.onclick=endNav;const wz2=el('a','wzgo sm','Waze');wz2.href=rt.waze||'https://waze.com/ul';wz2.target='_blank';wz2.rel='noopener';wz2.onclick=()=>{if(rt&&rt.trip)tripAct({action:'mark',id:rt.trip,status:'waze'})};ft.append(eta,wz2,end);box.append(ft);
+  const end=el('button','btn','End');end.type='button';end.onclick=endNav;const wz2=el('a','wzgo sm','Maps');wz2.href=rt.maps||'https://www.google.com/maps';wz2.target='_blank';wz2.rel='noopener';wz2.setAttribute('aria-label','Open this route in the Google Maps app');wz2.onclick=()=>{if(rt&&rt.trip)tripAct({action:'mark',id:rt.trip,status:'maps'})};
+  const mp=el('button','btn',driveMap.on?'Hide map':'Map');mp.type='button';mp.setAttribute('aria-label','Show the driving map on the Jhacvis screen');mp.onclick=()=>{if(driveMap.on){pvClose()}else showDriveMap()};ft.append(eta,mp,guideBtn(),wz2,end);box.append(ft);
   const dt=document.createElement('details');dt.className='nlist';dt.append(el('summary','','All turns'));
   const ol=el('ol','dsteps');rt.steps.forEach((s2,k)=>{const li=el('li',k===i?'on':'');li.append(el('span','',s2.text),el('em','',s2.distance_m?kmFmt(s2.distance_m):''));ol.append(li)});dt.append(ol);box.append(dt,el('div','dattr','Directions © OpenStreetMap contributors. Free-flow times, no live traffic.'));
   D.append(box)}
-function markStep(pos){rtPos=pos||rtPos;renderRoute()}
-function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)return;
+function markStep(pos){rtPos=pos||rtPos;renderRoute();driveMapTick(rtPos);driveStatus();guideTick()}
+let wake=null;
+async function keepAwake(on){try{if(on){if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}else if(wake){await wake.release();wake=null}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watchId!=null)keepAwake(true)});
+function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)return;keepAwake(true);
   watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
     while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000})}
-function stopFollow(quiet){if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
-function endNav(){stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Say “directions to …” or tap something near you.')}
+function stopFollow(quiet){keepAwake(false);if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
+function endNav(){if(driveMap.on)pvClose();guide.started=false;vStop();stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Say “directions to …” or tap something near you.')}
 
 const savedPlace=k=>{try{return localStorage.getItem('jhacvis_'+k)||''}catch(e){return''}};
 function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('#dres');D.replaceChildren();
@@ -1393,10 +1589,10 @@ function tripRow(title,sub,lat,lon,fav){const r=el('div','trip'),g=el('button','
   const s=el('button','tstar'+(fav?' on':''),fav?'\u2605':'\u2606');s.type='button';s.setAttribute('aria-label',(fav?'Remove ':'Add ')+title+(fav?' from':' to')+' favorites');
   s.onclick=()=>tripAct({action:'fav',add:!fav,title,lat,lon});r.append(g,s);return r}
 function renderTrips(){renderGo();const T=$('#trips');if(!T)return;T.replaceChildren();const d=tripData;$('#tripc').textContent=d.trips.length?d.trips.length+' trips':'';
-  if(!d.trips.length){T.append(el('div','mute','Directions you ask Jhacvis for appear here, with one tap to go again. Drives you start inside the Waze app itself are not visible to Jhacvis.'));return}
+  if(!d.trips.length){T.append(el('div','mute','Directions you ask Jhacvis for appear here, with one tap to go again. Drives you start inside the Google Maps app itself are not visible to Jhacvis.'));return}
   if(d.recents.length){T.append(el('div','lbl2','Recent places'));d.recents.forEach(g=>T.append(tripRow(g.title,(g.count>1?g.count+'\u00d7 \u00b7 ':'')+ago(g.last),g.lat,g.lon,g.fav)))}
   const dt=document.createElement('details');dt.className='tall';dt.append(el('summary','','All trips ('+d.trips.length+')'));
-  d.trips.forEach(t=>dt.append(tripRow(t.title,kmFmt(t.dist_m)+' \u00b7 '+minFmt(t.dur_s)+' \u00b7 '+ago(t.t)+(t.status==='arrived'?' \u00b7 \u2713 arrived':t.status==='waze'?' \u00b7 opened in Waze':''),t.lat,t.lon,t.fav)));T.append(dt)}
+  d.trips.forEach(t=>dt.append(tripRow(t.title,kmFmt(t.dist_m)+' \u00b7 '+minFmt(t.dur_s)+' \u00b7 '+ago(t.t)+(t.status==='arrived'?' \u00b7 \u2713 arrived':(t.status==='maps'||t.status==='waze')?' \u00b7 opened in Google Maps':''),t.lat,t.lon,t.fav)));T.append(dt)}
 (function(){const b=$('#bell');if(!b)return;let until=0;
   const paint=()=>{const left=until-Date.now()/1000,m=left>0;b.classList.toggle('off',m);
     b.lastChild.textContent=m?(left>36e3?'Muted until tomorrow':'Muted '+Math.ceil(left/60)+' min'):'Slack alerts on'};
@@ -1408,7 +1604,9 @@ function renderTrips(){renderGo();const T=$('#trips');if(!T)return;T.replaceChil
   armed=0;b.textContent='Clear';b.classList.remove('arm');tripAct({action:'clear'})}})();
 function renderChips(){const C=$('#wzchips');C.replaceChildren();
   const mk=(t,fn,cls)=>{const b=el('button',cls||'',t);b.type='button';b.onclick=fn;C.append(b)};
-  const wz=el('a','wzgo','Open Waze');wz.href='https://waze.com/ul';wz.target='_blank';wz.rel='noopener';wz.setAttribute('aria-label','Open the Waze app');C.append(wz);
+  const mapb=el('button','wzgo','Map on Jhacvis screen');mapb.type='button';mapb.setAttribute('aria-label','Open the map on the Jhacvis screen, with a box to type a destination');
+  mapb.onclick=async()=>{const pos=await devicePos();pvOpen({kind:'map',url:'https://www.google.com/maps?'+(pos?'q='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&z=14&':'')+'output=embed',href:'https://www.google.com/maps',title:pos?'Map: where you are':'Map'})};C.append(mapb);
+  const wz=el('a','wzgo','Open Google Maps');wz.href='https://www.google.com/maps';wz.target='_blank';wz.rel='noopener';wz.setAttribute('aria-label','Open Google Maps');C.append(wz);
   if(tripData.favorites.length){C.append(el('div','lbl lblfv','Favorites'));tripData.favorites.forEach(f=>{const b=el('button','fvchip','\u2605 '+f.title);b.type='button';b.onclick=()=>getRoute(coord(f.lat,f.lon));C.append(b)})}
   C.append(el('div','lbl','Near me'));
   [['Gas','gas station'],['Food','restaurant'],['Coffee','cafe'],['Parking','parking'],['Pharmacy','pharmacy'],['ATM','atm'],['Hotel','hotel'],['Hospital','hospital']].forEach(([t,q])=>mk(t,()=>getRoute(q,{nearby:true}),'big'))}

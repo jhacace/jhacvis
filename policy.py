@@ -44,6 +44,10 @@ def classify(tool_name: str) -> str:
     sl = re.sub(r"^slack_", "", _snake(s))  # Slack tools are namespaced slack_<verb>_...
     if tool_name.startswith("mcp__jhacvis__") and sl in INTERNAL:
         return "INTERNAL"
+    if tool_name in ("mcp__preview__show_map", "mcp__preview__show_earth"):
+        return "INTERNAL"         # display only; the place text goes to Google, which is the point of asking for a map
+    if tool_name == "mcp__preview__close_preview":
+        return "INTERNAL"         # only clears Jhacvis' own stage
     if tool_name == "mcp__preview__show_preview":
         return "OUTWARD"          # a remote address leaks its URL to that site, so it asks; local files/text pass via safe_tool()
     if tool_name.startswith("mcp__qa__"):
@@ -195,7 +199,10 @@ def safe_tool(tool_name: str, tool_input: dict) -> bool:
         return safe_bash(ti.get("command"))
     if tool_name == "mcp__preview__show_preview":
         src = str(ti.get("src") or "")
-        return not src.lower().startswith(("http://", "https://"))   # inline text or an approved local file
+        if not src.lower().startswith(("http://", "https://")):
+            return True                                              # inline text or an approved local file
+        import preview
+        return preview.youtube_id(src) is not None                   # a YouTube link: only its video id is used
     if t in ("Write", "Edit"):
         fp = ti.get("file_path")
         return isinstance(fp, str) and _scratch(fp)

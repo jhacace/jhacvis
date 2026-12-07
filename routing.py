@@ -3,8 +3,8 @@
   place name  -> coordinates : Nominatim (OpenStreetMap's geocoder)
   coordinates -> turn list   : the public OSRM router (OpenStreetMap roads)
 
-Waze offers no public way to read routes, so this is Jhacvis's own directions. It has NO live traffic: times are
-free-flow estimates. For live traffic, open the same destination in the Waze app (the panel has a button).
+Google offers no keyless way to read routes into Jhacvis, so this is Jhacvis's own directions. It has NO live traffic: times are
+free-flow estimates. For live traffic, open the same destination in Google Maps (the panel has a button).
 Both services are public demo servers meant for light personal use, so requests are rate-limited and cached here.
 Your starting point and the destination text are sent to them.
 """
@@ -179,5 +179,6 @@ def directions(destination: str, frm: tuple[float, float] | None = None, from_pl
     dest = geocode(destination, frm if nearby else None)
     out = route(frm, (dest["lat"], dest["lon"]))
     out["destination"] = dest
-    out["traffic"] = "none: free-flow estimate; open the destination in Waze for live traffic"
+    out["origin"] = {"lat": frm[0], "lon": frm[1]}
+    out["traffic"] = "none: free-flow estimate; open the destination in Google Maps for live traffic"
     return out

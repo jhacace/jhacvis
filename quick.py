@@ -36,7 +36,7 @@ NOW = re.compile(r"^(?:what(?:'s| is) (?:this song|playing|this)|what song is (?
 NAV_FAV = re.compile(r"^(?:(?:navigate|take me|drive me|directions|route|get me)(?: to)?|go|head|drive) (home|work)$")
 # needs an explicit "to" (or the word "navigate"), so "drive me crazy" or "go to bed" are NOT navigation requests
 NAV_TO = re.compile(r"^(?:(?:navigate|take me|drive me|get me) to|navigate) (.{2,150})$")
-# "directions to X" shows the street-by-street list in the page (Directions panel); "navigate" starts live Waze
+# "directions to X" shows the street-by-street list in the page (Directions panel); "navigate" opens Google Maps
 DIRS = re.compile(r"^(?:(?:show (?:me )?)?(?:the )?(?:directions|route) to|how (?:do|can) i get to|how to get to|directions for) (.{2,150})$")
 HUSH = re.compile(r"^(?:stop talking|stop speaking|be quiet|quiet|shush|shh+|hush|enough|that's enough|shut up|silence|not now)$")
 PLAY_Q = re.compile(r"^play (?:some |the |me )?(.{2,100}?)(?: on spotify)?$")
@@ -50,11 +50,11 @@ def route(text: str, spotify_connected: bool = False) -> dict | None:
     if HUSH.match(t):
         return {"kind": "hush"}
     if (m := NAV_FAV.match(t)):
-        return {"kind": "waze_fav", "value": m.group(1) or m.group(2)}
+        return {"kind": "maps_fav", "value": m.group(1) or m.group(2)}
     if (m := DIRS.match(t)) and not re.match(r"^(?:a|an|some|bed|sleep)\b", m.group(1)):
         return {"kind": "directions", "value": m.group(1)}
     if (m := NAV_TO.match(t)) and "?" not in text and not re.match(r"^(?:a|an|some|the next|the last|the previous|bed|sleep)\b", m.group(1)):
-        return {"kind": "waze", "value": m.group(1)}
+        return {"kind": "maps", "value": m.group(1)}
     if EXPLICIT_PAUSE.match(t) or (spotify_connected and BARE_PAUSE.match(t)):
         return {"kind": "spotify", "action": "pause"}
     if EXPLICIT_PLAY.match(t) or (spotify_connected and BARE_PLAY.match(t)):
@@ -83,10 +83,10 @@ def run(cmd: dict) -> str:
             return "Okay, quiet."
         if k == "directions":
             return f"Directions to {cmd['value']} are in the Directions panel of the page (it uses your location as the start)."
-        if k == "waze_fav":
-            return f"[Navigate {cmd['value']} in Waze]({media_tools.waze_favorite_link(cmd['value'])}) (opens the Waze app on this device)"
-        if k == "waze":
-            return f"[Navigate to {cmd['value']} in Waze]({media_tools.waze_link(cmd['value'])}) (opens the Waze app on this device)"
+        if k == "maps_fav":
+            return f"[Navigate {cmd['value']} in Google Maps]({media_tools.maps_favorite_link(cmd['value'])}) (opens Google Maps on this device)"
+        if k == "maps":
+            return f"[Navigate to {cmd['value']} in Google Maps]({media_tools.maps_link(cmd['value'])}) (opens Google Maps on this device)"
         if k == "spotify_now":
             p = spotify.playback()
             return "Nothing is playing." if not p else f"{'Playing' if p['playing'] else 'Paused'}: **{p['track']}**" + (f" by {p['artists']}" if p["artists"] else "")

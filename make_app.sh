@@ -22,14 +22,15 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleIconFile</key><string>Jhacvis</string><key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string><key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSLocationWhenInUseUsageDescription</key><string>Jhacvis uses this Mac's location for directions, maps and "near me" when you use Jhacvis on this Mac.</string>
+<key>NSMicrophoneUsageDescription</key><string>Jhacvis listens through this Mac's microphone when you tap the mic or talk to it.</string>
+<key>NSLocationUsageDescription</key><string>Jhacvis uses this Mac's location for directions, maps and "near me" when you use Jhacvis on this Mac.</string>
 </dict></plist>
 PL
-# the launcher script points at THIS folder, so moving the project means re-running make_app.sh
-cat > "$APP/Contents/MacOS/Jhacvis" <<SH
-#!/bin/zsh
-[ -f "\$HOME/.zshenv" ] && source "\$HOME/.zshenv"
-cd "$ROOT" && exec "$ROOT/.venv/bin/python" "$ROOT/launcher.py"
-SH
-chmod +x "$APP/Contents/MacOS/Jhacvis"
+# real executable: a tiny native stub that hosts Python, so macOS gives "Jhacvis" its own permissions (Location etc.).
+# It points at THIS folder, so moving the project means re-running make_app.sh
+PYBASE="$("$ROOT/.venv/bin/python" -c 'import sys;print(sys.base_prefix)')"
+clang -O2 -o "$APP/Contents/MacOS/Jhacvis" "$ROOT/launcher_stub.c" \
+  -DPYLIB="\"$PYBASE/Python\"" -DPYBIN="\"$ROOT/.venv/bin/python\"" -DSCRIPT="\"$ROOT/launcher.py\"" -DROOT="\"$ROOT\""
 codesign --force --deep --sign - "$APP" >/dev/null 2>&1 || true
 echo "Built $APP  (open it from Spotlight, or drag it to the Dock)"

@@ -1,6 +1,6 @@
 """Preview surface backend: lets Jhacvis put anything on the stage (the orb panel) instead of the orb.
 
-Kinds: image (https URL fetched safely by the server, or approved local file), link (https page: opens in the browser), file (approved local
+Kinds: image (https URL fetched safely by the server, or approved local file), video (YouTube, embedded from youtube-nocookie.com), link (https page: opens in the browser), file (approved local
 image/html/pdf/markdown/text), text (inline markdown), qa (a QA approval request with Approve/Deny).
 Local files are served only from the folders in ROOTS (never arbitrary paths); remote content is shown sandboxed
 with no access to the Jhacvis page, cookies or tokens.
@@ -40,6 +40,30 @@ def safe_path(p: str) -> Path | None:
     except (OSError, ValueError):
         pass
     return None
+
+
+_YT_ID = __import__("re").compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def youtube_id(url: str) -> str | None:
+    """The 11-character video id of a YouTube link (watch, youtu.be, shorts, embed, live), else None. Only the id is used,
+    so nothing else from the link (tracking, query strings) ever reaches the embed."""
+    from urllib.parse import parse_qs
+    try:
+        u = urlparse(str(url).strip())
+    except ValueError:
+        return None
+    if u.scheme != "https" or (u.hostname or "").lower() not in ("youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtube-nocookie.com"):
+        return None
+    parts = [x for x in u.path.split("/") if x]
+    cand = None
+    if (u.hostname or "").lower() == "youtu.be":
+        cand = parts[0] if parts else None
+    elif parts[:1] == ["watch"]:
+        cand = (parse_qs(u.query).get("v") or [None])[0]
+    elif parts[:1] in (["shorts"], ["embed"], ["live"], ["v"]) and len(parts) > 1:
+        cand = parts[1]
+    return cand if cand and _YT_ID.match(cand) else None
 
 
 def _public_host(host: str) -> bool:
@@ -91,6 +115,8 @@ def build_event(src: str = "", text: str = "", title: str = "", kind: str = "") 
         u = urlparse(src)
         if u.scheme != "https" or not u.hostname:
             raise ValueError("only https:// addresses can be previewed")
+        if (vid := youtube_id(src)):
+            return {"type": "preview", "kind": "video", "video": vid, "title": title or "YouTube video"}
         k = kind or ("image" if Path(u.path).suffix.lower() in (".png", ".jpg", ".jpeg", ".gif", ".webp") else "link")
         if k == "image":      # loaded by the server through fetch_remote_image(), never straight from the page
             return {"type": "preview", "kind": "image", "url": "/api/preview/remote?u=" + quote(src, safe=""), "title": title or u.hostname}
@@ -111,6 +137,54 @@ def show(**kw) -> dict:
     return ev
 
 
+_MODES = {"driving": ("d", "driving"), "walking": ("w", "walking"), "transit": ("r", "transit"), "bicycling": ("b", "bicycling")}
+
+
+def _clean(x, n: int = 160) -> str:
+    return " ".join(str(x or "").split())[:n]
+
+
+def maps_event(place: str = "", origin: str = "", destination: str = "", view: str = "map", mode: str = "driving", title: str = "") -> dict:
+    """Google Maps on the stage (the keyless embed; no API key needed). A place, or directions origin -> destination.
+    The event also carries the link to open the same thing in the Google Maps app/site and in Google Earth."""
+    place, origin, destination = _clean(place), _clean(origin), _clean(destination)
+    flag, travel = _MODES.get(str(mode).lower(), _MODES["driving"])
+    sat = "&t=k" if str(view).lower() in ("satellite", "earth", "aerial") else ""
+    here = bool(destination and not origin)
+    if destination:
+        # No origin = "from where I am": the Mac can't know that, so the device that asked supplies its own position (see
+        # the page's pvOpen). Until then the embed shows the destination itself.
+        embed = (f"https://www.google.com/maps?q={quote(destination)}{sat}&output=embed" if here else
+                 f"https://www.google.com/maps?saddr={quote(origin)}&daddr={quote(destination)}&dirflg={flag}{sat}&output=embed")
+        ext = f"https://www.google.com/maps/dir/?api=1&destination={quote(destination)}&travelmode={travel}" + (f"&origin={quote(origin)}" if origin else "")
+        label = f"{origin or 'You'} to {destination}"
+        target = destination
+    elif place:
+        embed = f"https://www.google.com/maps?q={quote(place)}{sat}&output=embed"
+        ext = f"https://www.google.com/maps/search/?api=1&query={quote(place)}"
+        label, target = place, place
+    else:
+        raise ValueError("give a place, or a destination (with an optional origin)")
+    ev = {"type": "preview", "kind": "map", "url": embed, "href": ext, "earth": earth_url(target),
+          "title": _clean(title, 120) or ("Directions: " if destination else "Map: ") + label}
+    if here:
+        ev.update(here=True, dest=destination, flag=flag, sat=bool(sat), title=_clean(title, 120) or "Directions to " + destination)
+    return ev
+
+
+def earth_event(place: str) -> dict:
+    """Google Earth. Earth cannot be framed by any web page, so the Mac app shows it in a native view laid over the stage;
+    every other device gets the in-app satellite map plus a button to open Earth itself."""
+    ev = maps_event(place=place, view="satellite")
+    ev["kind"] = "earth"
+    ev["title"] = "Google Earth: " + _clean(place)
+    return ev
+
+
+def earth_url(place: str) -> str:
+    return "https://earth.google.com/web/search/" + quote(_clean(place), safe="")
+
+
 def _ok(t): return {"content": [{"type": "text", "text": t}]}
 def _err(t): return {"content": [{"type": "text", "text": f"error: {t}"}], "is_error": True}
 
@@ -129,4 +203,43 @@ async def show_preview(args: dict) -> dict:
         return _err(str(e))
 
 
-server = create_sdk_mcp_server(name="preview", version="1.0.0", tools=[show_preview])
+@tool("show_map",
+      "Show Google Maps on the main stage. Give place (a name or address) for a map, or destination (and optionally origin) for "
+      "directions; leave origin out for 'from where I am': the device the user is on supplies its own position, never the Mac's. Modes: with mode driving|walking|transit|bicycling. view: map or satellite. The stage has buttons to open it in Google "
+      "Maps or Google Earth. You cannot read traffic or ETAs from it; say so if asked.",
+      {"place": str, "origin": str, "destination": str, "view": str, "mode": str})
+async def show_map(args: dict) -> dict:
+    try:
+        ev = maps_event(args.get("place", ""), args.get("origin", ""), args.get("destination", ""), args.get("view", "map"), args.get("mode", "driving"))
+        if _emit:
+            _emit(ev)
+        return _ok(f"showing {ev['title']} on the stage")
+    except ValueError as e:
+        return _err(str(e))
+
+
+@tool("show_earth",
+      "Show Google Earth for a place on the main stage. In the Mac app it is the real 3D Earth; on the iPad or iPhone it is an "
+      "aerial satellite map with a button to open Earth itself.",
+      {"place": str})
+async def show_earth(args: dict) -> dict:
+    try:
+        ev = earth_event(args.get("place", ""))
+    except ValueError:
+        return _err("give a place")
+    if _emit:
+        _emit(ev)
+    return _ok("showing " + ev["title"] + " on the stage")
+
+
+@tool("close_preview",
+      "Close whatever is on the main stage (video, image, report) and bring the orb back. Use it when the user says close, "
+      "hide, stop or dismiss the video, player, preview or picture.",
+      {})
+async def close_preview(args: dict) -> dict:
+    if _emit:
+        _emit({"type": "preview_close"})
+    return _ok("closed the preview")
+
+
+server = create_sdk_mcp_server(name="preview", version="1.0.0", tools=[show_preview, show_map, show_earth, close_preview])

@@ -56,13 +56,13 @@ def record(label: str, dest: dict, dist_m: int, dur_s: int, device: str, nearby:
 
 
 def mark(trip_id: str, status: str) -> bool:
-    if status not in ("waze", "arrived"):
+    if status not in ("maps", "waze", "arrived"):   # "waze" = older records and cached pages
         return False
     with _lock:
         d = _load()
         for t in d["trips"]:
             if t["id"] == trip_id:
-                if not (t["status"] == "arrived" and status == "waze"):      # arrived is the final state
+                if not (t["status"] == "arrived" and status in ("maps", "waze")):      # arrived is the final state
                     t["status"] = status
                 _save(d)
                 return True
