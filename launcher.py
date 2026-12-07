@@ -221,7 +221,7 @@ def run_native() -> None:
         if loc["mgr"] is None:
             m = CLLocationManager.alloc().init()
             m.setDelegate_(d)
-            m.setDesiredAccuracy_(100.0)
+            m.setDesiredAccuracy_(-1.0)                          # kCLLocationAccuracyBest
             loc["mgr"] = m
         return loc["mgr"]
 

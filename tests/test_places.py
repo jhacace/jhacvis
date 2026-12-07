@@ -1,0 +1,105 @@
+"""Place search, drive commands and the new tools. Run: .venv/bin/python -m unittest tests.test_places -v"""
+import asyncio, json, pathlib, sys, unittest
+from unittest import mock
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
+import media_tools, policy, preview, quick, routing
+
+
+class VariantTests(unittest.TestCase):
+    def test_spellings_abbreviations_and_the(self):
+        v = routing._variants("The Finance Center, BGC, Taguig")
+        self.assertEqual(v[0], "The Finance Center, BGC, Taguig")                 # what was typed always goes first
+        self.assertIn("Finance centre, Bonifacio Global City, Taguig", v)         # British spelling + BGC expanded + no "The"
+        self.assertLessEqual(len(v), 5); self.assertEqual(len(v), len({x.lower() for x in v}))
+        self.assertEqual(routing._variants("Cebu"), ["Cebu"])
+
+    def test_first_known_spelling_wins_and_misses_are_a_place_not_found(self):
+        seen = []
+        def fake_get(url, params=None):
+            seen.append(params["q"])
+            return [{"display_name": "The Finance Centre, 9th Avenue, BGC", "lat": "14.5466", "lon": "121.0501"}] if "centre" in params["q"].lower() else []
+        routing._cache.clear()
+        with mock.patch.object(routing, "_get", fake_get), mock.patch.object(routing, "MIN_GAP", 0):
+            r = routing.geocode("The Finance Center, BGC, Taguig")
+            self.assertIn("Finance Centre", r["name"]); self.assertGreater(len(seen), 1)
+            routing._cache.clear()
+            with mock.patch.object(routing, "_get", lambda u, p=None: []):
+                with self.assertRaises(routing.PlaceNotFound): routing.geocode("zzzz nowhere")
+        self.assertTrue(issubclass(routing.PlaceNotFound, routing.RouteError))
+
+    def test_bias_searches_your_area_first_then_the_world(self):
+        calls = []
+        def fake_get(url, params=None):
+            calls.append(params.get("bounded")); return [{"display_name": "Local", "lat": "14.5", "lon": "121.0"}] if params.get("bounded") == 1 else [{"display_name": "Far", "lat": "50", "lon": "9"}]
+        routing._cache.clear()
+        with mock.patch.object(routing, "_get", fake_get), mock.patch.object(routing, "MIN_GAP", 0):
+            self.assertEqual(routing.search_places("finance centre", 3, (14.46, 121.19))[0]["name"], "Local")
+            self.assertEqual(calls[0], 1)
+            routing._cache.clear(); calls.clear()
+            self.assertEqual(routing.search_places("finance centre", 3)[0]["name"], "Far")   # no position: world search
+        self.assertEqual(routing.search_places("ab"), [])                                      # too short to search
+
+
+class DriveCommandTests(unittest.TestCase):
+    def test_drive_phrases(self):
+        r = lambda t: quick.route(t, False)
+        for t, want in (("drive to The Finance Center, BGC", "the finance center bgc"), ("start driving to SM Mall of Asia", "sm mall of asia"),
+                        ("take me to the airport", "the airport"), ("navigate to 12 Oak Street", "12 oak street")):
+            self.assertEqual(r(t), {"kind": "drive", "value": want}, t)
+        for t in ("drive me crazy", "drive to a decision", "take me to bed", "go to bed", "how do I drive to the airport?"):
+            self.assertNotEqual((r(t) or {}).get("kind"), "drive", t)
+
+    def test_run_says_what_it_is_doing(self):
+        self.assertIn("starting your drive", quick.run({"kind": "drive", "value": "SM Mall of Asia"}).lower())
+
+
+class ToolTests(unittest.TestCase):
+    def test_start_drive_sends_the_destination_to_the_asking_device(self):
+        sent = []; preview.set_emitter(sent.append)
+        out = asyncio.run(preview.start_drive.handler({"destination": "  The Finance   Center, BGC "})); preview.set_emitter(None)
+        self.assertEqual(sent, [{"type": "directions", "to": "The Finance Center, BGC"}]); self.assertNotIn("error", str(out).lower()[:40])
+        self.assertTrue(asyncio.run(preview.start_drive.handler({"destination": " "})).get("is_error"))
+
+    def test_get_place_returns_candidates(self):
+        with mock.patch.object(routing, "search_places", lambda q, n=5, b=None: [{"name": "The Finance Centre, BGC", "lat": 14.5466, "lon": 121.0501}]) as m:
+            out = asyncio.run(media_tools.get_place.handler({"query": "finance center bgc", "near": "14.46,121.19"}))
+        self.assertIn("Finance Centre", out["content"][0]["text"])
+        with mock.patch.object(routing, "search_places", lambda q, n=5, b=None: []):
+            self.assertIn("no match", asyncio.run(media_tools.get_place.handler({"query": "zzz zzz"}))["content"][0]["text"])
+
+    def test_policy(self):
+        self.assertEqual(policy.classify("mcp__media__get_place"), "READ")
+        self.assertEqual(policy.classify("mcp__preview__start_drive"), "INTERNAL")
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class OtherDeviceLocationTests(unittest.TestCase):
+    def setUp(self):
+        import webui
+        from starlette.testclient import TestClient
+        self.w = webui
+        self.c = TestClient(webui.app, base_url=f"http://127.0.0.1:{webui.PORT}", follow_redirects=False)
+        self.c.get(f"/?token={webui.TOKEN}")                        # sign in on the Mac
+        self.saved = dict(webui._LOC); webui._LOC.clear()
+
+    def tearDown(self):
+        self.w._LOC.clear(); self.w._LOC.update(self.saved)
+
+    def test_offers_only_fresh_accurate_positions_of_other_devices(self):
+        import time
+        now = time.time()
+        self.w._LOC.update({
+            "mac": {"lat": 14.5, "lon": 121.0, "acc": 5000, "place": "", "t": now, "dev": "this Mac"},                        # the asker itself
+            "phone": {"lat": 14.5466, "lon": 121.0501, "acc": 12, "place": "BGC", "t": now - 20, "dev": "iPhone"},          # good
+            "old": {"lat": 1, "lon": 1, "acc": 10, "place": "", "t": now - 3000, "dev": "iPad"},                              # stale
+            "rough": {"lat": 2, "lon": 2, "acc": 4000, "place": "", "t": now, "dev": "iPad"}})                                # not accurate
+        d = self.c.get("/api/location/others?cid=x").json()["devices"]
+        self.assertEqual([x["key"] for x in d], ["phone"]); self.assertEqual((d[0]["dev"], d[0]["acc"]), ("iPhone", 12))
+
+    def test_requires_sign_in(self):
+        from starlette.testclient import TestClient
+        anon = TestClient(self.w.app, base_url=f"http://127.0.0.1:{self.w.PORT}", follow_redirects=False)
+        self.assertEqual(anon.get("/api/location/others").status_code, 401)

@@ -37,6 +37,8 @@ NAV_FAV = re.compile(r"^(?:(?:navigate|take me|drive me|directions|route|get me)
 # needs an explicit "to" (or the word "navigate"), so "drive me crazy" or "go to bed" are NOT navigation requests
 NAV_TO = re.compile(r"^(?:(?:navigate|take me|drive me|get me) to|navigate) (.{2,150})$")
 # "directions to X" shows the street-by-street list in the page (Directions panel); "navigate" opens Google Maps
+# "drive to X", "start driving to X", "navigate to X", "take me to X": search the place and start the drive in the app
+DRIVE = re.compile(r"^(?:please )?(?:start |begin )?(?:driving|drive|head(?:ing)?)(?: me)? to (.{2,150})$")
 DIRS = re.compile(r"^(?:(?:show (?:me )?)?(?:the )?(?:directions|route) to|how (?:do|can) i get to|how to get to|directions for) (.{2,150})$")
 HUSH = re.compile(r"^(?:stop talking|stop speaking|be quiet|quiet|shush|shh+|hush|enough|that's enough|shut up|silence|not now)$")
 PLAY_Q = re.compile(r"^play (?:some |the |me )?(.{2,100}?)(?: on spotify)?$")
@@ -53,8 +55,8 @@ def route(text: str, spotify_connected: bool = False) -> dict | None:
         return {"kind": "maps_fav", "value": m.group(1) or m.group(2)}
     if (m := DIRS.match(t)) and not re.match(r"^(?:a|an|some|bed|sleep)\b", m.group(1)):
         return {"kind": "directions", "value": m.group(1)}
-    if (m := NAV_TO.match(t)) and "?" not in text and not re.match(r"^(?:a|an|some|the next|the last|the previous|bed|sleep)\b", m.group(1)):
-        return {"kind": "maps", "value": m.group(1)}
+    if (m := (NAV_TO.match(t) or DRIVE.match(t))) and "?" not in text and not re.match(r"^(?:a|an|some|the next|the last|the previous|bed|sleep)\b", m.group(1)):
+        return {"kind": "drive", "value": m.group(1)}
     if EXPLICIT_PAUSE.match(t) or (spotify_connected and BARE_PAUSE.match(t)):
         return {"kind": "spotify", "action": "pause"}
     if EXPLICIT_PLAY.match(t) or (spotify_connected and BARE_PLAY.match(t)):
@@ -83,6 +85,8 @@ def run(cmd: dict) -> str:
             return "Okay, quiet."
         if k == "directions":
             return f"Directions to {cmd['value']} are in the Directions panel of the page (it uses your location as the start)."
+        if k == "drive":
+            return f"Searching for {cmd['value']} and starting your drive. I will speak the turns as you go."
         if k == "maps_fav":
             return f"[Navigate {cmd['value']} in Google Maps]({media_tools.maps_favorite_link(cmd['value'])}) (opens Google Maps on this device)"
         if k == "maps":

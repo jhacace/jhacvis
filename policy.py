@@ -44,7 +44,7 @@ def classify(tool_name: str) -> str:
     sl = re.sub(r"^slack_", "", _snake(s))  # Slack tools are namespaced slack_<verb>_...
     if tool_name.startswith("mcp__jhacvis__") and sl in INTERNAL:
         return "INTERNAL"
-    if tool_name in ("mcp__preview__show_map", "mcp__preview__show_earth"):
+    if tool_name in ("mcp__preview__show_map", "mcp__preview__show_earth", "mcp__preview__start_drive"):
         return "INTERNAL"         # display only; the place text goes to Google, which is the point of asking for a map
     if tool_name == "mcp__preview__close_preview":
         return "INTERNAL"         # only clears Jhacvis' own stage

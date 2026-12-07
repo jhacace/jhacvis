@@ -232,6 +232,21 @@ async def show_earth(args: dict) -> dict:
     return _ok("showing " + ev["title"] + " on the stage")
 
 
+@tool("start_drive",
+      "Start a drive on the device the user is using: it searches for the destination, plans the route from where the device is, "
+      "shows the map with turn-by-turn on the screen, follows the GPS and speaks each turn in the user's voice. Use it when the user "
+      "says drive, navigate, take me or head to a place. Give the destination as they said it (add the city if they did). If you are "
+      "unsure what place they mean, call get_place first and confirm.",
+      {"destination": str})
+async def start_drive(args: dict) -> dict:
+    dest = _clean(args.get("destination", ""), 120)
+    if not dest:
+        return _err("give a destination")
+    if _emit:
+        _emit({"type": "directions", "to": dest})
+    return _ok(f"starting the drive to {dest} on the user's screen; it reports back there if the place is not found")
+
+
 @tool("close_preview",
       "Close whatever is on the main stage (video, image, report) and bring the orb back. Use it when the user says close, "
       "hide, stop or dismiss the video, player, preview or picture.",
@@ -242,4 +257,4 @@ async def close_preview(args: dict) -> dict:
     return _ok("closed the preview")
 
 
-server = create_sdk_mcp_server(name="preview", version="1.0.0", tools=[show_preview, show_map, show_earth, close_preview])
+server = create_sdk_mcp_server(name="preview", version="1.0.0", tools=[show_preview, show_map, show_earth, start_drive, close_preview])

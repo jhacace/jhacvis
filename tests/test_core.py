@@ -1224,7 +1224,7 @@ class InstantCommandTests(unittest.TestCase):
         self.assertEqual(r("set the volume to 400")["value"], 100)
         self.assertEqual(r("turn it down"), {"kind": "spotify", "action": "volume_rel", "value": -10})
         self.assertEqual(r("take me home"), {"kind": "maps_fav", "value": "home"})
-        self.assertEqual(r("Navigate to 12 Oak Street!"), {"kind": "maps", "value": "12 oak street"})
+        self.assertEqual(r("Navigate to 12 Oak Street!"), {"kind": "drive", "value": "12 oak street"})
         self.assertEqual(r("play Bohemian Rhapsody"), {"kind": "spotify_search_play", "value": "bohemian rhapsody"})
         self.assertEqual(r("what's playing?"), {"kind": "spotify_now"})
 
@@ -1491,7 +1491,7 @@ class DirectionsTests(unittest.TestCase):
         import quick
         self.assertEqual(quick.route("how do I get to the airport", False), {"kind": "directions", "value": "the airport"})
         self.assertEqual(quick.route("directions to 12 Oak Street", False)["kind"], "directions")
-        self.assertEqual(quick.route("navigate to the airport", False)["kind"], "maps")
+        self.assertEqual(quick.route("navigate to the airport", False)["kind"], "drive")
         self.assertIsNone(quick.route("how do I get to bed", False))
 
     def test_claude_tool_is_read_only_and_does_not_leak_the_start(self):

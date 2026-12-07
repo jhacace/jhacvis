@@ -27,6 +27,33 @@ class RouteError(Exception):
     """A short, user-safe message."""
 
 
+class PlaceNotFound(RouteError):
+    """The geocoder knows no such place (as opposed to the service being down)."""
+
+
+_ABBR = {"bgc": "Bonifacio Global City", "qc": "Quezon City", "cdo": "Cagayan de Oro", "naia": "Ninoy Aquino International Airport",
+         "moa": "Mall of Asia", "mnl": "Manila"}
+
+
+def _variants(q: str) -> list[str]:
+    """The text as typed first, then friendlier spellings of it: abbreviations expanded (BGC), a leading "The" dropped, and
+    Center/Centre swapped (OpenStreetMap often uses the British spelling). At most five, so a miss stays quick."""
+    import re
+    def expand(t):
+        return re.sub(r"\b([A-Za-z]{2,4})\b", lambda m: _ABBR.get(m.group(1).lower(), m.group(1)), t)
+    def the(t):
+        return re.sub(r"^\s*the\s+", "", t, flags=re.I)
+    def swap(t):
+        return re.sub(r"\bcent(er|re)\b", lambda m: "centre" if m.group(1).lower() == "er" else "center", t, flags=re.I)
+    e = the(expand(q))
+    out = []
+    for v in (q, e, swap(e), swap(the(q)), the(q), swap(q)):
+        v = " ".join(v.split())
+        if v and v.lower() not in [x.lower() for x in out]:
+            out.append(v)
+    return out[:5]
+
+
 def _get(url: str, params: dict | None = None) -> object:
     import httpx
     try:
@@ -73,7 +100,66 @@ def reverse(lat: float, lon: float) -> str:
     return place
 
 
-def geocode(query: str, near: tuple[float, float] | None = None) -> dict:
+def _search(q: str, limit: int, near=None, bias=None) -> list[dict]:
+    """Raw geocoder hits for the first spelling of q that it knows (see _variants). `near` = only inside a ~15 km box
+    (closest first). `bias` = look around that point first (a ~65 km box), and only if nothing is there search the whole
+    world, so "Finance Centre" means the one in your area, not one in Germany."""
+    def ask(text: str, **extra) -> list:
+        with _lock:
+            wait = MIN_GAP - (time.time() - _last_call[0])
+            if wait > 0:
+                time.sleep(wait)
+            _last_call[0] = time.time()
+            d = _get(NOMINATIM, {"q": text, "format": "jsonv2", "limit": limit, **extra})
+        return d if isinstance(d, list) else []
+    data: list = []
+    if near:
+        la, lo = near
+        box = {"limit": max(limit, 8), "bounded": 1, "viewbox": f"{lo - .15:.4f},{la + .15:.4f},{lo + .15:.4f},{la - .15:.4f}"}
+        for text in _variants(q):
+            if (data := ask(text, **box)):
+                break
+        try:
+            data = sorted(data, key=lambda h: _km(near, (float(h["lat"]), float(h["lon"]))))
+        except (KeyError, ValueError, TypeError):
+            pass
+        return data[:limit]
+    if bias:
+        la, lo = bias
+        box = {"bounded": 1, "viewbox": f"{lo - .6:.4f},{la + .6:.4f},{lo + .6:.4f},{la - .6:.4f}"}
+        for text in _variants(q)[:3]:                       # around you first (a few spellings), then anywhere
+            if (data := ask(text, **box)):
+                return data[:limit]
+    for text in _variants(q):
+        if (data := ask(text)):
+            break
+    return data[:limit]
+
+
+def _place(hit: dict, q: str) -> dict:
+    try:
+        return {"name": str(hit.get("display_name", q))[:160], "lat": float(hit["lat"]), "lon": float(hit["lon"])}
+    except (KeyError, ValueError, TypeError):
+        raise RouteError("unreadable place from the map service") from None
+
+
+def search_places(query: str, limit: int = 5, bias: tuple[float, float] | None = None) -> list[dict]:
+    """Several candidate places for typed text, for suggestions and "did you mean". [] when nothing matches."""
+    q = " ".join(str(query).split())[:120]
+    if len(q) < 3:
+        return []
+    key = "s:" + q.lower() + (f"@{bias[0]:.1f},{bias[1]:.1f}" if bias else "") + f"#{limit}"
+    if key in _cache:
+        _cache.move_to_end(key)
+        return _cache[key]
+    res = [_place(h, q) for h in _search(q, limit, None, bias)]
+    _cache[key] = res
+    while len(_cache) > 80:
+        _cache.popitem(last=False)
+    return res
+
+
+def geocode(query: str, near: tuple[float, float] | None = None, bias: tuple[float, float] | None = None) -> dict:
     """Place text -> {'name','lat','lon'}. Cached, and never faster than the geocoder allows.
     With `near`, only places in a box of about 15 km around that point count, and the closest one wins ("gas station near me")."""
     q = " ".join(str(query).split())[:120]
@@ -83,34 +169,16 @@ def geocode(query: str, near: tuple[float, float] | None = None) -> dict:
         la, lo = float(m.group(1)), float(m.group(2))
         if -90 <= la <= 90 and -180 <= lo <= 180:
             return {"name": f"{la:.4f}, {lo:.4f}", "lat": la, "lon": lo}
-    key = q.lower() + (f"@{near[0]:.2f},{near[1]:.2f}" if near else "")
+    key = q.lower() + (f"@{near[0]:.2f},{near[1]:.2f}" if near else "") + (f"~{bias[0]:.1f},{bias[1]:.1f}" if bias and not near else "")
     if key in _cache:
         _cache.move_to_end(key)
         return _cache[key]
-    with _lock:
-        wait = MIN_GAP - (time.time() - _last_call[0])
-        if wait > 0:
-            time.sleep(wait)
-        _last_call[0] = time.time()
-        prm = {"q": q, "format": "jsonv2", "limit": 1}
-        if near:
-            la, lo = near
-            prm.update({"limit": 8, "bounded": 1, "viewbox": f"{lo - .15:.4f},{la + .15:.4f},{lo + .15:.4f},{la - .15:.4f}"})
-        data = _get(NOMINATIM, prm)
-    if not isinstance(data, list) or not data:
-        raise RouteError(f"I could not find “{q}” near you." if near else f"I could not find “{q}”. Try adding the city.")
-    hit = data[0]
-    if near:
-        try:
-            hit = min(data, key=lambda h: _km(near, (float(h["lat"]), float(h["lon"]))))
-        except (KeyError, ValueError, TypeError):
-            hit = data[0]
-    try:
-        res = {"name": str(hit.get("display_name", q))[:160], "lat": float(hit["lat"]), "lon": float(hit["lon"])}
-    except (KeyError, ValueError, TypeError):
-        raise RouteError("unreadable place from the map service") from None
+    hits = _search(q, 1, near, bias)
+    if not hits:
+        raise PlaceNotFound(f"I could not find “{q}” near you." if near else f"I could not find “{q}”. Try adding the city.")
+    res = _place(hits[0], q)
     _cache[key] = res
-    while len(_cache) > 50:
+    while len(_cache) > 80:
         _cache.popitem(last=False)
     return res
 
@@ -176,7 +244,7 @@ def directions(destination: str, frm: tuple[float, float] | None = None, from_pl
             raise RouteError("I need a starting point: allow your location, or type where you are starting from")
         s = geocode(from_place)
         frm = (s["lat"], s["lon"])
-    dest = geocode(destination, frm if nearby else None)
+    dest = geocode(destination, frm if nearby else None, None if nearby else frm)   # your position only nudges the search toward your area
     out = route(frm, (dest["lat"], dest["lon"]))
     out["destination"] = dest
     out["origin"] = {"lat": frm[0], "lon": frm[1]}

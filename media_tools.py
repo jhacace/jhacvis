@@ -72,6 +72,27 @@ async def get_maps_favorite_link(args: dict) -> dict:
         return _err(str(e))
 
 
+@tool("get_place",
+      "Search for a place by name or address (OpenStreetMap, with smart spelling: BGC, Center/Centre, a leading 'The'). Returns up to "
+      "3 candidates with coordinates so you can confirm what the user means ('Did you mean The Finance Centre, 9th Avenue, BGC?'). "
+      "Optional near: 'lat,lon' of the user's device to prefer places in their area. To start driving use start_drive.",
+      {"query": str, "near": str})
+async def get_place(args: dict) -> dict:
+    bias = None
+    try:
+        la, lo = [float(x) for x in str(args.get("near", "")).split(",")[:2]]
+        bias = (la, lo) if -90 <= la <= 90 and -180 <= lo <= 180 else None
+    except ValueError:
+        pass
+    try:
+        found = await asyncio.to_thread(routing.search_places, args.get("query", ""), 3, bias)
+    except routing.RouteError as e:
+        return _err(str(e))
+    if not found:
+        return _ok("no match: try adding the city or a nearby landmark")
+    return _ok(json.dumps(found, ensure_ascii=False))
+
+
 @tool("get_directions",
       "Street-by-street driving directions from one place to another, from OpenStreetMap data. Give BOTH from_place and "
       "destination as place names or addresses. The time is a free-flow estimate with NO live traffic. Summarise the main "
@@ -156,6 +177,6 @@ async def control_spotify_transfer(args: dict) -> dict:
 
 server = create_sdk_mcp_server(
     name="media", version="1.0.0",
-    tools=[get_maps_link, get_maps_favorite_link, get_directions, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
+    tools=[get_maps_link, get_maps_favorite_link, get_place, get_directions, get_spotify_now_playing, get_spotify_devices, get_spotify_search,
            control_spotify_play, control_spotify_pause, control_spotify_next, control_spotify_previous,
            control_spotify_volume, control_spotify_transfer])

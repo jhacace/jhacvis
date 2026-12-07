@@ -223,12 +223,22 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .pvs input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:16px var(--sans);outline:0}
 .pvs input{border-color:var(--b2);box-shadow:0 0 0 1px rgba(var(--acc),.25)}.pvs input:focus{border-color:var(--cy2);box-shadow:0 0 0 2px rgba(var(--acc),.45)}.pvs input::placeholder{color:var(--mute)}
 .pvs select{min-height:40px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:600 12px var(--mono);padding:0 6px}
+.pvsug{display:flex;flex-direction:column;flex:none;max-height:236px;overflow:auto;border-bottom:1px solid var(--line)}.pvsug:empty{display:none}
+.pvsg{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:9px 14px;min-height:44px;border:0;border-top:1px solid var(--line);background:transparent;color:var(--text);font:inherit;cursor:pointer}
+.pvsg:first-child{border-top:0}.pvsg:hover,.pvsg:focus-visible{background:rgba(79,216,255,.14)}.pvsg b{font-weight:600;font-size:14px}.pvsg small{color:var(--mute);font-size:12px}
+.pvrh{padding:8px 14px 2px;font:700 12px var(--mono);letter-spacing:.14em;color:var(--mute);text-transform:uppercase}
 .pvst{padding:6px 12px;font-size:13px;color:var(--cy2);border-bottom:1px solid var(--line);flex:none}.pvst:empty{display:none}
 .pvst.turn{padding:10px 12px;display:flex;flex-direction:column;gap:6px;max-height:42%;overflow:auto}
 .pvtr{display:flex;gap:12px;align-items:center}.pvic .narr{width:54px;height:54px}.pvic .narr svg{width:34px;height:34px}
 .pvmain{flex:1;min-width:0}.pveta{flex:none;text-align:right;font:600 12px var(--mono);color:var(--cy2);letter-spacing:.06em;max-width:90px}
+.pv:not(.full) .pvst.turn{padding:8px 10px;gap:4px}.pv:not(.full) .pvic .narr{width:42px;height:42px}.pv:not(.full) .pvic .narr svg{width:26px;height:26px}
+.pv:not(.full) .pvst.turn .ndist{font-size:20px}.pv:not(.full) .pvst.turn .nwhat{font-size:13px;margin-top:2px}
 .pvst.turn .dsteps li.on{color:#fff;font-weight:600}.pvst.turn .nthen{padding:0}
 .pvs button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--b2);background:rgba(79,216,255,.16);color:#fff;font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
+/* inside the screen panel: tighter header buttons so the map keeps its room; while driving the panel takes the whole centre column */
+.pv:not(.full) #pvh{gap:6px;padding:6px 8px}.pv:not(.full) #pvh button,.pv:not(.full) #pvh a{min-height:32px;padding:0 8px;letter-spacing:.05em}
+html.drv.tab:not(.pt) #center #core,html.drv.tab:not(.pt) #center #now{display:none}
+html.drv.tab:not(.pt) #app #center #stage{height:auto!important;flex:1 1 auto!important;min-height:0!important}
 /* video: widescreen 16:9 player, rounded, centered, filling the stage (cinema mode) */
 #pvc.vid{align-items:center;justify-content:center;padding:clamp(10px,3vw,32px);background:radial-gradient(ellipse at 50% 40%,rgba(18,44,70,.55),#01050c 70%)}
 .vplay{width:100%;max-width:min(100%,calc((100vh - 150px)*16/9));max-width:min(100%,calc((100dvh - 150px)*16/9));aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;
@@ -939,15 +949,15 @@ function earthRect(){const r=pvc.getBoundingClientRect();return{x:Math.round(r.l
 function earthSync(){if(earthOn)nat(Object.assign({a:'earth_rect'},earthRect()))}
 function earthOff(){if(earthOn){earthOn=false;nat({a:'earth_close'})}}
 if(window.ResizeObserver)new ResizeObserver(earthSync).observe(pvc);addEventListener('resize',earthSync);
-function pvClose(){earthOff();const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
+function pvClose(){earthOff();document.documentElement.classList.remove('drv');const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
 /* this device's own position (the phone or iPad in your hand, not the Mac running the server) */
-function devicePos(){return new Promise(ok=>{if(lastPos&&Date.now()-lastPos.t<180000)return ok([lastPos.lat,lastPos.lon]);
-  if(!navigator.geolocation)return ok(null);navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude,t:Date.now()};ok([lastPos.lat,lastPos.lon])},()=>ok(null),{timeout:8000,maximumAge:60000})})}
+async function devicePos(){if(lastPos&&Date.now()-lastPos.t<(lastPos.approx?3600000:120000))return[lastPos.lat,lastPos.lon];
+  const c=await bestFix(8000,100);if(c){setFix(c);return[c.lat,c.lon]}return null}
 async function pvOpen(ev){
   if(ev.here&&ev.dest){const pos=await devicePos();   /* directions from where THIS device is */
     if(pos)ev=Object.assign({},ev,{url:'https://www.google.com/maps?saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&daddr='+encodeURIComponent(ev.dest)+'&dirflg='+(/^[dwrb]$/.test(ev.flag)?ev.flag:'d')+(ev.sat?'&t=k':'')+'&output=embed'});
     else ev=Object.assign({},ev,{title:ev.title+' (location is off on this device, showing the destination)'})}
-  earthOff();driveMap.on=!!ev.live;pvc.dataset.live=ev.live?'1':'';pvFull(ev.kind==='video'||!!ev.live||innerWidth<700);pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=ev.kind==='video'||!!ev.live;const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
+  earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(ev.kind==='video'||innerWidth<700);pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=ev.kind==='video';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
   if(k==='image'){const i=document.createElement('img');i.alt=ev.title||'';i.src=ev.url;pvc.append(i)}
   else if(k==='html'||k==='pdf'){const f=document.createElement('iframe');f.title=ev.title||'Preview';f.referrerPolicy='no-referrer';
     f.setAttribute('sandbox','');f.src=ev.url;pvc.append(f)}
@@ -962,20 +972,31 @@ async function pvOpen(ev){
         inp.type='search';inp.maxLength=120;inp.placeholder=ev.live?'New destination…':'Where to? Type a destination';inp.setAttribute('aria-label','Destination');inp.autocomplete='off';inp.enterKeyHint='go';inp.value=ev.dest||'';
         [['d','Drive'],['w','Walk'],['r','Transit'],['b','Bike']].forEach(([v,t])=>{const o2=document.createElement('option');o2.value=v;o2.textContent=t;md.append(o2)});md.setAttribute('aria-label','Travel mode');go.type='submit';
         const stt=el('div','pvst');stt.id='pvst';stt.setAttribute('aria-live','polite');
-        bar.onsubmit=async e=>{e.preventDefault();const dest=inp.value.trim().slice(0,120);if(!dest)return;inp.blur();
+        const sug=el('div','pvsug');let pick=null,tmr=0;
+        const choose=(pl,go2)=>{const parts=String(pl.name).split(', ');pick={label:parts[0]+(parts[1]?', '+parts[1]:''),lat:pl.lat,lon:pl.lon};inp.value=pick.label;sug.replaceChildren();if(go2)bar.requestSubmit();else inp.focus()};
+        const recents=()=>{sug.replaceChildren();if(ev.live||inp.value.trim())return;const rc=(tripData&&tripData.recents||[]).slice(0,4);if(!rc.length)return;
+          sug.append(el('div','pvrh','Recent'));rc.forEach(g=>{const b2=el('button','pvsg');b2.type='button';b2.append(el('b','',g.title),el('small','',(g.count>1?g.count+'x \u00b7 ':'')+'tap to drive there'));b2.onclick=()=>choose({name:g.title,lat:g.lat,lon:g.lon},true);sug.append(b2)})};
+        inp.oninput=()=>{pick=null;clearTimeout(tmr);const v=inp.value.trim();if(v.length<3){recents();return}
+          tmr=setTimeout(async()=>{try{const b0=lastPos?'&lat='+lastPos.lat.toFixed(3)+'&lon='+lastPos.lon.toFixed(3):'';const r=await fetch('/api/places?q='+encodeURIComponent(v)+b0).then(x=>x.json());
+            if(inp.value.trim()!==v)return;sug.replaceChildren();(r.places||[]).forEach(pl=>{const parts=String(pl.name).split(', '),b2=el('button','pvsg');b2.type='button';b2.append(el('b','',parts[0]),el('small','',parts.slice(1,4).join(', ')));b2.onclick=()=>choose(pl,false);sug.append(b2)})}catch(e){}},650)};
+        inp.onfocus=()=>{if(!inp.value.trim())recents()};
+        bar.onsubmit=async e=>{e.preventDefault();const dest=inp.value.trim().slice(0,120);if(!dest)return;inp.blur();sug.replaceChildren();const useP=pick&&inp.value.trim()===pick.label,q=useP?pick.lat.toFixed(5)+','+pick.lon.toFixed(5):dest;
           go.disabled=true;go.textContent='…';stt.textContent='Finding your location…';
           try{
+            const gRoute=async fl=>{const pos=await devicePos(),tm={d:'driving',w:'walking',r:'transit',b:'bicycling'}[fl];   /* Google's own search and route */
+              f.src='https://www.google.com/maps?'+(pos?'saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&':'')+(pos?'daddr=':'q=')+encodeURIComponent(q)+(pos?'&dirflg='+fl:'')+(/[?&]t=k(&|$)/.test(f.src)?'&t=k':'')+'&output=embed';
+              $('#pvt').textContent=(pos?'Directions to ':'Map: ')+dest;
+              const oo=$('#pvo');oo.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode='+tm;oo.textContent='Maps';oo.hidden=false;
+              const ee=$('#pve');ee.href='https://earth.google.com/web/search/'+encodeURIComponent(dest);ee.textContent='Earth';ee.hidden=false;return pos};
             if(ev.live||md.value==='d'){   /* Drive = a real trip: turn-by-turn on the Go tab, this map follows you */
-              await getRoute(dest);
+              await getRoute(q,useP?{label:pick.label}:null);
               if(rt){await showDriveMap();return}
+              if(lastFail&&lastFail.notfound){   /* Jhacvis's own finder does not know this place: Google does */
+                const pos=await gRoute('d');stt.textContent='Jhacvis\'s own route finder does not know that place, so this is Google\'s route'+(pos?'':' (location is off, so it shows the place only)')+'. Tap Maps to navigate in the Google Maps app.';return}
               stt.textContent=(($('#dres')||{}).textContent||'Could not start the route.').slice(0,200);return}
-            const pos=await devicePos(),fl=md.value,tm={w:'walking',r:'transit',b:'bicycling'}[fl];   /* walk, transit, bike: directions on the map */
-            f.src='https://www.google.com/maps?'+(pos?'saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&':'')+(pos?'daddr=':'q=')+encodeURIComponent(dest)+(pos?'&dirflg='+fl:'')+(/[?&]t=k(&|$)/.test(f.src)?'&t=k':'')+'&output=embed';
-            $('#pvt').textContent=(pos?'Directions to ':'Map: ')+dest;stt.textContent=pos?'':'Location is off on this device, so this shows the destination only.';
-            const oo=$('#pvo');oo.href='https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode='+tm;oo.textContent='Maps';oo.hidden=false;
-            const ee=$('#pve');ee.href='https://earth.google.com/web/search/'+encodeURIComponent(dest);ee.textContent='Earth';ee.hidden=false;
+            const pos=await gRoute(md.value);stt.textContent=pos?'':'Location is off on this device, so this shows the destination only.';
           }finally{go.disabled=false;go.textContent='Go'}};
-        if(ev.live)md.hidden=true;bar.append(inp,md,go);pvc.append(bar,stt);if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>inp.focus(),400)}
+        if(ev.live)md.hidden=true;bar.append(inp,md,go);pvc.append(bar,sug,stt);recents();if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>inp.focus(),400)}
       pvc.append(f);
       if(!/[?&]t=k(&|$)/.test(ev.url||'')){const d=$('#pvd'),on=()=>{try{return localStorage.getItem('jhacvis_mapdark')!=='0'}catch(e){return true}};   /* dark by default, remembered */
         f.classList.toggle('mapdark',on());d.hidden=false;d.textContent=on()?'Light':'Dark';d.onclick=()=>{try{localStorage.setItem('jhacvis_mapdark',on()?'0':'1')}catch(e){}f.classList.toggle('mapdark',on());d.textContent=on()?'Light':'Dark'}}
@@ -1079,7 +1100,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='preview'){if(ev.here&&!mine)return;pvOpen(ev)}   /* a map "from where I am" belongs to the device that asked */else if(ev.type==='preview_close'){pvClose()}
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
-    else if(ev.type==='directions'){if(!mine)return;$('#wzq').value=ev.to;getRoute(ev.to);const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
+    else if(ev.type==='directions'){if(!mine)return;$('#wzq').value=ev.to;(async()=>{await getRoute(ev.to);if(!rt&&lastFail&&lastFail.notfound)googleFallback(ev.to)})();const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
     else if(ev.type==='listening'){listening=ev.on;if(!ev.on)caption('')}
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
@@ -1148,10 +1169,19 @@ async function loadWeather(){if(window.__DEMO||!lastPos)return;
     const sw=$('#swx');sw.hidden=false;sw.textContent=r.icon+' '+r.temp+'\u00b0'+r.unit+' '+r.words+(placeName?' \u00b7 '+placeName.split(',')[0]:'');
     $('#wxs').textContent=r.words+(r.high!=null?' \u00b7 H '+r.high+'\u00b0 L '+r.low+'\u00b0':'');w.title=r.words+(placeName?' in '+placeName:'')}catch(e){}}
 setInterval(loadWeather,1200000);
+/* A position is only as good as its accuracy: wait for a real GPS reading (not the first coarse one), remember how accurate it is,
+   and never start a trip from a guess without saying so. */
+let lastGeoErr=null;
+function bestFix(ms=9000,target=80){return new Promise(ok=>{if(!navigator.geolocation)return ok(null);let best=null,id=null,done=false;
+  const fin=()=>{if(done)return;done=true;try{navigator.geolocation.clearWatch(id)}catch(e){}ok(best)};const to=setTimeout(fin,ms);
+  id=navigator.geolocation.watchPosition(p=>{const c={lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||9999),t:Date.now()};if(!best||c.acc<best.acc)best=c;if(c.acc<=target){clearTimeout(to);fin()}},
+    e=>{lastGeoErr=e;if(!best){clearTimeout(to);fin()}},{enableHighAccuracy:true,maximumAge:0,timeout:ms})})}
+const posQuality=c=>!c?'none':(c.approx||c.acc>1000)?'approx':c.acc>150?'fair':'good';
+const accText=c=>!c?'':c.approx?'approximate, from the internet connection (can be several km off)':c.acc>1000?'rough position, \u00b1'+(c.acc/1000).toFixed(1)+' km':'GPS \u00b1'+c.acc+' m';
+function setFix(c){lastPos=c;post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:c.lat,lon:c.lon,acc:c.acc||5000}).then(r=>{if(r&&r.ok){placeName=r.place||'';showPlace();loadWeather()}}).catch(()=>{})}
 function locPing(){if(window.__DEMO||!navigator.geolocation)return;
-  navigator.geolocation.getCurrentPosition(p=>{lastPos={lat:p.coords.latitude,lon:p.coords.longitude,t:Date.now()};
-    post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:lastPos.lat,lon:lastPos.lon,acc:p.coords.accuracy}).then(r=>{if(r.ok){placeName=r.place||'';showPlace();loadWeather()}}).catch(()=>{})},
-    ()=>{},{enableHighAccuracy:false,timeout:15000,maximumAge:120000})}
+  navigator.geolocation.getCurrentPosition(p=>setFix({lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||9999),t:Date.now()}),
+    e=>{lastGeoErr=e},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
 function showPlace(){const s=$('#navsm');if(s&&!rt)s.textContent=placeName?'\u{1F4CD} '+placeName.split(',').slice(0,2).join(','):'turn by turn'}
 setInterval(locPing,240000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)locPing()});
 
@@ -1510,7 +1540,9 @@ function turnIcon(t){t=(t||'').toLowerCase();const d=document.createElement('div
   if(/u-turn|around/.test(t))deg=180;else if(side)deg=side*(/sharp/.test(t)?135:/slight|keep/.test(t)?45:90);sv.style.transform='rotate('+deg+'deg)';return d}
 function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
 function navShow(on){$('#wzchips').style.display=on?'none':'flex';if(on)$('#navsm').textContent='driving';else showPlace()}
-let routeArgs=null;
+let routeArgs=null,lastFail=null,rtFrom=false;
+function googleFallback(dest){const e=encodeURIComponent(dest);   /* Jhacvis's own finder does not know the place: show Google's search for it */
+  return pvOpen({kind:'map',here:true,dest,flag:'d',url:'https://www.google.com/maps?q='+e+'&output=embed',href:'https://www.google.com/maps/dir/?api=1&destination='+e+'&travelmode=driving',earth:'https://earth.google.com/web/search/'+e,title:'Google Maps: '+dest})}
 async function locState(){try{if(navigator.permissions&&navigator.permissions.query)return(await navigator.permissions.query({name:'geolocation'})).state}catch(e){}return'unknown'}
 function locHelp(st){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(st==='denied')return ios?'Location is blocked for this page. On this iPhone/iPad: Settings > Privacy & Security > Location Services > your browser (Safari or Chrome) > While Using the App. For Safari also: Settings > Safari > Location > Ask or Allow. Then reload this page.'
@@ -1518,8 +1550,19 @@ function locHelp(st){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.tes
   return'Jhacvis needs this device\'s location to start from where you are. Tap Allow location and choose Allow When Using the App. You can also type a start point, or use an approximate location.'}
 async function approxPos(){   /* city-level position from this device's own internet connection; used only when you choose it */
   try{const j=await fetch('https://ipwho.is/?fields=success,latitude,longitude').then(r=>r.json());
-    if(j&&j.success&&j.latitude!=null){lastPos={lat:+j.latitude,lon:+j.longitude,t:Date.now(),approx:true};
-      post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:lastPos.lat,lon:lastPos.lon,acc:5000}).then(r=>{if(r&&r.ok){placeName=r.place||'';showPlace()}}).catch(()=>{});return true}}catch(e){}return false}
+    if(j&&j.success&&j.latitude!=null){setFix({lat:+j.latitude,lon:+j.longitude,t:Date.now(),approx:true,acc:5000,confirmed:true});return true}}   /* chosen on purpose, so it is not asked about again */catch(e){}return false}
+async function otherDevices(){try{const r=await fetch('/api/location/others?cid='+encodeURIComponent(CID)).then(x=>x.json());return r.devices||[]}catch(e){return[]}}
+async function coarseCard(c){const D=$('#dres');D.replaceChildren();const w=el('div','wzadr locc');w.setAttribute('role','alert');
+  w.append(el('div','smsg','Your position here is only approximate ('+accText(c)+'). A trip started from the wrong place gives the wrong route and wrong turns.'));
+  const row=el('div','srow');const retry=()=>{if(routeArgs)getRoute(routeArgs[0],routeArgs[1])};
+  (await otherDevices()).forEach(d=>{const b=el('button','btn main','Use '+d.dev+'\u2019s GPS (\u00b1'+d.acc+' m, '+d.age+' s ago)');b.type='button';
+    b.onclick=()=>{setFix({lat:d.lat,lon:d.lon,acc:d.acc,t:Date.now(),confirmed:true});retry()};row.append(b)});
+  const g=el('button','btn','Try GPS again');g.type='button';g.onclick=async()=>{g.disabled=true;g.textContent='Looking…';lastPos=null;const f=await bestFix(10000,80);if(f&&f.acc<=1000){setFix(f);retry()}else{g.disabled=false;g.textContent=f?'Still rough: ±'+f.acc+' m':'No GPS reading'}};row.append(g);
+  const any=el('button','btn','Start anyway');any.type='button';any.onclick=()=>{c.confirmed=true;retry()};row.append(any);w.append(row);
+  const f=document.createElement('input');f.maxLength=120;f.placeholder='Or type your exact start (place or address)';f.setAttribute('aria-label','Starting point');
+  const go=el('button','btn','Change start');go.type='button';const doIt=()=>{const v=f.value.trim().slice(0,120);if(!v)return;$('#wzfrom').value=v;retry()};go.onclick=doIt;f.onkeydown=e=>{if(e.key==='Enter')doIt()};
+  const r2=el('div','srow');r2.append(f,go);w.append(r2);
+  w.append(el('div','mute','A Mac without Wi-Fi cannot find itself accurately. Your iPhone or iPad has real GPS: open Jhacvis on it once, then use the first button here.'));D.append(w)}
 async function locCard(err){const st=await locState(),D=$('#dres');D.replaceChildren();const w=el('div','wzadr locc');w.setAttribute('role','alert');
   const stuck=st==='granted'||(err&&(err.code===2||err.code===3));   /* allowed, but the device still cannot work out where it is */
   w.append(el('div','mute',stuck?'Location is allowed, but this device could not work out where it is'+(err&&err.code===3?' in time':'')+'. That happens on a Mac with no GPS when Wi-Fi positioning is unavailable, or indoors. Use an approximate location, or type a start point.':locHelp(st)));const retry=()=>{if(routeArgs)getRoute(routeArgs[0],routeArgs[1])};
@@ -1535,11 +1578,17 @@ async function getRoute(to,opt){
   to=(to||'').trim().slice(0,120);const k=to.toLowerCase();if((k==='home'||k==='work')&&!(opt&&opt.nearby)){const a=savedPlace(k);if(!a){askAddr(k);return}to=a}
   if(!to)return;routeArgs=[to,opt];stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
   const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
+  if(opt&&opt.label)qs.set('label',String(opt.label).slice(0,120));
   if(from)qs.set('from',from);
-  else{try{let la,lo;if(lastPos&&Date.now()-lastPos.t<(lastPos.approx?3600000:180000)){la=lastPos.lat;lo=lastPos.lon}else{const p=await new Promise((ok,no)=>navigator.geolocation?navigator.geolocation.getCurrentPosition(ok,no,{timeout:12000,maximumAge:60000}):no());la=p.coords.latitude;lo=p.coords.longitude}qs.set('lat',la.toFixed(5));qs.set('lon',lo.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
-    catch(e){locCard(e);return}}
+  else{const L=lastPos,age=L?Date.now()-L.t:0;   /* reuse a position only while it is trustworthy: an accurate one for 1 min, one you confirmed for 10, an approximate one for an hour */
+    let c=L&&((L.approx&&age<3600000)||(L.confirmed&&age<600000)||(L.acc<=150&&age<60000))?L:null;
+    if(!c){dMsg('Getting a precise GPS position…');c=await bestFix(9000,80);if(c)setFix(c)}
+    if(!c){locCard(lastGeoErr);return}
+    if(posQuality(c)==='approx'&&!c.confirmed){coarseCard(c);return}   /* a guessed start gives a wrong route: ask first */
+    qs.set('lat',c.lat.toFixed(5));qs.set('lon',c.lon.toFixed(5));if(opt&&opt.nearby)qs.set('nearby','1')}
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
-  if(!r.ok){dMsg(r.error||'No route found.','smsg');return}
+  if(!r.ok){lastFail={notfound:!!r.notfound,dest:to};dMsg(r.error||'No route found.','smsg');return}
+  lastFail=null;rtFrom=!!from;
   rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();loadTrips();
   if(!from)guideStart();                                   /* only when following your position: a typed start point is just a preview */
   if(!from&&innerWidth>=700)showDriveMap()}   /* wide screens (Mac, iPad): the map opens on the Jhacvis screen; phones use the Map button */
@@ -1552,7 +1601,7 @@ function renderRoute(){const D=$('#dres');D.replaceChildren();if(!rt)return;
   const tx=el('div');const dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m);
   tx.append(el('div','ndist',i>=n-1&&dist<30?'Arrived':kmFmt(dist)),el('div','nwhat',st.text));if(i>=n-1&&dist<30&&rt.trip&&!rt.arr){rt.arr=1;tripAct({action:'mark',id:rt.trip,status:'arrived'})}card.append(tx);box.append(card);
   if(nx)box.append((()=>{const t=el('div','nthen');t.append(document.createTextNode('Then '),el('b','',nx.text));return t})());
-  if(lastPos&&lastPos.approx)box.append(el('div','mute','Starting point is approximate (from your internet connection).'));
+  if(lastPos&&!rtFrom){const q=posQuality(lastPos),n=el('div',q==='good'?'mute':'smsg','Starting from '+(placeName?placeName.split(',').slice(0,2).join(','):'your position')+' \u00b7 '+accText(lastPos)+(q==='approx'?'. If this is not where you are, End and use Change start.':''));box.append(n)}
   const rem=remain(),ft=el('div','nfoot'),eta=el('div','eta');eta.append(el('b','',minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))),document.createTextNode(' · '+kmFmt(rem)+' left'));
   const end=el('button','btn','End');end.type='button';end.onclick=endNav;const wz2=el('a','wzgo sm','Maps');wz2.href=rt.maps||'https://www.google.com/maps';wz2.target='_blank';wz2.rel='noopener';wz2.setAttribute('aria-label','Open this route in the Google Maps app');wz2.onclick=()=>{if(rt&&rt.trip)tripAct({action:'mark',id:rt.trip,status:'maps'})};
   const mp=el('button','btn',driveMap.on?'Hide map':'Map');mp.type='button';mp.setAttribute('aria-label','Show the driving map on the Jhacvis screen');mp.onclick=()=>{if(driveMap.on){pvClose()}else showDriveMap()};ft.append(eta,mp,guideBtn(),wz2,end);box.append(ft);

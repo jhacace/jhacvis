@@ -491,7 +491,7 @@ class Hub:
                     self.hush()
                 self.emit({"type": "assistant", "text": "Okay, quiet.", "via": "local"})
                 return
-            if cmd["kind"] == "directions":  # the page shows the route (it knows where you are)
+            if cmd["kind"] in ("directions", "drive"):  # the page searches the place and starts the route (it knows where you are)
                 self.emit({"type": "directions", "to": cmd["value"][:120]})
             reply = await asyncio.to_thread(quick.run, cmd)
             policy.audit("quick_" + cmd["kind"], "DRAFT", "user-command", {"action": cmd.get("action", "")},
@@ -900,7 +900,7 @@ def _route_call(to: str, frm, from_text: str | None, nearby: bool = False) -> di
     try:
         d = routing.directions(to, frm, from_text, nearby)
     except routing.RouteError as e:
-        return {"ok": False, "error": str(e)}
+        return {"ok": False, "error": str(e), "notfound": isinstance(e, routing.PlaceNotFound)}
     dest = d["destination"]
     ll = f"{dest['lat']:.6f},{dest['lon']:.6f}"
     d["maps"] = f"https://www.google.com/maps/dir/?api=1&destination={ll.replace(',', '%2C')}&travelmode=driving"   # opens the Google Maps app, live traffic
@@ -926,7 +926,10 @@ async def route_endpoint(request):
     except (KeyError, ValueError):
         pass
     nearby = q.get("nearby") == "1" and frm is not None
+    label = q.get("label", "").strip()[:120]            # a friendly name for a destination the page already picked (coordinates)
     res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None, nearby)
+    if res["ok"] and label:
+        res["destination"]["name"] = label
     if res["ok"]:                                      # recorded here only (the page's request), never by the agent's tool or tests
         try:
             res["trip"] = await asyncio.to_thread(trips.record, to, res["destination"], res.get("distance_m", 0),
@@ -935,6 +938,25 @@ async def route_endpoint(request):
             pass                                       # history is a nicety: a disk problem must never block directions
     policy.audit("directions", "READ", "user-click" if res["ok"] else "failed", {}, "web-remote" if request.state.ident["remote"] else "web")
     return JSONResponse(res, status_code=200 if res["ok"] else 400)
+
+
+async def places_endpoint(request):
+    """Suggestions while typing a destination: up to 5 candidate places, leaning toward the asking device's area."""
+    if (err := _guard(request, admin=True)):
+        return err
+    q = request.query_params
+    bias = None
+    try:
+        bias = (float(q["lat"]), float(q["lon"]))
+        if not (-90 <= bias[0] <= 90 and -180 <= bias[1] <= 180):
+            bias = None
+    except (KeyError, ValueError):
+        pass
+    try:
+        found = await asyncio.to_thread(routing.search_places, q.get("q", "").strip()[:120], 5, bias)
+    except routing.RouteError:
+        found = []
+    return JSONResponse({"places": found})
 
 
 async def trips_get(request):
@@ -992,10 +1014,24 @@ async def location_endpoint(request):
         except Exception:  # noqa: BLE001 - the coordinates are still useful without a name
             place = place or ""
     tz = str(b.get("tz") or "")[:60]
-    _LOC[key] = {"lat": lat, "lon": lon, "acc": acc, "place": place, "t": time.time(), "tz": tz}
+    _LOC[key] = {"lat": lat, "lon": lon, "acc": acc, "place": place, "t": time.time(), "tz": tz,
+                 "dev": _ua_summary(request.headers.get("user-agent", "")).split(" · ")[0] if request.state.ident["remote"] else "this Mac"}
     while len(_LOC) > 20:
         _LOC.pop(next(iter(_LOC)))
     return JSONResponse({"ok": True, "place": place})
+
+
+async def location_others(request):
+    """Fresh, accurate positions reported by the user's OTHER devices (a phone's GPS, for a Mac that cannot find itself).
+    Only offered to the page, which asks the user before using one. Admin only; in memory only."""
+    if (err := _guard(request, admin=True)):
+        return err
+    me = str(request.query_params.get("cid") or "")[:24] if request.state.ident["remote"] else "mac"
+    now = time.time()
+    out = [{"key": k, "dev": v.get("dev") or "another device", "lat": v["lat"], "lon": v["lon"], "acc": v["acc"],
+            "age": int(now - v["t"]), "place": v.get("place", "")}
+           for k, v in _LOC.items() if k != me and now - v["t"] < 300 and 0 < v["acc"] <= 300]
+    return JSONResponse({"devices": out})
 
 
 def location_context(cid: str | None, remote: bool) -> str:
@@ -1431,7 +1467,7 @@ app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),
