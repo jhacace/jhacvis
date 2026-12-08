@@ -246,6 +246,20 @@ class ProactiveTests(unittest.TestCase):
         self.assertFalse(ok("yesterday"))            # not a timestamp
         self.assertFalse(ok(""))
 
+    def test_meeting_alerts_10_and_1_minute(self):
+        import proactive
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 8, 20, 0).astimezone()
+        ev = lambda mins: {"id": "a", "title": "Sync", "start": (now + timedelta(minutes=mins)).isoformat()}
+        due = lambda mins, done=(): [(k.rsplit("|", 1)[1], w) for k, _, _, w in proactive.meeting_alerts_due([ev(mins)], set(done), now.timestamp())]
+        self.assertEqual(due(10), [("10", "10 minutes")])
+        self.assertEqual(due(11), [])                       # too early
+        self.assertEqual(due(7), [("10", "7 minutes")])     # added late: says the real time left, once
+        self.assertEqual(due(1), [("1", "1 minute")])       # skips the 10-minute alert when only 1 minute is left
+        self.assertEqual(due(-2), [])                       # already started
+        key10 = f"a|{(now + timedelta(minutes=5)).timestamp():.0f}|10"
+        self.assertEqual(due(5, [key10]), [])               # the 10-minute alert is never repeated
+
 
 
 class WebUITests(unittest.TestCase):

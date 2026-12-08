@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.jhacvis.meetalert</string>
+  <key>ProgramArguments</key><array>
+    <string>__JHACVIS_HOME__/.venv/bin/python</string>
+    <string>__JHACVIS_HOME__/proactive.py</string>
+    <string>meetalert</string>
+    <string>--speak</string>
+  </array>
+  <key>WorkingDirectory</key><string>__JHACVIS_HOME__</string>
+  <key>StartInterval</key><integer>60</integer>
+  <key>StandardOutPath</key><string>__JHACVIS_HOME__/logs/meetalert.log</string>
+  <key>StandardErrorPath</key><string>__JHACVIS_HOME__/logs/meetalert.err</string>
+</dict></plist>

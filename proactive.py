@@ -6,6 +6,7 @@
   proactive.py prep    -> meetings starting in ~10-40 min: notify with a prep note (deduped)
   proactive.py wrap    -> end-of-day wrap-up: what's open, what carries to tomorrow
   proactive.py meetings -> today's + tomorrow's calendar into state/meetings.json for the Meetings panel
+  proactive.py meetalert -> alert 10 and 1 minute before each meeting (reads meetings.json; no model, no tokens)
 
 No human is present to approve actions, so anything that isn't clearly read-only is denied.
 """
@@ -397,10 +398,67 @@ async def meetings() -> None:
     print(f"meetings: {len(items)} events")
 
 
-JOBS = {"brief": brief, "watch": watch, "prep": prep, "wrap": wrap, "slack": slack, "meetings": meetings}
+MEET_ALERTED = HOME / "state" / "meet_alerted.json"
+MEET_STEPS = ((10, "10 minutes"), (1, "1 minute"))  # (minutes before start, how it is said)
+
+
+def meeting_alerts_due(items: list, done: set[str], now: float) -> list[tuple[str, str, int, str]]:
+    """Which (key, title, step, words) alerts to send now. Pure: no I/O. For each event at most ONE alert per run: the
+    nearest step that is due and not yet sent (so a late-added meeting says '7 minutes' once, not both). Alerts for a
+    step are due while the meeting is within that many minutes of starting and has not started more than 30 s ago."""
+    from datetime import datetime as _dt
+    out = []
+    for e in items:
+        try:
+            start = _dt.fromisoformat(str(e.get("start", ""))).timestamp()
+        except ValueError:
+            continue
+        mins = (start - now) / 60
+        if mins < -0.5:
+            continue
+        due = [(m, w) for m, w in MEET_STEPS if mins <= m + 0.2 and f"{e.get('id')}|{start:.0f}|{m}" not in done]
+        if due:
+            m, w = min(due, key=lambda x: x[0])   # the nearest step: skip the 10-minute one when only 1 minute is left
+            left = max(1, round(mins))   # say the real time left (a meeting added at 7 minutes says "7 minutes")
+            if m == 10:
+                w = "1 minute" if left == 1 else f"{left} minutes"
+            out.append((f"{e.get('id')}|{start:.0f}|{m}", str(e.get("title", "Meeting")), m, w))
+    return out
+
+
+async def meetalert() -> None:
+    """Notify (and speak with --speak) 10 and 1 minute before each meeting. Reads the calendar snapshot the `meetings`
+    job writes, so it costs no tokens. Silent in quiet hours; each alert is sent once."""
+    import time as _t
+    if in_quiet_hours():
+        return
+    try:
+        items = json.loads(MEETINGS_FILE.read_text()).get("items", [])
+    except (OSError, ValueError):
+        return
+    try:
+        done = set(json.loads(MEET_ALERTED.read_text()))
+    except (OSError, ValueError):
+        done = set()
+    now = _t.time()
+    due = meeting_alerts_due(items, done, now)
+    for key, title, m, words in due:
+        # sending the 1-minute alert also settles the 10-minute one, and vice versa for the same meeting
+        base = key.rsplit("|", 1)[0]
+        done.update(f"{base}|{x}" for x, _ in MEET_STEPS if x >= m)
+        notify(f"Meeting in {words}", title)
+        if SPEAK:
+            speak(f"{title} starts in {words}.")
+    if due:
+        MEET_ALERTED.parent.mkdir(exist_ok=True)
+        MEET_ALERTED.write_text(json.dumps(sorted(done)[-300:]))
+        print(f"meetalert: {len(due)} alert(s)")
+
+
+JOBS = {"brief": brief, "watch": watch, "prep": prep, "wrap": wrap, "slack": slack, "meetings": meetings, "meetalert": meetalert}
 
 if __name__ == "__main__":
     job = next((a for a in sys.argv[1:] if not a.startswith("--")), "")
     if job not in JOBS:
-        sys.exit("usage: proactive.py brief|watch|prep|wrap|slack|meetings [--speak]")
+        sys.exit("usage: proactive.py brief|watch|prep|wrap|slack|meetings|meetalert [--speak]")
     asyncio.run(JOBS[job]())
