@@ -246,6 +246,18 @@ EXTRA_PROMPT = ("\n\nInterface: you are in a local web chat. Normal chat replies
                 "few bullets). Approvals appear as cards the user clicks.\n")
 
 
+_PLAYISH = re.compile(r"\b(play|put on|watch|listen|song|music|video|youtube|clip|mv)\b", re.I)
+
+
+def _media_hint(text: str, remote: bool) -> str:
+    """On an iPhone/iPad Spotify cannot play inside the page, so songs and videos go to the Jhacvis window as YouTube."""
+    if not (remote and _PLAYISH.search(text)):
+        return ""
+    return ("[This request comes from an iPhone or iPad. To play a song or video, find it on YouTube with WebSearch and call "
+            "show_preview with the youtube.com/watch?v= link so it plays inside the Jhacvis window. Do not use Spotify for this "
+            "device and do not open another app.]\n")
+
+
 CHAT_LOG = STATE_DIR / "chat_log.jsonl"   # what was said, for the nightly "what did I learn" pass (proactive.py reflect)
 
 
@@ -300,7 +312,7 @@ class Hub:
         tier = policy.classify(tool_name)
         self.emit({"type": "tool", "name": policy.short(tool_name).replace("_", " "), "tier": tier,
                    "t": time.strftime("%H:%M:%S")})
-        if tier in ("READ", "INTERNAL"):
+        if tier in ("READ", "INTERNAL", "DRAFT"):   # DRAFT = media control, drafts, labels: auto-approved. Sending, deleting, typing and shell still ask.
             policy.audit(tool_name, tier, "auto-allow", tool_input, "web")
             return jhacvis.PermissionResultAllow()
         if policy.safe_tool(tool_name, tool_input):
@@ -420,7 +432,7 @@ class Hub:
                         self.deep = want
                     except Exception:  # noqa: BLE001 - keep going on the current model
                         pass
-                await client.query(first + location_context(self.cid, self.origin == "remote") + text)
+                await client.query(first + _media_hint(text, self.origin == "remote") + location_context(self.cid, self.origin == "remote") + text)
                 async for msg in client.receive_response():
                     if isinstance(msg, jhacvis.StreamEvent):
                         ev = msg.event or {}
@@ -561,6 +573,8 @@ class Hub:
         if "voice" in sys.modules and quick.route(bare, False) != {"kind": "hush"}:
             sys.modules["voice"].unhush()  # a new request: speech is allowed again
         cmd = quick.route(bare, spotify.status()["connected"])
+        if cmd and cmd["kind"] == "spotify_search_play" and origin == "remote":
+            cmd = None   # a phone/iPad cannot play Spotify inside the page: Claude finds a video and plays it in the Jhacvis window
         if cmd:
             self.emit({"type": "user", "text": text})
             self.emit({"type": "busy"})

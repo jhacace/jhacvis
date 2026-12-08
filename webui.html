@@ -244,6 +244,7 @@ html.drv.tab:not(.pt) #app #center #stage{height:auto!important;flex:1 1 auto!im
 .vplay iframe{display:block;width:100%;height:100%;border:0}
 
 /* ---- preview: the stage shows anything Jhacvis wants to show, then returns to the orb ---- */
+#pvh [hidden]{display:none!important}
 #pv{position:absolute;inset:0;z-index:5;display:flex;flex-direction:column;background:rgba(1,6,16,.96)}#pv[hidden]{display:none}
 #pv.full{position:fixed;inset:0;z-index:60;background:#01050c}
 #stage.pv #cs,#stage.pv #title{display:none}
@@ -1118,7 +1119,7 @@ async function pvOpen(ev){
   if(ev.here&&ev.dest){const pos=await devicePos();   /* directions from where THIS device is */
     if(pos)ev=Object.assign({},ev,{url:'https://www.google.com/maps?saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&daddr='+encodeURIComponent(ev.dest)+'&dirflg='+(/^[dwrb]$/.test(ev.flag)?ev.flag:'d')+(ev.sat?'&t=k':'')+'&output=embed'});
     else ev=Object.assign({},ev,{title:ev.title+' (location is off on this device, showing the destination)'})}
-  earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(ev.kind==='video'||innerWidth<700);pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=ev.kind==='video';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
+  earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(ev.kind!=='video'&&innerWidth<700);if(ev.kind==='video'&&typeof pg==='function'&&$('#app').dataset.p!=='home')pg('home');   /* video plays inside the Jhacvis window, never full screen */pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=ev.kind==='video';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
   if(k==='image'){const i=document.createElement('img');i.alt=ev.title||'';i.src=ev.url;pvc.append(i)}
   else if(k==='html'||k==='pdf'){const f=document.createElement('iframe');f.title=ev.title||'Preview';f.referrerPolicy='no-referrer';
     f.setAttribute('sandbox','');f.src=ev.url;pvc.append(f)}
@@ -1164,8 +1165,8 @@ async function pvOpen(ev){
       if(/^https:\/\/www\.google\.com\/maps\//.test(ev.href||'')){o.href=ev.href;o.textContent='Maps';o.setAttribute('aria-label','Open this in Google Maps');o.hidden=false}
       if(/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')){const e=$('#pve');e.href=ev.earth;e.textContent=k==='earth'?'Open Earth':'Earth';e.hidden=false}}}
   else if(k==='video'){if(!/^[A-Za-z0-9_-]{11}$/.test(ev.video||'')){pvc.append(el('div','pvt','Not a valid video.'))}
-    else{pvc.className='vid';const w=el('div','vplay'),f=document.createElement('iframe');f.title=ev.title||'Video';f.src='https://www.youtube-nocookie.com/embed/'+ev.video+'?rel=0&modestbranding=1&playsinline=1';
-      f.allow='fullscreen; picture-in-picture; encrypted-media';f.allowFullscreen=true;f.referrerPolicy='strict-origin-when-cross-origin';
+    else{pvc.className='vid';const w=el('div','vplay'),f=document.createElement('iframe');f.title=ev.title||'Video';f.src='https://www.youtube-nocookie.com/embed/'+ev.video+'?rel=0&modestbranding=1&playsinline=1&fs=0&autoplay=1';
+      f.allow='autoplay; encrypted-media';f.allowFullscreen=false;f.referrerPolicy='strict-origin-when-cross-origin';
       f.setAttribute('sandbox','allow-scripts allow-same-origin allow-presentation');w.append(f);pvc.append(w)}}
   else if(k==='link'){const d=el('div','pvq'),a=el('a','btn go','Open in browser');a.href=ev.href;a.target='_blank';a.rel='noopener noreferrer';
     d.append(el('p','',ev.href),a);pvc.append(d)}

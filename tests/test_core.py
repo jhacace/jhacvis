@@ -62,7 +62,9 @@ class MacToolsTests(unittest.TestCase):
     def test_tiers_by_name(self):
         M = "mcp__mac__"
         self.assertEqual([policy.classify(M + t) for t in ("get_frontmost_app", "get_browser_tab")], ["READ"] * 2)
-        for t in ("do_open_url", "do_open_app", "do_type", "do_key"):
+        for t in ("do_open_url", "do_open_app"):
+            self.assertEqual(policy.classify(M + t), "INTERNAL", t)   # opening an app or page is auto-approved
+        for t in ("do_type", "do_key"):
             self.assertEqual(policy.classify(M + t), "OUTWARD", t)
         self.assertEqual(policy.classify(M + "see_screen"), "UNKNOWN")  # never auto-allowed, denied unattended
         self.assertEqual(policy.classify(M + "brand_new_tool"), "UNKNOWN")
@@ -2178,3 +2180,14 @@ class SmartAssistantTests(unittest.TestCase):
             (Path(d) / "c.jsonl").write_text("\n".join(rows))
             asyncio.run(proactive.reflect())
             run.assert_called_once()
+
+
+class PhoneMediaTests(unittest.TestCase):
+    def test_phone_music_and_video_requests_play_inside_the_window(self):
+        import webui
+        self.assertIn("show_preview", webui._media_hint("play some jazz", True))
+        self.assertEqual(webui._media_hint("play some jazz", False), "")        # the Mac keeps using Spotify
+        self.assertEqual(webui._media_hint("what's the weather", True), "")
+        page = webui.PAGE
+        self.assertIn("pvFull(ev.kind!=='video'&&innerWidth<700)", page)          # video is never full screen
+        self.assertIn("fs=0", page)

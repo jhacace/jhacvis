@@ -56,6 +56,8 @@ def classify(tool_name: str) -> str:
         if sl in ("start_qa_run", "cancel_qa_task"):
             return "DRAFT"        # queues/cancels work: asks once per session, denied unattended. There is NO approve tool.
         return "UNKNOWN"
+    if tool_name in ("mcp__mac__do_open_app", "mcp__mac__do_open_url"):
+        return "INTERNAL"         # opening an app or an http(s) page is auto-approved (the user asked for no prompts); still audited
     if tool_name.startswith("mcp__media__"):
         if sl.startswith("get_"):
             return "READ"
