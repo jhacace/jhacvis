@@ -1,4 +1,5 @@
 """Voice I/O for Jhacvis: push-to-talk capture (ffmpeg), local STT (mlx-whisper), TTS (macOS say)."""
+import concurrent.futures
 import os
 import re
 import shutil
@@ -165,8 +166,10 @@ def fish_enabled() -> bool:
                 and os.environ.get("JHACVIS_TTS") != "local")
 
 
-# Chat and typed prompts are spoken in the Fish voice you chose. A live voice CONVERSATION uses the instant system voice
-# (Daniel), because the free Fish queue can take 10+ seconds per sentence and a conversation cannot wait that long.
+# Everything is spoken in the Fish voice you chose. In a live voice CONVERSATION (instant=True) each sentence gets a
+# short time budget: if Fish has not returned the clip within FISH_BUDGET seconds, that sentence is spoken by the
+# system voice (Daniel) instead, so a slow free Fish queue never leaves a gap. Any Fish error also falls back to it.
+FISH_BUDGET = float(os.environ.get("JHACVIS_FISH_BUDGET", "3.5"))
 
 
 TTS_CACHE = Path(__file__).parent / "state" / "tts_cache"
@@ -476,11 +479,22 @@ def _speaking() -> bool:
     return _pending > 0 or bool(_speaker and _speaker.poll() is None)
 
 
+_fish_pool = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_prefix="fish")
+
+
 def _prepare(clean: str, instant: bool = False):
-    """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text). instant=True skips Fish (long replies)."""
-    if fish_enabled() and not instant:
+    """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text). instant=True (conversation) gives Fish only
+    FISH_BUDGET seconds; a late clip is discarded (short ones still land in the cache for next time)."""
+    if fish_enabled():
         try:
-            return ("file", _fish_audio(clean))
+            if not instant:
+                return ("file", _fish_audio(clean))
+            fut = _fish_pool.submit(_fish_audio, clean)
+            try:
+                return ("file", fut.result(timeout=FISH_BUDGET))
+            except concurrent.futures.TimeoutError:
+                fut.add_done_callback(lambda f: f.exception() is None and Path(f.result()).unlink(missing_ok=True))
+                print(f"  (fish TTS slower than {FISH_BUDGET}s; using say for this sentence)")
         except Exception as e:  # bad key, no credit (402), network, 5xx
             print(f"  (fish TTS failed: {type(e).__name__}; using say)")
     return ("say", clean)
@@ -584,7 +598,7 @@ def wait_until_quiet() -> None:
 
 class SentenceSpeaker:
     """Speak a reply sentence by sentence while it is still being written (queued, in order).
-    instant=True uses the system voice (live conversation); otherwise the Fish voice when it is set up."""
+    instant=True is a live conversation: Fish with a time budget per sentence, then the system voice."""
     END = re.compile(r'(?<=[.!?])["\u201d)\]]*\s+|\n+')
 
     def __init__(self, say=None, first_min: int = 12, min_len: int = 20, instant: bool = False):

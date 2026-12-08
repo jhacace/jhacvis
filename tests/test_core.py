@@ -4,6 +4,7 @@ import pathlib
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent))
 import numpy as np
@@ -1126,6 +1127,25 @@ class VoiceSpeedTests(unittest.TestCase):
             voice.say_queued = orig
         self.assertTrue(calls[0][0] is False and calls[-1][0] is True)
         self.assertEqual({i for i, _ in calls[:calls.index(next(c for c in calls if "conversation" in c[1]))]}, {False})
+
+    def test_conversation_gives_fish_a_time_budget_then_falls_back_to_say(self):
+        import tempfile, time
+        from pathlib import Path
+        fast = Path(tempfile.mkstemp(suffix=".mp3")[1])
+
+        def slow(t):
+            time.sleep(0.4)
+            return fast
+        with mock.patch.object(voice, "fish_enabled", lambda: True), mock.patch.object(voice, "_fish_audio", slow), \
+                mock.patch.object(voice, "FISH_BUDGET", 0.05):
+            self.assertEqual(voice._prepare("Hello there.", instant=True), ("say", "Hello there."))   # too slow: system voice
+        with mock.patch.object(voice, "fish_enabled", lambda: True), mock.patch.object(voice, "_fish_audio", lambda t: fast), \
+                mock.patch.object(voice, "FISH_BUDGET", 2):
+            self.assertEqual(voice._prepare("Hello there.", instant=True), ("file", fast))            # in time: Fish
+        with mock.patch.object(voice, "fish_enabled", lambda: True), \
+                mock.patch.object(voice, "_fish_audio", mock.Mock(side_effect=RuntimeError("down"))):
+            self.assertEqual(voice._prepare("Hello there.", instant=True)[0], "say")                  # error: system voice
+        fast.unlink(missing_ok=True)
 
     def test_page_and_server_pass_the_conversation_flag(self):
         import webui
