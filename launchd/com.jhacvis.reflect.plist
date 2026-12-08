@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.jhacvis.reflect</string>
+  <key>ProgramArguments</key><array>
+    <string>__JHACVIS_HOME__/.venv/bin/python</string>
+    <string>__JHACVIS_HOME__/proactive.py</string>
+    <string>reflect</string>
+  </array>
+  <key>WorkingDirectory</key><string>__JHACVIS_HOME__</string>
+  <key>EnvironmentVariables</key><dict>
+    <key>PATH</key><string>__HOME__/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+  </dict>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>21</integer><key>Minute</key><integer>30</integer></dict>
+  <key>StandardOutPath</key><string>__JHACVIS_HOME__/logs/reflect.log</string>
+  <key>StandardErrorPath</key><string>__JHACVIS_HOME__/logs/reflect.err</string>
+</dict></plist>

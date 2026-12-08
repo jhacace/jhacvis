@@ -2142,3 +2142,37 @@ class GreetingTests(unittest.TestCase):
         self.assertTrue(jhacvis.FIRST_REPLY.startswith("[first reply of the session]"))
         src = open(jhacvis.__file__).read() + open(__import__("webui").__file__).read()
         self.assertIn("self.greeted", src)
+
+
+class SmartAssistantTests(unittest.TestCase):
+    def test_deep_questions_use_the_stronger_model_and_chat_does_not(self):
+        import jhacvis
+        self.assertTrue(jhacvis.deep_ask("Should we move the launch to March? Give me the pros and cons."))
+        self.assertTrue(jhacvis.deep_ask("[[scope:slack]] Analyze the trade-offs of the two vendor offers"))
+        self.assertTrue(jhacvis.deep_ask("[[deep]] hi"))
+        self.assertFalse(jhacvis.deep_ask("what's on my calendar today?"))
+        self.assertFalse(jhacvis.deep_ask("compare"))   # too short to be a real question
+
+    def test_prompt_pushes_web_search_and_a_working_style(self):
+        import jhacvis
+        p = jhacvis.build_system_prompt()
+        self.assertIn("WebSearch", p)
+        self.assertIn("never guess a fact", p)
+
+    def test_reflect_needs_enough_new_conversation(self):
+        import json, tempfile
+        from pathlib import Path
+        import proactive
+        rows = [json.dumps({"t": 100 + i, "role": "user" if i % 2 == 0 else "assistant", "text": f"m{i}"}) for i in range(6)]
+        self.assertEqual(len(proactive.reflect_turns(rows, 0)), 6)
+        self.assertEqual(len(proactive.reflect_turns(rows, 103)), 2)       # only what is newer than the last pass
+        self.assertEqual(proactive.reflect_turns(["not json"], 0), [])
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(proactive, "CHAT_LOG", Path(d) / "c.jsonl"), \
+                mock.patch.object(proactive, "REFLECT_MARK", Path(d) / "m"), \
+                mock.patch.object(proactive, "run", mock.AsyncMock()) as run:
+            (Path(d) / "c.jsonl").write_text("\n".join(rows[:2]))
+            asyncio.run(proactive.reflect())
+            run.assert_not_called()                                         # too little: no tokens used
+            (Path(d) / "c.jsonl").write_text("\n".join(rows))
+            asyncio.run(proactive.reflect())
+            run.assert_called_once()

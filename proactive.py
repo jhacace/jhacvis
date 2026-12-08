@@ -17,6 +17,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from datetime import datetime
 
 import memory_tools
@@ -535,10 +536,48 @@ async def meetalert() -> None:
         print(f"meetalert: {len(due)} alert(s)")
 
 
-JOBS = {"brief": brief, "watch": watch, "prep": prep, "wrap": wrap, "slack": slack, "meetings": meetings, "meetalert": meetalert}
+CHAT_LOG = HOME / "state" / "chat_log.jsonl"
+REFLECT_MARK = HOME / "state" / "reflect_mark"
+REFLECT_MIN_TURNS = 3   # fewer than this since the last pass: nothing worth learning, no model call
+
+
+def reflect_turns(lines: list[str], since: float) -> list[tuple[str, str]]:
+    """(role, text) pairs logged after `since`."""
+    out = []
+    for ln in lines:
+        try:
+            r = json.loads(ln)
+        except ValueError:
+            continue
+        if r.get("t", 0) > since and r.get("role") in ("user", "assistant"):
+            out.append((r["role"], str(r.get("text", ""))))
+    return out
+
+
+async def reflect() -> None:
+    """Once a day: turn the day's conversations into lasting memory (preferences, people, projects, corrections, open loops).
+    Free when there was nothing new; one cheap Haiku call otherwise."""
+    since = float(REFLECT_MARK.read_text()) if REFLECT_MARK.exists() else 0.0
+    turns = reflect_turns(CHAT_LOG.read_text().splitlines()[-400:], since) if CHAT_LOG.exists() else []
+    if sum(1 for r, _ in turns if r == "user") < REFLECT_MIN_TURNS:
+        print("reflect: not enough new conversation, no tokens used")
+        return
+    convo = "\n".join(f"{'USER' if r == 'user' else 'JHACVIS'}: {t[:600]}" for r, t in turns)[-9000:]
+    await run(
+        "Below are today's conversations between the user and Jhacvis. Save what will make Jhacvis more helpful next time, "
+        "using the `remember` tool: the user's preferences and corrections (with why), people and their roles, ongoing "
+        "projects and decisions, useful shortcuts, and OPEN LOOPS (things promised or still pending, with the date). "
+        "Reuse an existing memory's name to update it instead of duplicating; `forget` anything now wrong. Skip secrets, "
+        "small talk and anything easily looked up. Keep each memory to a few lines. Reply with one line saying what you saved.\n\n"
+        + convo, model=SLACK_MODEL, max_turns=12)
+    REFLECT_MARK.write_text(str(time.time()))
+    print(f"reflect: learned from {len(turns)} messages")
+
+
+JOBS = {"reflect": reflect, "brief": brief, "watch": watch, "prep": prep, "wrap": wrap, "slack": slack, "meetings": meetings, "meetalert": meetalert}
 
 if __name__ == "__main__":
     job = next((a for a in sys.argv[1:] if not a.startswith("--")), "")
     if job not in JOBS:
-        sys.exit("usage: proactive.py brief|watch|prep|wrap|slack|meetings|meetalert [--speak]")
+        sys.exit("usage: proactive.py reflect|brief|watch|prep|wrap|slack|meetings|meetalert [--speak]")
     asyncio.run(JOBS[job]())

@@ -246,6 +246,18 @@ EXTRA_PROMPT = ("\n\nInterface: you are in a local web chat. Normal chat replies
                 "few bullets). Approvals appear as cards the user clicks.\n")
 
 
+CHAT_LOG = STATE_DIR / "chat_log.jsonl"   # what was said, for the nightly "what did I learn" pass (proactive.py reflect)
+
+
+def _log_chat(ev: dict) -> None:
+    try:
+        CHAT_LOG.parent.mkdir(exist_ok=True)
+        with CHAT_LOG.open("a") as f:
+            f.write(json.dumps({"t": time.time(), "role": ev["type"], "text": str(ev.get("text", ""))[:1500]}) + "\n")
+    except OSError:
+        pass
+
+
 class Hub:
     """Single-user session: one agent conversation, a worker task, SSE subscribers, pending approvals."""
 
@@ -263,6 +275,7 @@ class Hub:
         self._listen_stop = None
         self.cid = None
         self.convo = False
+        self.deep = False
         self.greeted = False   # Jhacvis greets once per session, not in every reply
         self.mac_speak = False  # replies to the Mac's own mic are spoken only when the page's Speak switch is on
 
@@ -274,6 +287,8 @@ class Hub:
         if ev["type"] in ("delta", "assistant", "directions") or (ev["type"] == "preview" and ev.get("here")):
             ev.setdefault("cid", getattr(self, "cid", None))   # "from where I am" is that device's position, so only it shows it
         if ev["type"] in ("user", "assistant", "error"):
+            if ev["type"] != "error":
+                _log_chat(ev)
             self.history.append(ev)
             self.history[:] = self.history[-200:]
         for q in list(self.subs):
@@ -396,6 +411,13 @@ class Hub:
                     await client.connect()
                 first = "" if self.greeted else jhacvis.FIRST_REPLY
                 self.greeted = True
+                want = jhacvis.deep_ask(text)
+                if want != self.deep:   # real analysis uses the stronger model; everything else the default one
+                    try:
+                        await client.set_model(jhacvis.DEEP_MODEL if want else None)
+                        self.deep = want
+                    except Exception:  # noqa: BLE001 - keep going on the current model
+                        pass
                 await client.query(first + location_context(self.cid, self.origin == "remote") + text)
                 async for msg in client.receive_response():
                     if isinstance(msg, jhacvis.StreamEvent):

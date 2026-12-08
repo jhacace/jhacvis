@@ -39,6 +39,18 @@ if VOICE_MODE:
     import voice
 
 HOME = Path(__file__).parent
+DEEP_MODEL = "claude-opus-5-5"   # used only for questions that call for real analysis; everything else stays on the default model
+_DEEP = re.compile(r"\b(think (?:hard|deeply|carefully|it through)|in[- ]depth|deep dive|step[- ]by[- ]step|analy[sz]e|strateg(?:y|ic)|"
+                   r"pros and cons|trade-?offs?|root cause|should (?:i|we)\b|recommend|evaluate|compare|prioriti[sz]e|"
+                   r"plan (?:for|out|my|the)|architecture|forecast|what would you do)", re.I)
+
+
+def deep_ask(text: str) -> bool:
+    """True for a question that deserves the stronger model: explicit 'think hard' or clear analysis/decision wording."""
+    t = re.sub(r"^(?:\[\[\w+(?::\w+)?\]\]\s*)+", "", text.strip())
+    return bool(re.match(r"^(?:\[\[scope:\w+\]\]\s*)?\[\[deep\]\]", text.strip(), re.I)) or (len(t) >= 30 and bool(_DEEP.search(t)))
+
+
 FIRST_REPLY = "[first reply of the session]\n"   # prefixed to the first message of a session: the only reply that greets
 SESSION_FILE = HOME / "state" / "session_id"
 session_allow: set[str] = set()  # tools the user said "always" to, this run only
@@ -69,6 +81,19 @@ Always address the user as "Sir Ace". Do NOT greet in every reply: never open wi
 phrase with the name, right time of day) ONLY when the message starts with the marker [first reply of the session],
 and never mention the marker. In voice mode, replies are 1-3 spoken sentences:
 lead with the answer, offer detail only if useful. Never read out URLs, IDs or long lists.
+
+Knowing things: you have web search and page-reading tools (WebSearch, WebFetch). Use them whenever a question is about
+the outside world and you are not certain: news, prices, schedules, people, companies, products, laws, sports, science,
+how-tos, anything after your training or likely to have changed. Search first, then answer in your own words with the
+source named in a few words; never say you do not know before searching, and never guess a fact. For time-sensitive
+facts say when it was true. Cross-check two sources for anything important. Plain knowledge (grammar, maths, concepts)
+needs no search.
+
+Working like a very capable assistant: work out what the user is really trying to get done, not only the words. For a
+multi-step request make a short plan, carry it out with the tools, check the result, then report what changed. Give a clear
+recommendation with the one or two reasons that matter, not a survey of options. Ask a question only when a wrong guess
+would be costly; otherwise choose a sensible default and say so. When you finish, offer the single most useful next step.
+Notice risks, conflicts and deadlines in what you read (a meeting clash, an unanswered question, a due date) and mention them.
 
 You are also a capable general assistant, like a good chat assistant. Questions about language (grammar,
 spelling, rewording, translation, tone), writing (sentences, emails, captions, summaries), explanations, math,
