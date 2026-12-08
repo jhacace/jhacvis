@@ -14,6 +14,7 @@ Deliberately limited so a fallback can never widen what Jhacvis can do:
 Note: on Google's free tier, content may be used to improve their products (see their terms).
 """
 import os
+import re
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/interactions"
 API_REVISION = "2026-05-20"  # per Google's current Gemini API docs
@@ -183,3 +184,119 @@ def reply_with(history: list[tuple[str, str]], text: str) -> tuple[str, str]:
 def reply(history: list[tuple[str, str]], text: str) -> str:
     """Answer from the first backup that works. Raises GeminiError (key-free) if all of them fail."""
     return reply_with(history, text)[1]
+
+
+# ---------------------------------------------------------------- local AI (Ollama): free, private, on this Mac
+# Plain-language chat that needs none of your tools is answered here first, so it costs no Claude tokens.
+# Anything touching email, calendar, Slack, Jira, files, memory, the web, or "now" always goes to Claude.
+OLLAMA_URL = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
+if not OLLAMA_URL.startswith("http"):
+    OLLAMA_URL = "http://" + OLLAMA_URL
+LOCAL_MODEL = os.environ.get("JHACVIS_LOCAL_MODEL", "llama3.1:8b")
+LOCAL_LABEL = f"Local AI · {LOCAL_MODEL}"
+LOCAL_SYSTEM = ("You are Jhacvis, a helpful, concise assistant running privately on the user's own Mac. You have no tools: "
+                "you cannot see email, calendar, files, Slack, Jira or the internet, and you do not know today's date or "
+                "recent events. Help with language (grammar, rewording, translation, tone), writing, explanations, math "
+                "and brainstorming. For a correction, show the corrected text first, then a one-line reason. If the "
+                "request needs the user's data or live information, reply with exactly: NEEDS_CLAUDE")
+MARK_CLAUDE = "[[claude]]"   # a message that starts with this always goes to Claude (the "Ask Claude instead" button)
+
+# Words that mean the request needs tools, the user's data, live facts or an action: never answered locally.
+_NEEDS_DATA = re.compile(   # the user's own data, tools or actions: never local, whatever the task
+    r"\b(e-?mails?|gmail|inbox|calendar|meetings?|agenda|slack|jira|tickets?|drive|sheets?|folders?|"
+    r"reminders?|remind|remember|forget|memory|recall|brief|wrap[- ]?up|send|post|delete|remove|book|order|buy|pay|"
+    r"search|look ?up|open|run|play|pause|spotify|music|directions?|navigate|"
+    r"my (day|tasks?|todo|notes?|calendar|inbox|boss|team|manager|tickets?|messages?|dms?|mentions?|files?|docs?)|"
+    r"github|figma|confluence|salesforce|brex|sentry|trip|route|location|where am i|volume|stop|quiet|hush)\b|@|https?:|www\.|\.com\b", re.I)
+_NEEDS_LIVE = re.compile(   # live or time-bound facts a local model would invent
+    r"\b(weather|news|forecast|traffic|today|tomorrow|tonight|yesterday|now|latest|current|currently|right now|"
+    r"this (week|month|year)|next (week|month)|price|stock|score|find|check|files?|docs?|create|schedule[ds]?)\b", re.I)
+_REWRITE = re.compile(r"^(?:please |can you |could you |jhacvis[, ]+)*(?:fix|correct|proofread|rewrite|reword|rephrase|paraphrase|translate|summari[sz]e|shorten|simplify|make (?:this|it|that))\b", re.I)
+
+# Language, writing and explanation tasks a small local model does well.
+_PLAIN_TASK = re.compile(
+    r"^(?:please |can you |could you |jhacvis[, ]+)*(?:"
+    r"(?:fix|correct|proofread|check) (?:the |my |this )?(?:grammar|spelling|wording|tone|sentence|text|writing)|proofread|rewrite|reword|rephrase|paraphrase|"
+    r"translate|summari[sz]e|shorten|simplify|make (?:this|it|that) (?:shorter|longer|simpler|clearer|more|less|sound|polite|formal|casual)|"
+    r"explain|define|what(?:'s| is| are| does)\b.*\b(?:mean|means|difference)\b|what(?:'s| is) (?:the )?(?:difference|meaning)|difference between|"
+    r"how (?:do|does|can) (?:i|you|we|a|an|the)\b|why (?:do|does|is|are|did)\b|(?:give|suggest|brainstorm|list) (?:me )?(?:some )?(?:\d+ )?(?:ideas?|names?|synonyms?|examples?|options?)|"
+    r"synonym|how do you (?:say|spell)|calculate|convert|what(?:'s| is) \d|\d+\s*[-+*/x%^]\s*\d+|"
+    r"write (?:me )?(?:a |an )?(?:short |quick |polite )?(?:message|note|poem|caption|story|joke|haiku|reply text|summary|paragraph|intro)|"
+    r"tell me (?:a |an )?(?:joke|fun fact|story)|"
+    r"(?:hi|hello|hey|thanks|thank you|good (?:morning|afternoon|evening)|how are you|who are you|what can you do)\b)", re.I)
+
+
+def plain_chat(text: str) -> bool:
+    """True for a clearly plain-language request that needs no tools or personal data. When unsure, False (Claude answers)."""
+    t = re.sub(r"^\[\[\w+(?::\w+)?\]\]\s*", "", text.strip())
+    if text.lstrip().startswith(("[[scope:", MARK_CLAUDE)) or not t or len(t) > 2500:
+        return False   # a Slack/Jira chat tab, or an explicit "ask Claude"
+    first = t.split("\n", 1)[0]
+    first = first.strip()
+    if _NEEDS_DATA.search(t if len(t) < 400 else first):
+        return False
+    if not _REWRITE.match(first) and _NEEDS_LIVE.search(first):   # text to rewrite may mention "yesterday"; a question about it may not
+        return False
+    return bool(_PLAIN_TASK.match(first))
+
+
+_ollama_started = [0.0]
+
+
+def _ollama_up() -> bool:
+    import httpx
+    try:
+        return httpx.get(OLLAMA_URL + "/api/tags", timeout=1.5).status_code == 200
+    except httpx.HTTPError:
+        return False
+
+
+def local_ready() -> bool:
+    """Ollama is switched on, running (started on demand, at most once a minute) and has the model."""
+    import httpx
+    if os.environ.get("JHACVIS_LOCAL") == "off":
+        return False
+    if not _ollama_up():
+        import shutil, subprocess, time
+        exe = shutil.which("ollama") or "/opt/homebrew/bin/ollama"
+        if time.time() - _ollama_started[0] < 60 or not os.path.exists(exe):
+            return False
+        _ollama_started[0] = time.time()
+        try:
+            subprocess.Popen([exe, "serve"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        except OSError:
+            return False
+        for _ in range(12):
+            time.sleep(0.5)
+            if _ollama_up():
+                break
+        else:
+            return False
+    try:
+        names = [m.get("name", "") for m in httpx.get(OLLAMA_URL + "/api/tags", timeout=3).json().get("models", [])]
+    except (httpx.HTTPError, ValueError):
+        return False
+    return any(n == LOCAL_MODEL or n.split(":")[0] == LOCAL_MODEL for n in names)
+
+
+def local_reply(history: list[tuple[str, str]], text: str) -> str:
+    """Answer with the local model. Raises GeminiError (a short message) on any problem, including NEEDS_CLAUDE."""
+    import httpx
+    msgs = [{"role": "system", "content": LOCAL_SYSTEM}]
+    msgs += [{"role": "user" if r == "user" else "assistant", "content": t.strip()[:MAX_CHARS]} for r, t in history[-MAX_TURNS:] if t.strip()]
+    msgs.append({"role": "user", "content": re.sub(r"^\[\[\w+(?::\w+)?\]\]\s*", "", text.strip())[:MAX_CHARS]})
+    try:
+        r = httpx.post(OLLAMA_URL + "/api/chat", timeout=90, json={
+            "model": LOCAL_MODEL, "messages": msgs, "stream": False, "keep_alive": "20m",
+            "options": {"num_predict": 700, "temperature": 0.4}})
+    except httpx.HTTPError as e:
+        raise GeminiError(f"local AI: {type(e).__name__}") from None
+    if r.status_code != 200:
+        raise GeminiError(f"local AI: HTTP {r.status_code}")
+    try:
+        out = ((r.json().get("message") or {}).get("content") or "").strip()
+    except ValueError:
+        raise GeminiError("local AI: unreadable response") from None
+    if not out or "NEEDS_CLAUDE" in out:
+        raise GeminiError("local AI passed")
+    return out

@@ -1189,7 +1189,8 @@ function removeLive(){if(liveEl){liveEl.remove();liveEl=null}}
 function caption(t){const c=$('#caption');c.style.display=t?'block':'none';c.textContent=t?'🎙 '+t:''}
 let curTag='all';
 const tagOf=t=>{const m=String(t).match(/^\[\[scope:(\w+)\]\]\s*/);return m?{sc:m[1],clean:String(t).slice(m[0].length)}:{sc:'all',clean:String(t)}};
-function add(kind,text,via,by){if(kind==='u'){const g=tagOf(text);text=g.clean;curTag=g.sc}const m=el('div','m '+kind);m.dataset.sc=curTag;m.hidden=scope!=='all'&&curTag!==scope;if(kind!=='u'&&curTag!=='all'&&curTag!==scope)ctabDot(curTag,true);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
+function add(kind,text,via,by,ask){if(kind==='u'){const g=tagOf(text);text=g.clean;curTag=g.sc}const m=el('div','m '+kind);m.dataset.sc=curTag;m.hidden=scope!=='all'&&curTag!==scope;if(kind!=='u'&&curTag!=='all'&&curTag!==scope)ctabDot(curTag,true);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a'&&via==='ollama')m.append(el('div','via ok',String(by||'Local AI').toUpperCase()+' · FREE · ON THIS MAC'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
+  if(kind==='a'&&via==='ollama'&&ask){const b=el('button','btn','Ask Claude instead');b.type='button';b.style.cssText='margin-top:8px;min-height:36px';b.onclick=()=>{b.disabled=true;send('[[claude]] '+ask)};m.append(b)}
   if(kind==='a')nowSay(text);m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
@@ -1216,14 +1217,14 @@ function connect(){const es=new EventSource('/api/events');
   es.onmessage=e=>{const ev=JSON.parse(e.data);
     if(ev.scope==='mac'&&meRemote)return;                       /* the Mac's mic and voice are not this device's */
     const mine=ev.cid===CID||(!ev.cid&&!meRemote);               /* a reply or route for a request this page made (or the Mac's own mic) */
-    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via,i.by));exchanges=ev.items.filter(i=>i.type==='user').length;setScope(scope)}
+    if(ev.type==='history'){log.replaceChildren();ev.items.forEach(i=>add(i.type==='user'?'u':i.type==='error'?'e':'a',i.text,i.via,i.by,i.ask));exchanges=ev.items.filter(i=>i.type==='user').length;setScope(scope)}
     else if(ev.type==='user'){caption('');vUser();add('u',ev.text);exchanges++}
     else if(ev.type==='delta'){live(ev.text);if(mine)vDelta(ev.text)}
     else if(ev.type==='caption')caption(ev.text);
     else if(ev.type==='hush'){vMuted=true;vStop()}
     else if(ev.type==='speaking'){macSpeaking=!!ev.on}
     else if(ev.type==='mic_blocked'){serverMic=false;caption('');if((SR||canRecord())&&!rec&&!convo){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');micTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
-    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via,ev.by);if(mine)vAssistant(ev.text)}
+    else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via,ev.by,ev.ask);if(mine)vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
     else if(ev.type==='preview'){if(ev.here&&!mine)return;pvOpen(ev)}   /* a map "from where I am" belongs to the device that asked */else if(ev.type==='preview_close'){pvClose()}
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);

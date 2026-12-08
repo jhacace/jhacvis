@@ -340,6 +340,23 @@ class Hub:
                  for e in self.history if e["type"] in ("user", "assistant")]
         return turns[:-1]
 
+    async def _local(self, text: str, speak: bool) -> bool:
+        """Answer plain-language chat with the local model. True if it answered; False means ask Claude as usual."""
+        if not fallback.plain_chat(text):
+            return False
+        try:
+            if not await asyncio.to_thread(fallback.local_ready):
+                return False
+            answer = await asyncio.to_thread(fallback.local_reply, self._transcript(), text)
+        except fallback.GeminiError:
+            return False   # the local model could not or would not answer: Claude does
+        policy.audit("local_ai", "READ", "local", {}, "web")
+        self.emit({"type": "assistant", "text": answer, "via": "ollama", "by": fallback.LOCAL_LABEL, "ask": text})
+        if speak:
+            _speak(answer, self.convo)
+        self.emit({"type": "done"})
+        return True
+
     async def _backup(self, text: str, speak: bool, reason: str) -> bool:
         """Claude failed before saying anything: answer with the first working backup AI (chat only). True if it answered."""
         if not fallback.enabled():
@@ -361,6 +378,9 @@ class Hub:
         client = None
         while True:
             text, speak = await self.inbox.get()
+            if await self._local(text, speak):   # plain chat: answered free on this Mac, no Claude tokens
+                continue
+            text = text.removeprefix(fallback.MARK_CLAUDE).lstrip()
             said: list[str] = []
             failure = None
             speaker = None
@@ -519,9 +539,9 @@ class Hub:
             return
         if self.worker is None or self.worker.done():
             self.worker = asyncio.get_running_loop().create_task(self.run())
-        self.emit({"type": "user", "text": text})
+        self.emit({"type": "user", "text": text.removeprefix(fallback.MARK_CLAUDE).lstrip()})
         self.emit({"type": "busy"})
-        self.inbox.put_nowait((text, speak))
+        self.inbox.put_nowait((text, speak))   # a leading [[claude]] marker tells the router to skip the free local model
 
 
 def _speak(text: str, instant: bool = False) -> None:

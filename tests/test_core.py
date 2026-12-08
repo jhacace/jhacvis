@@ -831,6 +831,8 @@ class StreamingAndBackupHubTests(unittest.TestCase):
         import webui
         from unittest import mock
         self.w, self.mock = webui, mock
+        p = mock.patch.dict("os.environ", {"JHACVIS_LOCAL": "off"})   # these tests are about Claude and the cloud backups, not the local model
+        p.start(); self.addCleanup(p.stop)
 
     def run_hub(self, fake_cls, speak=False, text="hello"):
         async def go():
@@ -1995,6 +1997,32 @@ class TestSlackWatch(unittest.TestCase):
              mock.patch.object(proactive, "WATCH_OPT_IN", Path(tempfile.mkdtemp()) / "none"):
             asyncio.run(proactive.prep()); asyncio.run(proactive.watch())
         self.assertEqual(calls, [])
+
+    def test_router_sends_only_plain_chat_to_the_local_model(self):
+        import fallback
+        for ok in ("Fix the grammar of this: me and him goes home", "Translate good morning to Spanish", "explain recursion simply",
+                   "Rewrite this to sound more polite: do it now", "hello", "what is 12 * 7", "Summarize this paragraph: The cat sat.", "Fix the grammar of this: me and him goes to school yesterday"):
+            self.assertTrue(fallback.plain_chat(ok), ok)
+        self.assertTrue(fallback.plain_chat("explain recursion simply"))
+        for no in ("What meetings do I have today?", "Summarize my email", "check my Slack DMs", "remind me to call Ian",
+                   "[[scope:jira]] explain this ticket", "[[claude]] explain recursion", "what is the weather", "play some music",
+                   "who won the game last night", "create a Jira ticket", "send an email to Ian", "open github.com", "random question"):
+            self.assertFalse(fallback.plain_chat(no), no)
+
+    def test_local_model_failure_or_pass_falls_back_to_claude(self):
+        import fallback
+        from unittest import mock
+        class R:
+            status_code = 200
+            def __init__(s, c): s.c = c
+            def json(s): return {"message": {"content": s.c}}
+        with mock.patch("httpx.post", return_value=R("Corrected: he and I go home.")):
+            self.assertIn("Corrected", fallback.local_reply([], "fix grammar"))
+        with mock.patch("httpx.post", return_value=R("NEEDS_CLAUDE")):
+            with self.assertRaises(fallback.GeminiError):
+                fallback.local_reply([], "x")
+        with mock.patch.dict("os.environ", {"JHACVIS_LOCAL": "off"}):
+            self.assertFalse(fallback.local_ready())
 
     def test_direct_watcher_health_decides_the_claude_fallback(self):
         import tempfile, time
