@@ -783,6 +783,14 @@ html.mob #app[data-p=today]>#left>.panel:nth-child(3){order:1;flex:1 1 calc(50% 
 html.mob #app[data-p=today]>#left>.panel:nth-child(4){order:2;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
 html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:3;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
 html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:4;flex:1 1 calc(50% - 8px)!important;min-width:0;min-height:0}
+/* Today page: Today and Alerts are long and readable, Meetings sits right under them, Overview and Services last */
+html.tab #app[data-p=today]>#left{grid-template-rows:minmax(440px,66vh) auto auto;align-content:start;overflow-y:auto;overflow-x:hidden}
+html.tab #app[data-p=today]>#left>#mtgp{grid-column:1/-1;grid-row:2;min-height:170px}
+html.tab #app[data-p=today]>#left>#mtgp>.pb{max-height:260px;overflow-y:auto;flex:1 1 auto}
+html.tab #app[data-p=today]>#left>.panel:nth-child(1){grid-row:3}html.tab #app[data-p=today]>#left>.panel:nth-child(2){grid-row:3}
+html.mob #app[data-p=today]>#left>.panel:nth-child(3),html.mob #app[data-p=today]>#left>.panel:nth-child(4){flex:1 1 100%!important;min-height:58vh;min-height:58dvh}
+html.mob #app[data-p=today]>#left>#mtgp{order:3;flex:1 1 100%!important;min-width:0;min-height:0}
+html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:4}html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:5}
 }
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
@@ -919,7 +927,7 @@ function tickLoop(B){if(!B)return;
   if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
   const first=trk.querySelector('.tk'),full=first.getBoundingClientRect().height,
     cs=getComputedStyle(B),bounded=cs.overflowY!=='visible'&&B.clientHeight>0,
-    cap=bounded?B.clientHeight:Math.min(innerWidth<700?280:320,Math.round(innerHeight*.45));
+    cap=bounded?B.clientHeight:(($('#app')||{dataset:{}}).dataset.p==='today'?Math.round(innerHeight*.52):Math.min(innerWidth<700?280:320,Math.round(innerHeight*.45)));
   B._cap=cap;if(!B.offsetParent||cap<40)return;            /* hidden on another tab: the size observer retries when it shows */
   if(full<=cap+8)return;                                   /* fits already: nothing to scroll */
   let c;if(B._fill){c=el('div','tk');B._fill(c)}else c=first.cloneNode(true);   /* a rebuilt copy keeps buttons (Dismiss) working */
@@ -1352,6 +1360,7 @@ function pg(p){const a=$('#app');a.dataset.p=p;document.querySelectorAll('#dock 
   const pane={home:'#center',chat:'#mid',today:'#left',media:'#right',more:'#more'}[p],e=pane&&$(pane);if(e&&p!=='chat')e.scrollTop=0;
   if(p==='media')loadTrips();
   if(typeof placeMeetings==='function')placeMeetings();
+  setTimeout(()=>['#brief','#alerts','#mtgs'].forEach(q=>tickLoop($(q))),60);
   if(p==='chat'||(p==='home'&&document.documentElement.classList.contains('tab')))setTimeout(()=>{log.scrollTop=log.scrollHeight},30);
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
 document.querySelectorAll('#dock button').forEach(b=>b.onclick=()=>pg(b.dataset.p));
