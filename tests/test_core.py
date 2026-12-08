@@ -2297,9 +2297,12 @@ class IpadConsoleLayoutTests(unittest.TestCase):
         import webui
         page = webui.PAGE
         blk = page.split("iPad landscape, Core and Chat pages")[1].split("prefers-reduced-motion")[0]
-        self.assertIn("grid-area:2/2/3/6!important", blk)                 # console spans the two right columns
-        self.assertIn("grid-area:4/2/5/3!important", blk)                 # Today under it
-        self.assertIn("grid-area:4/3/5/4!important", blk)                 # Alerts under it
+        self.assertIn("grid-area:2/2/4/8!important", blk)                 # console spans the whole right-hand area
+        self.assertIn("grid-area:4/2/5/4!important", blk)                 # Today under it
+        self.assertIn("grid-area:4/4/5/6!important", blk)                 # Alerts under it
+        self.assertIn("#ctabs{position:absolute", blk)                    # the chat tabs sit in the console header, not above the conversation
+        self.assertIn("grid-template-columns:minmax(0,1fr) 168px", blk)   # the shortcut buttons (Brief me ...) are a column on the console's right
         self.assertIn("display:contents!important", blk)
-        self.assertIn("opsb", page)                                       # the Current operations bar shows only while something runs
+        self.assertIn("opsx", page)                                       # running tools show in the console header, not in a panel that squeezes the chat
+        self.assertIn("html.needsb.tab:not(.pt) #app[data-p=home],html.needsb.tab:not(.pt) #app[data-p=chat]{grid-template-rows:auto minmax(250px,1fr)", page)   # the editor is never pushed out
         self.assertIn("@media(pointer:coarse){\n/* iPad landscape", page.replace("\r", ""))   # touch screens only: the desktop layout is untouched

@@ -958,27 +958,46 @@ html.tab #top .date{white-space:nowrap}
 html.tab .bnr{margin-top:2px}
 html.mob #top{row-gap:8px}
 @media(pointer:coarse){
+@media(pointer:coarse){
 /* iPad landscape, Core and Chat pages: the Command console is wide (it takes the space the Today and Alerts column used to have) and
-   Today, Alerts, Meetings and Needs you sit in a row under it. Desktop and iPhone are unchanged. #mid and #left are dissolved
+   Today, Alerts and Meetings sit in a row under it, each a comfortable size. Current operations and Needs you appear in a slim row
+   only while something is running or waiting. Desktop, iPad portrait and iPhone are unchanged. #mid and #left are dissolved
    (display:contents) so every panel can be placed on the page grid directly. */
-html.tab:not(.pt) #app[data-p=home],html.tab:not(.pt) #app[data-p=chat]{grid-template-columns:minmax(300px,.62fr) repeat(4,minmax(0,1fr))!important;grid-template-rows:auto minmax(0,1fr) auto clamp(128px,18dvh,160px) auto!important;grid-template-areas:none!important;gap:12px!important}
-html.tab:not(.pt) #app[data-p=home]>#top,html.tab:not(.pt) #app[data-p=chat]>#top{grid-area:1/1/2/6!important}
+html.tab:not(.pt) #app[data-p=home],html.tab:not(.pt) #app[data-p=chat]{grid-template-columns:minmax(300px,.58fr) repeat(6,minmax(0,1fr))!important;grid-template-rows:auto minmax(0,1fr) auto clamp(168px,24.5dvh,226px) auto!important;grid-template-areas:none!important;gap:12px!important}
+html.tab:not(.pt) #app[data-p=home]>#top,html.tab:not(.pt) #app[data-p=chat]>#top{grid-area:1/1/2/8!important}
 html.tab:not(.pt) #app[data-p=home]>#center,html.tab:not(.pt) #app[data-p=chat]>#center{grid-area:2/1/5/2!important}
 html.tab:not(.pt) #app[data-p=home]>#mid,html.tab:not(.pt) #app[data-p=chat]>#mid,html.tab:not(.pt) #app[data-p=home]>#left,html.tab:not(.pt) #app[data-p=chat]>#left{display:contents!important}
 html.tab:not(.pt) #app[data-p=home]>#bot,html.tab:not(.pt) #app[data-p=chat]>#bot{grid-area:5/1/6/2!important}
-html.tab:not(.pt) #app[data-p=home]>#dock,html.tab:not(.pt) #app[data-p=chat]>#dock{grid-area:5/2/6/6!important}
+html.tab:not(.pt) #app[data-p=home]>#dock,html.tab:not(.pt) #app[data-p=chat]>#dock{grid-area:5/2/6/8!important}
 html.tab:not(.pt) #app[data-p=home]>#mid>.panel,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel,html.tab:not(.pt) #app[data-p=home]>#left>.panel,html.tab:not(.pt) #app[data-p=chat]>#left>.panel{min-height:0!important;height:auto!important;max-height:none!important;overflow:hidden}
-html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1){grid-area:2/2/3/6!important}
-html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(2),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(2){grid-area:3/2/4/6!important}
-html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(3),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(3){grid-area:4/5/5/6!important}
-html.tab:not(.pt) #app[data-p=home]>#left>.panel:nth-child(3),html.tab:not(.pt) #app[data-p=chat]>#left>.panel:nth-child(3){grid-area:4/2/5/3!important}
-html.tab:not(.pt) #app[data-p=home]>#left>.panel:nth-child(4),html.tab:not(.pt) #app[data-p=chat]>#left>.panel:nth-child(4){grid-area:4/3/5/4!important}
-html.tab:not(.pt) #app[data-p=home]>#left>#mtgp,html.tab:not(.pt) #app[data-p=chat]>#left>#mtgp,html.tab:not(.pt) #app[data-p=home]>#mid>#mtgp,html.tab:not(.pt) #app[data-p=chat]>#mid>#mtgp{grid-area:4/4/5/5!important;min-height:0!important}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1){grid-area:2/2/4/8!important}
+html.needsb.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1),html.needsb.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1){grid-area:2/2/3/8!important}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(2),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(2),html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(3),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(3){display:none!important;min-height:0!important}
+html.needsb.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(3),html.needsb.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(3){display:flex!important;grid-area:3/2/4/8!important}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(2) .pb,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(2) .pb,html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(3) .pb,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(3) .pb{max-height:112px;overflow:auto}
+html.tab:not(.pt) #app[data-p=home]>#left>.panel:nth-child(3),html.tab:not(.pt) #app[data-p=chat]>#left>.panel:nth-child(3){grid-area:4/2/5/4!important}
+html.tab:not(.pt) #app[data-p=home]>#left>.panel:nth-child(4),html.tab:not(.pt) #app[data-p=chat]>#left>.panel:nth-child(4){grid-area:4/4/5/6!important}
+html.tab:not(.pt) #app[data-p=home]>#left>#mtgp,html.tab:not(.pt) #app[data-p=chat]>#left>#mtgp,html.tab:not(.pt) #app[data-p=home]>#mid>#mtgp,html.tab:not(.pt) #app[data-p=chat]>#mid>#mtgp{grid-area:4/6/5/8!important;min-height:0!important}
 html.tab:not(.pt) #app[data-p=home] #ops>.mute,html.tab:not(.pt) #app[data-p=chat] #ops>.mute{display:none}
-html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(2) .pb,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(2) .pb{max-height:56px;overflow:auto}
-html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(2),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(2){display:none!important}
-html.opsb.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(2),html.opsb.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(2){display:flex!important}
-html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #log,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #log{min-height:140px}
+html.needsb.tab:not(.pt) #app[data-p=home],html.needsb.tab:not(.pt) #app[data-p=chat]{grid-template-rows:auto minmax(250px,1fr) auto clamp(120px,17dvh,150px) auto!important}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1){min-height:240px!important;position:relative}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #cmd,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #cmd{flex:none}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1),html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1){display:grid!important;grid-template-columns:minmax(0,1fr) 168px;grid-template-rows:auto minmax(0,1fr) auto auto auto}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1)>.ph,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1)>.ph{grid-column:1/3;grid-row:1}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #log,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #log{grid-column:1;grid-row:2;min-height:0}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #qa,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #qa{grid-column:2;grid-row:2;display:flex!important;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px;padding:10px 10px 10px 8px;min-height:0;overflow-y:auto;overflow-x:hidden;border-left:1px solid var(--line)}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .qchip,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) .qchip{width:100%;justify-content:flex-start;min-height:34px!important;padding:6px 10px!important;font-size:11px;white-space:nowrap}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #caption,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #caption{grid-column:1/3;grid-row:3}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #atts,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #atts{grid-column:1/3;grid-row:4}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #cmd,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #cmd{grid-column:1/3;grid-row:5}
+#opsx{display:none}
+html.tab:not(.pt) #opsx{display:inline;margin-left:10px;color:var(--cy2);font-size:12px}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #log,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #log{min-height:110px}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #ctabs,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #ctabs{position:absolute;top:3px;left:214px;right:230px;z-index:3;height:28px;padding:0!important;gap:8px;margin:0;overflow:hidden;background:none;border:0}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #ctabs button,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #ctabs button{min-height:28px!important;height:28px;padding:0 10px!important;font-size:11px;gap:6px}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #cmd,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #cmd{padding:8px 12px!important;gap:10px!important}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #send,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #send,html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #attach,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #attach{width:42px!important;height:42px!important}
+html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) .ph{padding-top:8px!important;padding-bottom:8px!important}
 }
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
@@ -1027,7 +1046,7 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #log,html.tab:not(.
   </div>
 
   <div class="col" id="mid">
-    <div class="panel" style="flex:3.2"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8l4 4-4 4M12 17h7"/></svg></i>Command console<small id="exc">0 exchanges</small></div>
+    <div class="panel" style="flex:3.2"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 8l4 4-4 4M12 17h7"/></svg></i>Command console<small id="exc">0 exchanges</small><small id="opsx"></small></div>
       <div id="ctabs" role="tablist" aria-label="Chats"></div>
       <div id="log"></div>
       <div id="qa" class="qa" aria-label="Quick actions"></div>
@@ -1295,10 +1314,10 @@ function showCard(ev){if(pending[ev.id])return;pending[ev.id]=ev;
   $('#veil').append(c);$('#veil').classList.add('on');alerts++;renderNeeds();sync()}
 function hideCard(id){if(!pending[id])return;delete pending[id];const c=document.getElementById('c'+id);if(c)c.remove();alerts=Math.max(0,alerts-1);
   if(!alerts)$('#veil').classList.remove('on');renderNeeds();sync()}
-function renderNeeds(){const N=$('#needs');N.replaceChildren();const ids=Object.keys(pending);$('#ndc').textContent=ids.length?ids.length+' waiting':'';
+function renderNeeds(){const N=$('#needs');N.replaceChildren();const ids=Object.keys(pending);document.documentElement.classList.toggle('needsb',ids.length>0);$('#ndc').textContent=ids.length?ids.length+' waiting':'';
   if(!ids.length){N.append(el('div','mute','Nothing is waiting on you.'));return}
   ids.forEach(id=>{const ev=pending[id],n=el('div','need '+ev.tier);n.append(el('b','',ev.name),el('div','pv',ev.preview),btns(ev));N.append(n)})}
-function renderOps(){const O=$('#ops');O.replaceChildren();document.documentElement.classList.toggle('opsb',!!(busy||tools.length));$('#opc').textContent=busy?'running':'idle';
+function renderOps(){const O=$('#ops');O.replaceChildren();document.documentElement.classList.toggle('opsb',!!(busy||tools.length));{const x=$('#opsx');if(x)x.textContent=busy?(tools.length?'\u25cf '+tools[tools.length-1].name:'\u25cf working\u2026'):''}$('#opc').textContent=busy?'running':'idle';
   if(!tools.length){O.append(el('div','mute',busy?'Thinking…':'No tools running. Tool calls from the current request appear here.'));return}
   tools.slice(-6).reverse().forEach((t,i)=>{const o=el('div','op');o.append(el('span','tier '+t.tier,t.tier),el('span','',t.name),el('span','ts',t.t));if(i===0&&busy)o.style.color='var(--cy2)';O.append(o)})}
 
