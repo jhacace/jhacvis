@@ -2271,3 +2271,11 @@ class IpadLayoutTests(unittest.TestCase):
         # a size saved with the orb's drag handle must still be able to shrink (it used to lock the orb with flex:none)
         self.assertIn("html.sa.tab #app,html.sa.mob #app{padding-top:calc(max(10px,env(safe-area-inset-top)) + 16px)}", page)   # clear of the status bar
         self.assertIn("html.rs.tab:not(.pt) #app #center #stage,html.rs.mob #app #center #stage{flex:0 1 var(--sh)!important", page)
+
+
+class NoteEndpointTests(unittest.TestCase):
+    def test_note_route_exists_and_is_local_admin_only(self):
+        import webui
+        self.assertIn("/api/note", [r.path for r in webui.app.routes])
+        src = open(webui.__file__).read()
+        self.assertIn("local_only=True)", src.split("async def note_endpoint")[1][:300])
