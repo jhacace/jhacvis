@@ -185,12 +185,10 @@ nav button.on{border-color:var(--b2);background:rgba(79,216,255,.16);box-shadow:
 /* center */
 #stage{flex:1;position:relative;min-height:260px;overflow:hidden}
 /* ---- Today: slow upward loop (pauses on hover, focus or touch; off for reduced motion) ---- */
-#brief.tick,.lp.tick{overflow:hidden!important;max-height:var(--tkh,320px)!important;height:var(--tkh,320px);position:relative;
+#brief.tick,.lp.tick{overflow-x:hidden!important;overflow-y:auto!important;scrollbar-width:thin;scrollbar-color:rgba(120,215,255,.45) transparent;overscroll-behavior:contain;max-height:var(--tkh,320px)!important;height:var(--tkh,320px);position:relative;
   -webkit-mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(transparent,#000 9%,#000 91%,transparent)}
 #brief .trk,.lp .trk{will-change:transform}
-#brief.tick .trk,.lp.tick .trk{animation:tkup var(--tkd,40s) linear infinite}
-#brief.tick:hover .trk,#brief.tick:focus-within .trk,#brief.tick.hold .trk,.lp.tick:hover .trk,.lp.tick:focus-within .trk,.lp.tick.hold .trk{animation-play-state:paused}
-@keyframes tkup{to{transform:translateY(-50%)}}
+/* the loop is driven by scrollTop (see autoLoop): hover/focus/touch pauses it and the panel scrolls by hand */
 #brief .trk>.tk,.lp .trk>.tk{padding-bottom:14px}
 /* ---- stage resize handle ---- */
 #rsz{position:absolute;right:0;bottom:0;width:34px;height:34px;z-index:7;cursor:nwse-resize;touch-action:none;border:0;background:none;padding:0;color:var(--cy)}
@@ -577,6 +575,7 @@ html.tab #app[data-p=chat]>#left>.panel:nth-child(3),html.tab #app[data-p=home]>
 html.tab #app[data-p=chat]>#left>.panel:nth-child(4),html.tab #app[data-p=home]>#left>.panel:nth-child(4){order:2;min-height:110px}
 html.tab #app[data-p=chat]>#left>.panel:nth-child(1),html.tab #app[data-p=home]>#left>.panel:nth-child(1){order:3}
 html.tab #app[data-p=chat]>#left>.panel:nth-child(2),html.tab #app[data-p=home]>#left>.panel:nth-child(2){order:4;min-height:150px}
+html.tab #app[data-p=chat]>#left>#mtgp,html.tab #app[data-p=home]>#left>#mtgp{order:2;min-height:150px}
 html.tab #app[data-p=chat] #brief,html.tab #app[data-p=home] #brief{max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(120,215,255,.45) transparent}
 html.tab .panel{transition:border-color .2s,box-shadow .2s}html.tab .panel:hover{border-color:var(--b2);box-shadow:0 10px 22px -14px rgba(0,0,0,.65)}
 html.tab #top .date{display:block}
@@ -808,6 +807,7 @@ html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:4;flex:1 1 calc(50% 
     <div class="panel" style="flex:1.1"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></i>Services<small>from your activity</small></div><div class="pb" id="svc"></div></div>
     <div class="panel" style="flex:2.1"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></i>Today<small id="bdate"></small><a class="blink" href="/brief" target="_blank" rel="noopener">Full page ↗</a></div><div class="pb brief" id="brief"></div></div>
     <div class="panel" style="flex:.55;min-height:80px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></i>Alerts<small id="alc"></small></div><div class="pb" id="alerts"></div></div>
+    <div class="panel" id="mtgp" style="flex:1;min-height:110px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>Meetings<small id="mtc"></small></div><div class="pb" id="mtgs"></div></div>
   </div>
 
   <div class="col" id="center">
@@ -926,17 +926,28 @@ function tickLoop(B){if(!B)return;
   let c;if(B._fill){c=el('div','tk');B._fill(c)}else c=first.cloneNode(true);   /* a rebuilt copy keeps buttons (Dismiss) working */
   c.setAttribute('aria-hidden','true');c.querySelectorAll('a,button,input').forEach(n=>n.tabIndex=-1);trk.append(c);
   if(bounded)B.classList.add('fill');else B.style.setProperty('--tkh',cap+'px');
-  B.style.setProperty('--tkd',Math.max(24,Math.round(full/26))+'s');B.classList.add('tick')}
+  B._full=full;B._pos=0;B._last=0;B.scrollTop=0;B.classList.add('tick')}
+/* one frame loop for every ticking panel: ~26px/s upward, paused while hovered, focused or touched; manual scroll wraps seamlessly */
+(function(){let t0=0;const SPEED=26;
+  function frame(t){const dt=Math.min(.1,(t-(t0||t))/1000);t0=t;
+    document.querySelectorAll('.tick').forEach(B=>{const full=B._full;if(!full||!B.offsetParent)return;
+      if(Math.abs(B.scrollTop-(B._last||0))>1.5)B._pos=B.scrollTop;            /* the user scrolled: continue from there */
+      if(B._pos>=full)B._pos-=full;else if(B._pos<0)B._pos+=full;
+      if(!(B.matches(':hover')||B.matches(':focus-within')||B.classList.contains('hold')))B._pos+=SPEED*dt;
+      if(B._pos>=full)B._pos-=full;
+      if(Math.abs(B.scrollTop-B._pos)>=.5||B._pos!==B._last){B.scrollTop=B._pos;B._last=B.scrollTop}});
+    requestAnimationFrame(frame)}
+  requestAnimationFrame(frame)})();
 const tickToday=()=>tickLoop($('#brief'));
 /* build a looping panel: fill(container) appends the content; it is called again for the second copy of the loop */
 function loopOf(B,fill){B._fill=fill;B.classList.add('lp');B.classList.remove('tick');B.style.removeProperty('--tkh');B.replaceChildren();
   const trk=el('div','trk'),tk=el('div','tk');trk.append(tk);B.append(trk);fill(tk);requestAnimationFrame(()=>requestAnimationFrame(()=>tickLoop(B)))}
-(function(){let t;['#brief','#alerts'].forEach(q=>{const B=$(q);if(!B)return;
+(function(){let t;['#brief','#alerts','#mtgs'].forEach(q=>{const B=$(q);if(!B)return;
   if(window.ResizeObserver){let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(B.offsetParent&&B.clientHeight>40&&Math.abs(B.clientHeight-(B._cap||0))>6&&B.querySelector('.trk'))tickLoop(B)},200)}).observe(B)}   /* page switch / panel resize */
 
   if(window.IntersectionObserver)new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!B.classList.contains('tick')&&B.querySelector('.trk'))setTimeout(()=>tickLoop(B),320)}).observe(B);
-  B.addEventListener('touchstart',()=>{B.classList.add('hold');clearTimeout(B._h);B._h=setTimeout(()=>B.classList.remove('hold'),6000)},{passive:true})});
-  const all=()=>{tickLoop($('#brief'));tickLoop($('#alerts'))};
+  ['touchstart','touchmove'].forEach(ev=>B.addEventListener(ev,()=>{B.classList.add('hold');clearTimeout(B._h);B._h=setTimeout(()=>B.classList.remove('hold'),6000)},{passive:true}))});
+  const all=()=>{tickLoop($('#brief'));tickLoop($('#alerts'));tickLoop($('#mtgs'))};
   addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(all,250)});
   const app=$('#app');if(app&&window.MutationObserver)new MutationObserver(()=>{clearTimeout(t);t=setTimeout(all,380)}).observe(app,{attributes:true,attributeFilter:['data-p']})})();   /* each tab gives the panels a different height */
 
@@ -1393,6 +1404,20 @@ function toastAlert(a){let h=document.getElementById('toasts');if(!h){h=el('div'
 async function loadSlackAlerts(){if(window.__DEMO)return;try{const r=await fetch('/api/alerts').then(x=>x.json());const items=r.items||[];
   if(slackSeen)items.filter(a=>!slackSeen.has(a.id)).slice(0,2).forEach(toastAlert);
   slackSeen=new Set(items.map(a=>a.id));slackAlerts=items;renderAlerts()}catch(e){}}
+/* Meetings: the Calendar section of today's brief (newest non-wrap brief), one row per meeting */
+function meetingsOf(s){if(!s||!s.briefs)return null;
+  const b=s.briefs.find(x=>!/wrap/.test(x.name))||s.briefs[0];if(!b)return null;
+  const rows=[];let on=false;
+  for(const raw of b.text.split('\n')){const l=raw.trim();
+    if(/^\*\*[^*]+\*\*:?\s*$/.test(l)||/^#{1,4}\s/.test(l)){on=/^(?:\*\*|#+\s*)(?:Calendar|Schedule)/i.test(l);continue}
+    if(on&&/^(?:[-•]|\*\s)/.test(l))rows.push(l.replace(/^(?:[-•]|\*)\s*/,'').replace(/\*\*/g,'').trim())}
+  return {name:b.name,rows}}
+function renderMeetings(){const M=$('#mtgs');if(!M)return;const r=meetingsOf(lastState);if(!r)return;
+  $('#mtc').textContent=r.rows.length||'';
+  const sig=JSON.stringify(r);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
+  loopOf(M,tk=>{if(!r.rows.length){tk.append(el('div','mute','No meetings found in your latest brief.'));return}
+    r.rows.forEach(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{2,3}T)?):\s*(.*)$/);
+      const a=el('div','al info');const w=el('div');w.append(el('b','',sp?sp[1]:t),el('span','',sp?sp[2]:''));a.append(icon('clock'),w);tk.append(a)})})}
 function renderAlerts(){const A=$('#alerts');const list=[];
   if(sysd){if(sysd.disk>85)list.push(['bad','Disk almost full',sysd.disk+'% used']);if(sysd.cpu>90)list.push(['','CPU load high',sysd.cpu+'%']);
     if(sysd.batt!=null&&sysd.batt<20)list.push(['bad','Battery low',sysd.batt+'%'])}
@@ -1429,7 +1454,7 @@ async function loadState(){
     b.onclick=async()=>{if(confirm('Archive '+s.stale.length+' memories to memory/archive/?')){await post('/api/prune',{slugs:s.stale.map(x=>x.slug)});loadState()}};M.append(b)}
   const A=$('#audv');A.replaceChildren();if(!s.audit.length)A.append(el('div','mute','No decisions logged yet.'));
   s.audit.forEach(a=>{const r=el('div','li');r.append(el('span','tag '+a.decision,a.decision.replace('user-','')),document.createTextNode(a.tool.split('__').pop().replace(/_/g,' ')+'  '),el('span','mute',a.t.slice(11,16)));A.append(r)});
-  renderCore();renderAlerts()}
+  renderCore();renderAlerts();renderMeetings()}
 
 /* ---- orb ---- */
 const cv=$('#orb'),cx=cv.getContext('2d');let W=0,H=0,dpr=1;
