@@ -1226,7 +1226,7 @@ async def me(request):
     if _mic_ok[0] is None and not i["remote"]:
         _mic_ok[0] = True  # optimistic until the probe answers (a few seconds)
         threading.Thread(target=_probe_mic_bg, daemon=True).start()
-    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled(), "mic_ok": _mic_ok[0]})
+    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled(), "mic_ok": _mic_ok[0], "build": BUILD})
 
 
 async def tts(request):
@@ -1669,6 +1669,7 @@ app = Starlette(lifespan=_lifespan, routes=[
 ])
 
 PAGE = (HOME / "webui.html").read_text() if (HOME / "webui.html").exists() else "webui.html missing"
+BUILD = __import__("hashlib").sha1(PAGE.encode()).hexdigest()[:10]   # the page checks this so an open Home Screen app picks up new versions
 
 
 def main() -> None:

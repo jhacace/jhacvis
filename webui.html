@@ -2025,9 +2025,15 @@ async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await
   spSig=sig;spRender(s)}
 let spSig='';
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)spLoad(true)});
+/* A Home Screen app can stay open for days on an old copy of the page. Check the server's build whenever the app comes back
+   to the front (and every few minutes) and reload when there is a newer one, unless a voice conversation is running. */
+let myBuild=null;
+async function checkBuild(){if(!myBuild||(typeof convo!=='undefined'&&convo))return;
+  try{const m=await fetch('/api/me',{cache:'no-store'}).then(r=>r.json());if(m.build&&m.build!==myBuild&&!(typeof convo!=='undefined'&&convo)&&!$('#q').value)location.reload()}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkBuild()});addEventListener('pageshow',checkBuild);setInterval(checkBuild,180000);
 function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>location.reload())}
 fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
-  meRemote=!!m.remote;const so=$('#signout');so.hidden=false;so.onclick=signOut;
+  meRemote=!!m.remote;myBuild=m.build||null;const so=$('#signout');so.hidden=false;so.onclick=signOut;
   const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
   const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
   serverVoice=!!m.voice_server;serverMic=m.mic_ok!==false;if(window.__pushSpeak)window.__pushSpeak();if(m.role==='admin')locPing();

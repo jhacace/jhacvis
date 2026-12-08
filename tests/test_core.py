@@ -2191,3 +2191,11 @@ class PhoneMediaTests(unittest.TestCase):
         page = webui.PAGE
         self.assertIn("pvFull(ev.kind!=='video'&&innerWidth<700)", page)          # video is never full screen
         self.assertIn("fs=0", page)
+
+
+class BuildCheckTests(unittest.TestCase):
+    def test_page_reloads_itself_when_the_server_has_a_newer_build(self):
+        import webui
+        self.assertRegex(webui.BUILD, r"^[0-9a-f]{10}$")
+        self.assertIn("checkBuild", webui.PAGE)
+        self.assertIn("m.build", webui.PAGE)
