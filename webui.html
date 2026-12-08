@@ -1294,9 +1294,13 @@ const useF=false;                                                 /* metric only
 /* Weather only needs a city-level point: use the live fix, else the last good one saved on this device, else the internet-connection estimate */
 async function wxPoint(){if(lastPos)return lastPos;
   try{const o=JSON.parse(localStorage.getItem('jhacvis_wxpos')||'null');if(o&&Date.now()-o.t<7*864e5)return o}catch(e){}
-  try{const j=await fetch('https://ipwho.is/?fields=success,latitude,longitude').then(r=>r.json());if(j&&j.success&&j.latitude!=null)return {lat:+j.latitude,lon:+j.longitude}}catch(e){}return null}
+  try{const o=JSON.parse(localStorage.getItem('jhacvis_ipwx')||'null');if(o&&Date.now()-o.t<864e5)return o}catch(e){}
+  /* IP lookups are free and rate limited (ipwho.is answers 429 at times): remember a good answer for a day; otherwise the server finds the location */
+  try{const j=await fetch('https://ipwho.is/?fields=success,latitude,longitude').then(r=>r.ok?r.json():null);
+    if(j&&j.success&&j.latitude!=null){const p={lat:+j.latitude,lon:+j.longitude,t:Date.now(),approx:true};try{localStorage.setItem('jhacvis_ipwx',JSON.stringify(p))}catch(e){}return p}}catch(e){}
+  return {server:true}}
 async function loadWeather(){if(window.__DEMO)return;const P=await wxPoint();if(!P)return;
-  try{const r=await fetch('/api/weather?lat='+(+P.lat).toFixed(3)+'&lon='+(+P.lon).toFixed(3)+'&u='+(useF?'F':'C')).then(x=>x.json());
+  try{const r=await fetch('/api/weather?'+(P.server?'':'lat='+(+P.lat).toFixed(3)+'&lon='+(+P.lon).toFixed(3))+'&u='+(useF?'F':'C')).then(x=>x.json());
     if(!r.ok)return;const w=$('#wx');w.hidden=false;$('#wxi').textContent=r.icon;$('#wxt').textContent=r.temp+'\u00b0'+r.unit;
     const sw=$('#swx');sw.hidden=false;sw.textContent=r.icon+' '+r.temp+'\u00b0'+r.unit+' '+r.words+(placeName?' \u00b7 '+placeName.split(',')[0]:'');
     $('#wxs').textContent=r.words+(r.high!=null?' \u00b7 H '+r.high+'\u00b0 L '+r.low+'\u00b0':'');w.title=r.words+(placeName?' in '+placeName:'')}catch(e){}}

@@ -1244,6 +1244,25 @@ async def transcribe_endpoint(request):
     return JSONResponse({"ok": True, "text": text[:2000]})
 
 
+_IP_POS: list = [0.0, None]
+
+
+def _ip_position():
+    """Approximate (lat, lon) of this Mac's internet connection, cached for an hour. Used only when a page has no position."""
+    import httpx
+    if time.time() - _IP_POS[0] < 3600 and _IP_POS[1]:
+        return _IP_POS[1]
+    for url in ("https://get.geojs.io/v1/ip/geo.json", "https://ipwho.is/?fields=success,latitude,longitude"):
+        try:
+            j = httpx.get(url, timeout=6).json()
+            pos = (float(j["latitude"]), float(j["longitude"]))
+            _IP_POS[:] = [time.time(), pos]
+            return pos
+        except (httpx.HTTPError, KeyError, TypeError, ValueError):
+            continue
+    return None
+
+
 async def weather_endpoint(request):
     """Current weather for a point (the page passes its own device position). Admin only."""
     if (err := _guard(request, admin=True)):
@@ -1252,7 +1271,10 @@ async def weather_endpoint(request):
     try:
         lat, lon = float(q["lat"]), float(q["lon"])
     except (KeyError, ValueError):
-        return JSONResponse({"ok": False, "error": "no location"}, status_code=400)
+        guess = await asyncio.to_thread(_ip_position)   # the page could not find a position: use this Mac's internet location
+        if not guess:
+            return JSONResponse({"ok": False, "error": "no location"}, status_code=400)
+        lat, lon = guess
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):
         return JSONResponse({"ok": False, "error": "bad location"}, status_code=400)
     try:
