@@ -250,6 +250,8 @@ CHAT_LOG = STATE_DIR / "chat_log.jsonl"   # what was said, for the nightly "what
 
 
 def _log_chat(ev: dict) -> None:
+    if os.environ.get("JHACVIS_NO_CHATLOG"):   # the test suite must not write into the real log
+        return
     try:
         CHAT_LOG.parent.mkdir(exist_ok=True)
         with CHAT_LOG.open("a") as f:

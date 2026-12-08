@@ -1,5 +1,7 @@
 """Run: .venv/bin/python -m unittest discover -s tests -t . -v"""
 import asyncio
+import os
+os.environ.setdefault("JHACVIS_NO_CHATLOG", "1")
 import pathlib
 import sys
 import tempfile
