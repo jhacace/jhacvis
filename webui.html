@@ -9,7 +9,7 @@
 <link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/manifest.webmanifest">
 <title>JHACVIS</title>
 <script>(function(){var m=matchMedia(localStorage.getItem('classic')==='1'?'(max-width:1099px),(pointer:coarse)':'(min-width:0px)'),h=document.documentElement,
- f=function(){var sc=m.matches,ph=sc&&(innerWidth<700||innerHeight<520);h.classList.toggle('scroll',sc);h.classList.toggle('mob',ph);h.classList.toggle('tab',sc&&!ph);h.classList.toggle('pt',innerHeight>innerWidth)};
+ f=function(){var sc=m.matches,ph=sc&&(innerWidth<700||innerHeight<520);h.classList.toggle('scroll',sc);h.classList.toggle('mob',ph);h.classList.toggle('tab',sc&&!ph);h.classList.toggle('pt',innerHeight>innerWidth);h.classList.toggle('sa',matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)};
  f();if(m.addEventListener)m.addEventListener('change',f);else m.addListener(f);addEventListener('resize',f);addEventListener('orientationchange',f)})()</script>
 <style>
 @font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url("/assets/fonts/barlow-400-latin.woff2") format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215}
@@ -949,6 +949,14 @@ html.mob #app #center{min-height:0}
 html.mob #app[data-p=home]>#center{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 html.mob #app #center #core{flex:none}
 html.mob #app #center #now{flex:0 1 auto;min-height:84px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+/* Top of the page, less crowded. As a Home Screen app the iPad/iPhone status bar sits over the page, so the header gets a clear gap below it
+   instead of touching it; the header itself drops the Sign out button on tablets and phones (it is in More) and the ticker gets room. */
+html.sa.tab #app,html.sa.mob #app{padding-top:calc(max(10px,env(safe-area-inset-top)) + 16px)}
+html.tab #top .signout,html.mob #top .signout{display:none!important}
+html.tab #top{padding:10px 18px;gap:14px;row-gap:10px}
+html.tab #top .date{white-space:nowrap}
+html.tab .bnr{margin-top:2px}
+html.mob #top{row-gap:8px}
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
