@@ -907,6 +907,11 @@ html.mob:not(.pt) #dock{padding:4px 8px}
 html.mob:not(.pt) #dock button{flex-direction:row;gap:8px;min-height:38px;padding:2px 10px;align-items:center;justify-content:center}
 html.mob:not(.pt) #dock button svg{width:20px;height:20px;flex:none}
 html.tab #app[data-p=media]>#right>#wazep{min-height:0!important}   /* a 290px minimum made Navigation spill over Favorite places */
+/* iOS Safari: position:sticky inside #app (a padded, overflow:hidden grid) offsets the header by the safe-area inset a second time, which pushed it
+   ~50px down over the panel below and left blank bands at the top and bottom of the Home Screen app. #app never scrolls in these layouts
+   (each page scrolls inside itself), so the header and the Talk row simply sit in their grid rows. */
+html.scroll #top{position:relative;top:auto}
+html.scroll #bot{position:relative;bottom:auto}
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
