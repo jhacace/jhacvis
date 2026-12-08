@@ -2063,7 +2063,7 @@ function signOut(){post('/api/signout').then(()=>location.reload()).catch(()=>lo
 fetch('/api/me').then(r=>r.json()).then(m=>{const w=$('#who');w.textContent=m.login+' · '+m.role;
   meRemote=!!m.remote;myBuild=m.build||null;const so=$('#signout');so.hidden=false;so.onclick=signOut;
   const ac=$('#acct');ac.replaceChildren();const row=el('div','acct');const who=el('div');who.append(document.createTextNode('Signed in as '),el('b','',m.login),document.createTextNode(' · '+m.role+(m.remote?' · over Tailscale':' · on this Mac')));who.style.flex='1';
-  const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
+  const b=el('button','btn no','Sign out');b.onclick=signOut;row.append(who,b);ac.append(row);if(m.build){const v=el('div','mute','Page version '+m.build+' (if this differs from the Mac, close the app fully and reopen it)');v.style.marginTop='8px';ac.append(v)}w.title=m.remote?'Signed in over Tailscale':'Using the Mac directly';
   serverVoice=!!m.voice_server;serverMic=m.mic_ok!==false;if(window.__pushSpeak)window.__pushSpeak();if(m.role==='admin')locPing();
   if(m.role!=='admin')['#cmd','#stop','#stop2','#qa','#vcs'].forEach(q=>{const e=$(q);if(e)e.style.display='none'})}).catch(()=>{});
 spLoad();setInterval(spLoad,5000);

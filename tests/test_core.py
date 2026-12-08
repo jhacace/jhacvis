@@ -2200,6 +2200,7 @@ class BuildCheckTests(unittest.TestCase):
         self.assertRegex(webui.BUILD, r"^[0-9a-f]{10}$")
         self.assertIn("checkBuild", webui.PAGE)
         self.assertIn("m.build", webui.PAGE)
+        self.assertIn("Page version ", webui.PAGE)
 
 
 class EmbeddableVideoTests(unittest.TestCase):
