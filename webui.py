@@ -1313,7 +1313,7 @@ async def mute_endpoint(request):
 
 
 async def meetings_endpoint(request):
-    """Upcoming calendar events written by `proactive.py meetings` (refreshed every 10 minutes)."""
+    """Upcoming calendar events written by `proactive.py meetings` (refreshed every 3 minutes)."""
     if (err := _guard(request)):
         return err
     try:
