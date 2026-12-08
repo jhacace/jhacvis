@@ -1974,6 +1974,28 @@ class TestSlackWatch(unittest.TestCase):
         self.assertTrue(slack_watch.is_muted(path=f))
         self.assertTrue(slack_watch.is_muted(now=time.time() + 5 * 365 * 86400, path=f))   # still off years later
 
+    def test_prep_only_for_meetings_starting_in_10_to_40_minutes(self):
+        import proactive
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 7, 10, 0).astimezone()
+        def ev(i, m): return {"id": i, "title": i, "start": (now + timedelta(minutes=m)).isoformat()}
+        items = [ev("soon", 5), ev("ok", 20), ev("later", 90), ev("done", 30)]
+        got = proactive.prep_candidates(items, {"done"}, now.timestamp())
+        self.assertEqual([i["id"] for i in got], ["ok"])
+        self.assertEqual(proactive.prep_candidates([], set(), now.timestamp()), [])
+
+    def test_prep_and_watch_make_no_model_call_when_nothing_to_do(self):
+        import asyncio, proactive
+        from pathlib import Path
+        from unittest import mock
+        calls = []
+        async def fake_run(*a, **k): calls.append(1); return "[]"
+        with mock.patch.object(proactive, "run", fake_run), mock.patch.object(proactive, "in_quiet_hours", return_value=False), \
+             mock.patch.object(proactive, "MEETINGS_FILE", Path(tempfile.mkdtemp()) / "none.json"), \
+             mock.patch.object(proactive, "WATCH_OPT_IN", Path(tempfile.mkdtemp()) / "none"):
+            asyncio.run(proactive.prep()); asyncio.run(proactive.watch())
+        self.assertEqual(calls, [])
+
     def test_direct_watcher_health_decides_the_claude_fallback(self):
         import tempfile, time
         from pathlib import Path

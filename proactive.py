@@ -90,7 +90,7 @@ def in_quiet_hours(now: datetime | None = None) -> bool:
     return h >= QUIET[0] or h < QUIET[1]
 
 
-def options() -> ClaudeAgentOptions:
+def options(model: str | None = None, max_turns: int = 25) -> ClaudeAgentOptions:
     memory = memory_tools.index_text()
     return ClaudeAgentOptions(
         system_prompt=(
@@ -103,15 +103,16 @@ def options() -> ClaudeAgentOptions:
         mcp_servers={"jhacvis": memory_tools.server},
         cwd=str(HOME),
         setting_sources=["user"],
-        max_turns=25,
+        model=model,
+        max_turns=max_turns,
     )
 
 
-async def run(prompt: str) -> str:
+async def run(prompt: str, model: str | None = None, max_turns: int = 25) -> str:
     if slack_alerts_off():
         prompt += NO_SLACK
     out: list[str] = []
-    async for msg in query(prompt=prompt, options=options()):
+    async for msg in query(prompt=prompt, options=options(model, max_turns)):
         if isinstance(msg, AssistantMessage):
             out += [b.text for b in msg.content if isinstance(b, TextBlock)]
     return "\n".join(out).strip()
@@ -174,9 +175,15 @@ async def brief() -> None:
     print(text)
 
 
+WATCH_OPT_IN = HOME / "state" / "watch_on"   # the hourly Claude email/Slack scan only runs while this file exists
+
+
 async def watch() -> None:
     if in_quiet_hours():
         print("watch: quiet hours, skipped")
+        return
+    if not WATCH_OPT_IN.exists():
+        print("watch: off (create state/watch_on to enable it); no tokens used")
         return
     text = await run(
         "Check for URGENT items from the last 2 hours only: email from real people that needs a fast "
@@ -184,7 +191,8 @@ async def watch() -> None:
         "within 30 minutes that I may be unprepared for. Ignore newsletters, bots, and FYIs. "
         "Reply with ONLY a JSON array (no prose, no code fence) of objects "
         '{"id": "<stable source id e.g. thread id or message ts>", "summary": "<=15 words"}. '
-        "Empty array if nothing is urgent."
+        "Empty array if nothing is urgent.",
+        model=SLACK_MODEL, max_turns=10,
     )
     m = re.search(r"\[.*\]", text, re.S)
     try:
@@ -203,25 +211,50 @@ async def watch() -> None:
     print(f"watch: {len(items)} urgent, {len(new)} new")
 
 
+PREP_LEAD = (10, 40)   # minutes ahead of a meeting in which its prep note is made
+
+
+def prep_candidates(items: list, seen: set[str], now: float) -> list[dict]:
+    """Meetings starting 10-40 minutes from now that have no prep note yet. Pure: reads nothing, costs nothing."""
+    out = []
+    for it in items:
+        try:
+            mins = (datetime.fromisoformat(str(it["start"])).timestamp() - now) / 60
+        except (KeyError, TypeError, ValueError):
+            continue
+        if PREP_LEAD[0] <= mins <= PREP_LEAD[1] and it.get("id") and it["id"] not in seen:
+            out.append(it)
+    return out
+
+
 async def prep() -> None:
     now = datetime.now()
     if in_quiet_hours() or now.weekday() > 4:
         print("prep: off hours, skipped")
         return
+    state = HOME / "state" / "prep_seen.json"
+    seen = set(json.loads(state.read_text())) if state.exists() else set()
+    try:
+        data = json.loads(MEETINGS_FILE.read_text())
+        fresh = now.timestamp() - float(data.get("updated", 0)) < 1800
+        cands = prep_candidates(data.get("items", []), seen, now.timestamp()) if fresh else []
+    except (OSError, ValueError):
+        cands = []
+    if not cands:   # nothing to prepare for (or no fresh calendar data): no model call, no tokens
+        print("prep: no meeting to prepare for, no tokens used")
+        return
+    listing = "; ".join(f'{c["id"]} = {c.get("title", "meeting")}' for c in cands)
     text = await run(
-        f"It is {now:%A %H:%M}. Find calendar events that start 10 to 40 minutes from now (ignore all-day "
-        "events and focus blocks). For each, build a prep note from recent email, Slack and Jira: who is "
-        "attending, last interaction, open items, one suggested goal. Reply with ONLY a JSON array (no "
-        'prose, no code fence) of {"id": "<event id>", "title": "<event title>", "note": "<=40 words"}. '
-        "Empty array if none.")
+        f"It is {now:%A %H:%M}. These meetings start soon: {listing}. For each, build a prep note from recent "
+        "email, Slack and Jira: who is attending, last interaction, open items, one suggested goal. Reply with "
+        'ONLY a JSON array (no prose, no code fence) of {"id": "<the id given>", "title": "<title>", '
+        '"note": "<=40 words"}.', model=SLACK_MODEL, max_turns=12)
     m = re.search(r"\[.*\]", text, re.S)
     try:
         items = json.loads(m.group(0)) if m else []
     except json.JSONDecodeError:
         print("prep: unparseable output:", text[:200], file=sys.stderr)
         return
-    state = HOME / "state" / "prep_seen.json"
-    seen = set(json.loads(state.read_text())) if state.exists() else set()
     new = [i for i in items if isinstance(i, dict) and i.get("id") and i["id"] not in seen]
     for i in new:
         notify(f"Prep: {i.get('title', 'meeting')}", i.get("note", ""))
