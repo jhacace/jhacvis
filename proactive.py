@@ -227,7 +227,7 @@ SLACK_SEEN = HOME / "state" / "slack_ai_seen.json"
 ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI
 # Channels where EVERY new message (not written by me) raises an alert, besides DMs and @mentions: (name, channel id).
 WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]
-SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every minute (weekdays 08-21, else every 5)
+SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every minute from 08:00 to 21:00, else every 5
 
 
 def slack_options() -> ClaudeAgentOptions:
@@ -244,14 +244,14 @@ def slack_options() -> ClaudeAgentOptions:
 
 
 SLACK_LAST_RUN = HOME / "state" / "slack_last_run"
-FAST_HOURS = (8, 21)  # weekdays 08:00-21:00 the job runs every minute; at other times only every ~5 minutes
+FAST_HOURS = (8, 21)  # every day 08:00-21:00 the job runs every minute; at other times only every ~5 minutes
 
 
 def _slack_due(now: datetime | None = None) -> bool:
-    """launchd fires this job every 60 s. On weekdays 08:00-21:00 every firing runs; otherwise only one in five
-    (so evenings and weekends use about a fifth of the model calls). Records the run time when it goes ahead."""
+    """launchd fires this job every 60 s. From 08:00 to 21:00 every firing runs; otherwise only one in five
+    (so evenings use about a fifth of the model calls). Records the run time when it goes ahead."""
     now = now or datetime.now()
-    fast = now.weekday() < 5 and FAST_HOURS[0] <= now.hour < FAST_HOURS[1]
+    fast = FAST_HOURS[0] <= now.hour < FAST_HOURS[1]
     try:
         last = float(SLACK_LAST_RUN.read_text())
     except (OSError, ValueError):
