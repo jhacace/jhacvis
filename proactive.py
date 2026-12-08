@@ -227,7 +227,7 @@ SLACK_SEEN = HOME / "state" / "slack_ai_seen.json"
 ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI
 # Channels where EVERY new message (not written by me) raises an alert, besides DMs and @mentions: (name, channel id).
 WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]
-SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every 15 minutes
+SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every 5 minutes
 
 
 def slack_options() -> ClaudeAgentOptions:
