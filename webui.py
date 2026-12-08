@@ -1292,6 +1292,7 @@ async def mute_endpoint(request):
         except Exception:
             body = {}
         m = body.get("minutes", 0)
+        mode = "tomorrow" if m == "tomorrow" else "hour" if isinstance(m, (int, float)) and m > 0 else "off"
         if m == "tomorrow":
             t = datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
             until = (t + timedelta(days=1)).timestamp() if t <= datetime.now() else t.timestamp()
@@ -1300,16 +1301,21 @@ async def mute_endpoint(request):
         else:
             until = 0
         MUTE_FILE.parent.mkdir(exist_ok=True)
-        MUTE_FILE.write_text(json.dumps({"until": until}))
+        MUTE_FILE.write_text(json.dumps({"until": until, "mode": mode if until else "off"}))
         policy.audit("slack_alert_mute", "DRAFT", "user-click", {"until": int(until)}, "web")
     else:
         if (err := _guard(request)):
             return err
     try:
-        until = float(json.loads(MUTE_FILE.read_text()).get("until", 0))
+        saved = json.loads(MUTE_FILE.read_text())
+        until, mode = float(saved.get("until", 0)), str(saved.get("mode") or "")
     except Exception:
-        until = 0
-    return JSONResponse({"until": until if until > time.time() else 0})
+        until, mode = 0, ""
+    if until <= time.time():
+        return JSONResponse({"until": 0, "mode": "off"})
+    if mode not in ("hour", "tomorrow"):  # a file written before modes existed: judge by how long is left
+        mode = "tomorrow" if until - time.time() > 3600 else "hour"
+    return JSONResponse({"until": until, "mode": mode})
 
 
 async def meetings_endpoint(request):

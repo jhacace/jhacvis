@@ -1777,12 +1777,14 @@ function renderTrips(){renderGo();const T=$('#trips');if(!T)return;T.replaceChil
   if(d.recents.length){T.append(el('div','lbl2','Recent places'));d.recents.forEach(g=>T.append(tripRow(g.title,(g.count>1?g.count+'\u00d7 \u00b7 ':'')+ago(g.last),g.lat,g.lon,g.fav)))}
   const dt=document.createElement('details');dt.className='tall';dt.append(el('summary','','All trips ('+d.trips.length+')'));
   d.trips.forEach(t=>dt.append(tripRow(t.title,kmFmt(t.dist_m)+' \u00b7 '+minFmt(t.dur_s)+' \u00b7 '+ago(t.t)+(t.status==='arrived'?' \u00b7 \u2713 arrived':(t.status==='maps'||t.status==='waze')?' \u00b7 opened in Google Maps':''),t.lat,t.lon,t.fav)));T.append(dt)}
-(function(){const b=$('#bell');if(!b)return;let until=0;
+(function(){const b=$('#bell');if(!b)return;let until=0,mode='off';
+  /* three taps: on > muted 1 hour > muted until 7:00 AM tomorrow > on (the server remembers which step it is in) */
   const paint=()=>{const left=until-Date.now()/1000,m=left>0;b.classList.toggle('off',m);
-    b.lastChild.textContent=m?(left>36e3?'Muted until tomorrow':'Muted '+Math.ceil(left/60)+' min'):'Slack alerts on'};
-  const load=async()=>{try{const r=await fetch('/api/mute').then(x=>x.json());until=r.until||0;paint()}catch(e){}};
-  b.onclick=async()=>{const left=until-Date.now()/1000,next=left<=0?60:left<36e3?'tomorrow':0;
-    try{const r=await post('/api/mute',{minutes:next});until=r.until||0;paint()}catch(e){}};
+    b.lastChild.textContent=!m?'Slack alerts on':mode==='tomorrow'?'Muted until '+new Date(until*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'Muted '+Math.ceil(left/60)+' min'};
+  const take=r=>{until=r.until||0;mode=until>Date.now()/1000?(r.mode||'hour'):'off';paint()};
+  const load=async()=>{try{take(await fetch('/api/mute').then(x=>x.json()))}catch(e){}};
+  b.onclick=async()=>{const live=until-Date.now()/1000>0,next=!live?60:mode==='hour'?'tomorrow':0;
+    try{take(await post('/api/mute',{minutes:next}))}catch(e){}};
   load();setInterval(load,30000);setInterval(paint,20000)})();
 (function(){const b=$('#tclr');let armed=0;b.onclick=()=>{if(!armed){armed=1;b.textContent='Tap again';b.classList.add('arm');setTimeout(()=>{armed=0;b.textContent='Clear';b.classList.remove('arm')},3000);return}
   armed=0;b.textContent='Clear';b.classList.remove('arm');tripAct({action:'clear'})}})();
