@@ -254,8 +254,9 @@ def _media_hint(text: str, remote: bool) -> str:
     if not (remote and _PLAYISH.search(text)):
         return ""
     return ("[This request comes from an iPhone or iPad. To play a song or video, find it on YouTube with WebSearch and call "
-            "show_preview with the youtube.com/watch?v= link so it plays inside the Jhacvis window. Do not use Spotify for this "
-            "device and do not open another app.]\n")
+            "show_preview with the youtube.com/watch?v= link so it plays inside the Jhacvis window. This device cannot see any other "
+            "app, so never use Spotify, never open YouTube or another app, and never ask the user to open one. If show_preview says a "
+            "video cannot be embedded, search again and try another upload (official audio, lyric video, live) until one plays.]\n")
 
 
 CHAT_LOG = STATE_DIR / "chat_log.jsonl"   # what was said, for the nightly "what did I learn" pass (proactive.py reflect)

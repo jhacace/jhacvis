@@ -2199,3 +2199,23 @@ class BuildCheckTests(unittest.TestCase):
         self.assertRegex(webui.BUILD, r"^[0-9a-f]{10}$")
         self.assertIn("checkBuild", webui.PAGE)
         self.assertIn("m.build", webui.PAGE)
+
+
+class EmbeddableVideoTests(unittest.TestCase):
+    def test_unembeddable_videos_are_refused_so_another_upload_is_tried(self):
+        import preview
+        with mock.patch.object(preview, "embeddable", lambda v: False):
+            r = asyncio.run(preview.show_preview.handler({"src": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}))
+        self.assertTrue(r.get("is_error"))
+        self.assertIn("different upload", r["content"][0]["text"])
+        with mock.patch.object(preview, "embeddable", lambda v: True), mock.patch.object(preview, "show", lambda **k: {"kind": "video"}):
+            r = asyncio.run(preview.show_preview.handler({"src": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}))
+        self.assertFalse(r.get("is_error"))
+
+    def test_embeddable_follows_youtube_oembed(self):
+        import preview, httpx
+        for code, want in ((200, True), (401, False), (404, False)):
+            with mock.patch.object(httpx, "get", lambda *a, **k: mock.Mock(status_code=code)):
+                self.assertEqual(preview.embeddable("dQw4w9WgXcQ"), want)
+        with mock.patch.object(httpx, "get", mock.Mock(side_effect=httpx.ConnectError("x"))):
+            self.assertTrue(preview.embeddable("dQw4w9WgXcQ"))

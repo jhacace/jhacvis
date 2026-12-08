@@ -1966,6 +1966,7 @@ function spEnablePlayer(){
   spPlayer.addListener('player_state_changed',()=>spLoad(true));
   spPlayer.activateElement(); // inside the tap: this is what lets an iPhone or iPad make sound
   spPlayer.connect().then(ok=>{if(!ok)spNote('Could not start the player in this browser.',1)})}
+const spPhone=()=>meRemote&&['Smartphone','Tablet'].includes(spLikely());   /* a phone or iPad cannot be a Spotify device, so its songs play as videos inside Jhacvis */
 async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spWebId);
   const r=await post('/api/spotify/control',{action:'play',value:uri,device_id:(spWebId&&!other)?spWebId:undefined});spNote(r.ok?'Starting…':(r.error||'Spotify did not respond'),!r.ok);setTimeout(()=>spLoad(true),900)}
 (function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search music';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
@@ -1973,7 +1974,7 @@ async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spW
   f.onsubmit=async e=>{e.preventDefault();const q=i.value.trim();if(!q)return;out.replaceChildren(el('div','mute','Searching…'));let r;
     try{r=await fetch('/api/spotify/search?q='+encodeURIComponent(q)).then(x=>x.json())}catch(x){out.replaceChildren(el('div','smsg','Could not reach Jhacvis'));return}
     out.replaceChildren();if(!r.ok||!(r.results||[]).length){out.append(el('div','mute',r.error||'Nothing found.'));return}
-    r.results.forEach(t=>{const row=el('div','sdev'),nm=el('div','nm',t.name||'');nm.append(el('small','',t.by||''));const pb=el('button','btn');pb.append(ico('play'));pb.type='button';pb.setAttribute('aria-label','Play '+(t.name||''));pb.onclick=()=>spPlay(t.uri);row.append(nm,pb);out.append(row)})};
+    r.results.forEach(t=>{const row=el('div','sdev'),nm=el('div','nm',t.name||'');nm.append(el('small','',t.by||''));const pb=el('button','btn');pb.append(ico('play'));pb.type='button';pb.setAttribute('aria-label','Play '+(t.name||''));pb.onclick=()=>{if(spPhone())send('Play '+(t.name||'')+(t.by?' by '+t.by:'')+' (as a video inside Jhacvis)',true);else spPlay(t.uri)};row.append(nm,pb);out.append(row)})};
   X.append(f,out)})();
 const IC={prev:'<svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>',next:'<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',vol:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16.5 12a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>'};
 const ico=k=>{const t=document.createElement('template');t.innerHTML=IC[k];return t.content.firstChild};

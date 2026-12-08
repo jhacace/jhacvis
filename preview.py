@@ -66,6 +66,17 @@ def youtube_id(url: str) -> str | None:
     return cand if cand and _YT_ID.match(cand) else None
 
 
+def embeddable(vid: str) -> bool:
+    """False only when YouTube says this video cannot be embedded (oEmbed 401/403/404). A network problem counts as playable."""
+    import httpx
+    try:
+        r = httpx.get("https://www.youtube.com/oembed", params={"url": f"https://www.youtube.com/watch?v={vid}", "format": "json"},
+                      timeout=5, follow_redirects=False)
+    except httpx.HTTPError:
+        return True
+    return r.status_code not in (401, 403, 404)
+
+
 def _public_host(host: str) -> bool:
     import ipaddress, socket
     try:
@@ -196,6 +207,10 @@ def _err(t): return {"content": [{"type": "text", "text": f"error: {t}"}], "is_e
       "screenshots, reports, charts, pages.",
       {"src": str, "text": str, "title": str})
 async def show_preview(args: dict) -> dict:
+    vid = youtube_id(args.get("src", "")) if args.get("src") else None
+    if vid and not await __import__("asyncio").to_thread(embeddable, vid):
+        return _err("that YouTube video cannot play inside Jhacvis (the owner blocked embedding, or it is private or gone). "
+                    "Search again and pick a different upload of the same song or video, such as an official audio, lyric video or live version.")
     try:
         ev = show(src=args.get("src", ""), text=args.get("text", ""), title=args.get("title", ""))
         return _ok(f"showing {ev['kind']} on the stage")
