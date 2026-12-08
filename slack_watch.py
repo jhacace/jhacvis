@@ -10,6 +10,7 @@ Mute: state/mute.json {"until": <epoch>} (the web UI button writes it). Quiet ho
 """
 import json
 import os
+import ssl
 import subprocess
 import sys
 import time
@@ -54,10 +55,19 @@ def new_items(matches: list[dict], seen: set[str], me: str) -> list[dict]:
     return sorted(out, key=lambda m: float(m["ts"]))
 
 
+def _ssl_context() -> ssl.SSLContext:
+    """python.org builds on macOS ship without root certificates, so use certifi's bundle when it is installed."""
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
+
 def api(method: str, token: str, **params) -> dict:
     req = urllib.request.Request(f"https://slack.com/api/{method}", data=urllib.parse.urlencode(params).encode(),
                                  headers={"Authorization": f"Bearer {token}"})
-    with urllib.request.urlopen(req, timeout=20) as r:
+    with urllib.request.urlopen(req, timeout=20, context=_ssl_context()) as r:
         data = json.loads(r.read())
     if not data.get("ok"):
         raise RuntimeError(f"slack {method}: {data.get('error')}")
