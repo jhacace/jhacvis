@@ -793,6 +793,84 @@ html.mob #app[data-p=today]>#left>.panel:nth-child(3),html.mob #app[data-p=today
 html.mob #app[data-p=today]>#left>#mtgp{order:3;flex:1 1 100%!important;min-width:0;min-height:0}
 html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:4}html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:5}
 }
+
+/* ===== iPad fit pass: every page fits its pane on first load; long lists scroll inside their own panel ===== */
+html.tab #app[data-p=more]>#more{overflow:hidden;min-height:0;height:100%;gap:16px}
+html.tab #app[data-p=more]>#more>.view{min-height:0!important;flex:1 1 0!important;overflow:hidden}
+html.tab #app[data-p=more]>#more>#v-mem{flex:0 1 auto!important;max-height:34%}
+html.tab #app[data-p=more]>#more>.view>.pb{flex:1 1 0;min-height:0;overflow:auto}
+html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr);gap:16px;overflow:hidden;height:100%;padding-bottom:0;align-content:stretch}
+html.tab #app[data-p=media]>#right>.panel{min-height:0!important;max-height:none;overflow:hidden;display:flex;flex-direction:column;height:auto;align-self:stretch}
+html.tab #app[data-p=media]>#right>.panel>.pb{flex:1 1 0!important;min-height:0;max-height:none!important;overflow:auto!important}
+html.tab #app[data-p=media]>#right>#wazep{grid-column:1;grid-row:1}html.tab #app[data-p=media]>#right>#favp{grid-column:1;grid-row:2}html.tab #app[data-p=media]>#right>#tripsp{grid-column:1;grid-row:3}
+html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:2;grid-row:1}html.tab #app[data-p=media]>#right>#insp{grid-column:2;grid-row:2}html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:3}
+html.tab #wazep .dres{max-height:none}
+html.tab #app[data-p=today]>#left{grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)!important;overflow:hidden!important;height:100%}
+html.tab #app[data-p=today]>#left>.panel{min-height:0!important;overflow:hidden}
+html.tab #app[data-p=today]>#left>#mtgp,html.tab #app[data-p=today]>#left>.panel:nth-child(1),html.tab #app[data-p=today]>#left>.panel:nth-child(2){grid-row:2}
+html.tab #app[data-p=today]>#left>#mtgp>.pb,html.tab #app[data-p=today]>#left>.panel:nth-child(1)>.pb,html.tab #app[data-p=today]>#left>.panel:nth-child(2)>.pb{flex:1 1 0;min-height:0;max-height:none;overflow:auto}
+/* portrait: the big orb is only on the Chat page; the other pages get a slim status strip so the page below has room */
+html.tab.pt #app:not([data-p=home]):not([data-p=chat]){grid-template-rows:auto 108px minmax(0,1fr) auto auto}
+html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center{grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr)}
+html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #stage{display:none}
+html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #core{grid-column:1;grid-row:1}
+html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #now{grid-column:2;grid-row:1}
+@media(min-width:1100px){
+/* Chat/home info column: Today, Alerts (and Meetings when it is not beside the operations panels); Overview and Services live on the Today page */
+html.tab #app[data-p=chat]>#left>.panel:nth-child(1),html.tab #app[data-p=chat]>#left>.panel:nth-child(2),html.tab #app[data-p=home]>#left>.panel:nth-child(1),html.tab #app[data-p=home]>#left>.panel:nth-child(2){display:none}
+html.tab #app[data-p=chat]>#left,html.tab #app[data-p=home]>#left{overflow:hidden}
+html.tab #app[data-p=chat]>#left>.panel,html.tab #app[data-p=home]>#left>.panel{flex:1 1 0!important;min-height:0!important;display:flex;flex-direction:column;overflow:hidden}
+html.tab #app[data-p=chat]>#left>#mtgp,html.tab #app[data-p=home]>#left>#mtgp{flex:.75 1 0!important}
+html.tab #app[data-p=chat]>#left>.panel>.pb,html.tab #app[data-p=home]>#left>.panel>.pb{flex:1 1 0;min-height:0;max-height:none!important;overflow:hidden}
+html.tab #app[data-p=chat]>#mid,html.tab #app[data-p=home]>#mid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:1400px){html.tab #app[data-p=chat]>#mid,html.tab #app[data-p=home]>#mid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* second pass: tighter Go page, Memory body, Meetings order */
+html.tab #app[data-p=more]>#more>#v-mem>.pb{flex:0 1 auto}
+html.tab #wzchips{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important}
+html.tab #wzchips .wzgo{grid-column:span 2!important;min-height:44px!important;padding:6px!important;font-size:11px!important}html.tab #wzchips .big{grid-column:span 1!important}
+html.tab #wzchips button{min-height:40px!important;padding:6px 4px!important;font-size:11px!important;letter-spacing:.04em!important}
+html.tab #wazep .shelp,html.tab #wazep #wzhint{display:none}
+html.tab .insgrid{grid-template-columns:repeat(4,minmax(0,1fr))!important;gap:8px!important;margin-bottom:6px!important}
+html.tab .instile{padding:8px 9px!important}html.tab .instile b{font-size:21px!important;line-height:1.15;white-space:nowrap}html.tab .instile small{font-size:10px!important;letter-spacing:.06em!important}
+html.tab #app[data-p=media]>#right{grid-template-rows:minmax(0,1.7fr) minmax(0,.75fr) minmax(0,.75fr)}
+html.tab #app[data-p=media]>#right>.panel>.ph{padding:11px 14px 9px}html.tab #app[data-p=media]>#right>.panel>.pb{padding:10px 14px 12px}
+html.tab #app[data-p=chat]>#left>#mtgp,html.tab #app[data-p=home]>#left>#mtgp{order:3}
+/* third pass: Go page as a 4-row grid (Spotify spans two rows), insights as compact two-column rows */
+html.tab #app[data-p=media]>#right{grid-template-rows:minmax(0,1.6fr) minmax(0,.6fr) minmax(0,.75fr) minmax(0,.55fr)}html.tab #dres>.mute{font-size:12px;line-height:1.35}
+html.tab #app[data-p=media]>#right>#tripsp{grid-row:3/5}
+html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-row:1/3}
+html.tab #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3}
+html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:4}
+html.tab .insgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+html.tab .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:8px;padding:6px 10px!important}
+html.tab .instile b{font-size:17px!important;white-space:nowrap}html.tab .instile small{font-size:11px!important}
+/* ===== iPhone fit pass: same idea, one column; every panel is on screen and long ones scroll inside themselves ===== */
+html.mob #app[data-p=today]>#left{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.8fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,.95fr);gap:10px;height:100%;overflow:hidden!important;align-content:stretch;align-items:stretch}
+html.mob #app[data-p=today]>#left>.panel{min-height:0!important;flex:none!important;overflow:hidden;display:flex;flex-direction:column;order:0!important;min-width:0}
+html.mob #app[data-p=today]>#left>.panel:nth-child(3){grid-column:1/-1;grid-row:1}html.mob #app[data-p=today]>#left>.panel:nth-child(4){grid-column:1/-1;grid-row:2}
+html.mob #app[data-p=today]>#left>#mtgp{grid-column:1/-1;grid-row:3}
+html.mob #app[data-p=today]>#left>.panel:nth-child(1){grid-column:1;grid-row:4}html.mob #app[data-p=today]>#left>.panel:nth-child(2){grid-column:2;grid-row:4}
+html.mob #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1.35fr) minmax(0,.8fr) minmax(0,.95fr);gap:10px;height:100%;overflow:hidden!important;align-content:stretch}
+html.mob #app[data-p=media]>#right>.panel{min-height:0!important;flex:none!important;overflow:hidden;display:flex;flex-direction:column;min-width:0;max-height:none}
+html.mob #app[data-p=media]>#right>#wazep{grid-column:1/-1;grid-row:1}html.mob #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1/-1;grid-row:2}
+html.mob #app[data-p=media]>#right>#favp{grid-column:1;grid-row:3}html.mob #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3}
+html.mob #app[data-p=media]>#right>#tripsp{grid-column:1;grid-row:4}html.mob #app[data-p=media]>#right>.emg{grid-column:2;grid-row:4}
+html.mob #app[data-p=today]>#left>.panel>.pb,html.mob #app[data-p=media]>#right>.panel>.pb{flex:1 1 0!important;min-height:0;max-height:none!important;overflow:auto!important;padding:8px 12px 10px}
+html.mob #app[data-p=today]>#left>.panel>.ph,html.mob #app[data-p=media]>#right>.panel>.ph{padding:9px 12px 7px}
+html.mob #app[data-p=media]>#right>.emg .stop{width:100%;padding:10px 8px;font-size:11px}
+html.mob #wzchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+html.mob #wzchips .lbl{grid-column:1/-1}html.mob #wzchips .wzgo{grid-column:span 2;min-height:40px;padding:6px;font-size:11px}
+html.mob #wzchips .big{grid-column:span 1;min-height:36px;padding:4px 2px;font-size:10px;letter-spacing:.02em}
+html.mob .insgrid{grid-template-columns:1fr!important;gap:6px!important;margin-bottom:4px!important}
+html.mob .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:6px;padding:5px 8px!important}
+html.mob .instile b{font-size:15px!important;white-space:nowrap}html.mob .instile small{font-size:9.5px!important}
+html.mob .favs{grid-template-columns:1fr}
+html.mob #app[data-p=more]>#more{overflow:hidden;min-height:0;height:100%;gap:10px}
+html.mob #app[data-p=more]>#more>.view{min-height:0!important;flex:1 1 0!important;overflow:hidden}
+html.mob #app[data-p=more]>#more>#v-mem{flex:0 1 auto!important;max-height:30%}
+html.mob #app[data-p=more]>#more>.view>.pb{flex:1 1 0;min-height:0;overflow:auto}
+html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:0 1 auto}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -1069,8 +1147,11 @@ function sync(){
   $('#send').disabled=busy;$('#talk').disabled=false;$('#talk').classList.toggle('live',listening);
   $('#talk').textContent=convo?'● In conversation · tap to end':listening?'■ Listening · tap to stop':'Talk to Jhacvis';$('#talk').classList.toggle('live',convo||listening);
   $('#exc').textContent=exchanges+' exchanges'+(lastLat?' · '+lastLat.toFixed(1)+' s last':'')}
-function clock(){const n=new Date();$('#d1').textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('#d2').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})}
-function clockStrip(){const n=new Date();$('#sdt').textContent=n.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' \u00b7 '+n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
+/* the timezone this device is using: short name (e.g. GMT+8) and the zone id (e.g. Asia/Manila) */
+const tzShort=()=>{try{return (new Intl.DateTimeFormat([],{timeZoneName:'short'}).formatToParts(new Date()).find(x=>x.type==='timeZoneName')||{}).value||''}catch(e){return ''}};
+const tzId=()=>{try{return Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){return ''}};
+function clock(){const n=new Date();$('#d1').textContent=n.toLocaleDateString([],{weekday:'long',month:'long',day:'numeric',year:'numeric'});$('#d2').textContent=n.toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'})+' '+tzShort();$('#d2').title='Timezone: '+tzId()+' (from this device)';$('#d1').title=$('#d2').title}
+function clockStrip(){const n=new Date();$('#sdt').textContent=n.toLocaleDateString([],{weekday:'short',month:'short',day:'numeric'})+' \u00b7 '+n.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})+' '+tzShort()}
 clockStrip();setInterval(clockStrip,15000);
 clock();setInterval(clock,1000);
 let liveEl=null;
@@ -1435,7 +1516,7 @@ function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now
 async function loadMeetings(){if(window.__DEMO)return;try{calData=await fetch('/api/meetings').then(x=>x.json());renderMeetings()}catch(e){}}
 function renderMeetings(){const M=$('#mtgs');if(!M)return;const live=liveRows(),br=meetingsOf(lastState);
   let rows;if(live)rows=live;else if(br)rows=br.rows.map(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{1,3}T)?):\s*(.*)$/);return {b:sp?sp[1]:t,t:sp?sp[2]:''}});else return;
-  $('#mtc').textContent=rows.length||'';
+  $('#mtc').textContent=(rows.length?rows.length+' · ':'')+tzShort();$('#mtc').title='Meeting times are shown in '+tzId();
   const sig=JSON.stringify(rows);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
   loopOf(M,tk=>{if(!rows.length){tk.append(el('div','mute',live?'No more meetings through tomorrow.':'No meetings found in your latest brief.'));return}
     rows.forEach(r=>{const a=el('div','al info');const w=el('div');w.append(el('b','',r.b),el('span','',r.t));a.append(icon('clock'),w);
@@ -1523,7 +1604,7 @@ function wave(){const m=mode();amp+=((m==='listening'?.9:m==='idle'?.07:m==='wai
     const h=Math.max(1.5,v*wh*.95*(1+lvl*1.2));wx.fillStyle=m==='waiting'?'rgba(255,177,61,.9)':m==='listening'?'rgba(56,232,160,.9)':m==='thinking'?'rgba(176,130,255,.9)':'rgba(70,170,255,.9)';wx.fillRect(i*5,mid-h/2,3,h)}
   requestAnimationFrame(wave)}
 /* Meetings sits beside Current operations and Needs you; on iPhone, and on the iPad Today page, it moves into the Today column */
-function placeMeetings(){const P=$('#mtgp');if(!P)return;const h=document.documentElement,pgn=($('#app')||{dataset:{}}).dataset.p,to=h.classList.contains('mob')||(h.classList.contains('tab')&&pgn==='today')?$('#left'):$('#mid');
+function placeMeetings(){const P=$('#mtgp');if(!P)return;const h=document.documentElement,pgn=($('#app')||{dataset:{}}).dataset.p,wide=innerWidth>=1400&&innerWidth>innerHeight,to=h.classList.contains('mob')||(h.classList.contains('tab')&&(pgn==='today'||!wide))?$('#left'):$('#mid');
   if(to&&P.parentElement!==to){to.append(P);requestAnimationFrame(()=>requestAnimationFrame(()=>tickLoop($('#mtgs'))))}}
 function layout(){placeMeetings();size();wsize()}
 addEventListener('resize',layout);
