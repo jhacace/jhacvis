@@ -2290,3 +2290,16 @@ class KeepAwakeTests(unittest.TestCase):
         self.assertIn("data:video/mp4;base64,", page)
         self.assertIn("media-src 'self' blob: data:", webui.PAGE_HEADERS["Content-Security-Policy"])   # the fallback video is a data: URL
         self.assertIn("awakeinfo", page)                                                                 # shown on the More page for diagnosis
+
+
+class IpadConsoleLayoutTests(unittest.TestCase):
+    def test_ipad_landscape_gives_the_console_the_wide_area_and_puts_today_and_alerts_under_it(self):
+        import webui
+        page = webui.PAGE
+        blk = page.split("iPad landscape, Core and Chat pages")[1].split("prefers-reduced-motion")[0]
+        self.assertIn("grid-area:2/2/3/6!important", blk)                 # console spans the two right columns
+        self.assertIn("grid-area:4/2/5/3!important", blk)                 # Today under it
+        self.assertIn("grid-area:4/3/5/4!important", blk)                 # Alerts under it
+        self.assertIn("display:contents!important", blk)
+        self.assertIn("opsb", page)                                       # the Current operations bar shows only while something runs
+        self.assertIn("@media(pointer:coarse){\n/* iPad landscape", page.replace("\r", ""))   # touch screens only: the desktop layout is untouched
