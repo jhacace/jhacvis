@@ -799,7 +799,7 @@ html.tab #app[data-p=more]>#more{overflow:hidden;min-height:0;height:100%;gap:16
 html.tab #app[data-p=more]>#more>.view{min-height:0!important;flex:1 1 0!important;overflow:hidden}
 html.tab #app[data-p=more]>#more>#v-mem{flex:0 1 auto!important;max-height:34%}
 html.tab #app[data-p=more]>#more>.view>.pb{flex:1 1 0;min-height:0;overflow:auto}
-html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,.8fr) minmax(0,.8fr);gap:16px;overflow:hidden;height:100%;padding-bottom:0;align-content:stretch}
+html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.8fr) minmax(0,.7fr) minmax(0,.9fr);gap:16px;overflow:hidden;height:100%;padding-bottom:0;align-content:stretch}
 html.tab #app[data-p=media]>#right>.panel{min-height:0!important;max-height:none;overflow:hidden;display:flex;flex-direction:column;height:auto;align-self:stretch}
 html.tab #app[data-p=media]>#right>.panel>.pb{flex:1 1 0!important;min-height:0;max-height:none!important;overflow:auto!important}
 html.tab #app[data-p=media]>#right>#wazep{grid-column:1;grid-row:1}html.tab #app[data-p=media]>#right>#favp{grid-column:1;grid-row:2}html.tab #app[data-p=media]>#right>#tripsp{grid-column:1;grid-row:3}
@@ -897,6 +897,16 @@ html.mob .bnr .bt,html.tab .bnr .bt{font-size:12.5px}
 .bi2.now::after{content:"";position:absolute;left:0;bottom:-5px;height:2px;width:var(--pg,0%);background:linear-gradient(90deg,#ffb81c,#ffd37a);border-radius:2px;box-shadow:0 0 6px rgba(255,184,28,.7)}
 .bi2.wx em{color:var(--cy2)}
 .bnr.flash{animation:bflash 1.6s ease-out 1}@keyframes bflash{0%,40%{border-color:#ff5a4e;box-shadow:0 0 18px rgba(255,90,78,.75);background:rgba(255,90,78,.2)}100%{box-shadow:none}}
+html.tab #top .who:not(:empty){display:none}html.tab #top{row-gap:8px}html.tab #top>.sysok{margin-left:auto}
+html.mob:not(.pt) .bnr{display:none}   /* a sideways phone is only ~390px tall: keep the orb, skip the ticker */
+html.tab:not(.pt) .bnr{order:5}
+/* iPhone held sideways (~390px tall): slimmer header and one-line tabs so the orb is not squeezed behind the dock */
+html.mob:not(.pt) .strip{display:none}
+html.mob:not(.pt) #top{padding:6px 10px;gap:6px}
+html.mob:not(.pt) #dock{padding:4px 8px}
+html.mob:not(.pt) #dock button{flex-direction:row;gap:8px;min-height:38px;padding:2px 10px;align-items:center;justify-content:center}
+html.mob:not(.pt) #dock button svg{width:20px;height:20px;flex:none}
+html.tab #app[data-p=media]>#right>#wazep{min-height:0!important}   /* a 290px minimum made Navigation spill over Favorite places */
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
@@ -985,6 +995,9 @@ html.mob .bnr .bt,html.tab .bnr .bt{font-size:12.5px}
 
 <script>
 const $=s=>document.querySelector(s),log=$('#log');
+/* keep the newest message in view when the log's height changes (header ticker appearing, rotation, keyboard) */
+(function(){let near=true;log.addEventListener('scroll',()=>{near=log.scrollHeight-log.scrollTop-log.clientHeight<80},{passive:true});
+  if(window.ResizeObserver)new ResizeObserver(()=>{if(near)log.scrollTop=log.scrollHeight}).observe(log)})();
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!==undefined)e.textContent=x;return e};
 const post=(u,b)=>fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json());
 const hhmm=()=>new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',second:'2-digit'});
