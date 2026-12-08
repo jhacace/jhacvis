@@ -875,6 +875,29 @@ html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:0 1 auto}
 @keyframes mblink{0%,100%{box-shadow:0 0 0 0 rgba(255,184,28,0);background:rgba(255,184,28,.14)}50%{box-shadow:0 0 16px 2px rgba(255,184,28,.6);background:rgba(255,184,28,.34)}}
 .al.info.mnow{border-color:var(--gold,#ffb81c);background:rgba(255,184,28,.22);animation:mblink 1.2s ease-in-out infinite}
 .al.info.mnow b{color:#fff}.al.info.mnow span{color:#ffe9b8}.al.info.mnow>.ico{color:var(--gold,#ffb81c)}
+
+/* ---- Live ticker banner in the header: meetings in progress, soon, Slack and system alerts scroll right to left ---- */
+.bnr{flex:1 1 0;min-width:0;height:34px;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(120,215,255,.05);display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent)}
+.bnr[hidden]{display:none}
+.bt{display:flex;align-items:center;gap:44px;white-space:nowrap;will-change:transform;animation:bscroll var(--bd,30s) linear infinite;padding-left:var(--bf,100%);font:600 13px var(--mono);letter-spacing:.06em;color:var(--text)}
+.bnr:hover .bt,.bnr:focus-within .bt{animation-play-state:paused}
+@keyframes bscroll{from{transform:translateX(0)}to{transform:translateX(var(--bx,-100%))}}
+.bi2{display:inline-flex;align-items:center;gap:8px}
+.bi2 em{font-style:normal;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px;padding:2px 7px;border-radius:5px;border:1px solid var(--b2);color:var(--cy2)}
+.bi2.now em{color:#1a1000;background:var(--amber,#ffb81c);border-color:var(--amber,#ffb81c);animation:mblink 1.1s ease-in-out infinite}
+.bi2.now b{color:#ffd37a}
+.bi2.soon em{color:#ffd37a;border-color:rgba(255,184,28,.6)}
+.bi2.slack em{color:#ff9aa2;border-color:rgba(255,90,78,.6)}
+.bi2.bad em{color:#fff;background:rgba(255,77,94,.7);border-color:var(--bad)}
+.bi2.ok em{color:var(--ok);border-color:rgba(52,211,153,.55)}
+.bi2 span{color:var(--mute)}
+html.scroll .bnr{order:5;flex:1 1 100%;height:30px}html.tab #top{flex-wrap:wrap}html.tab #top>.sysok{margin-left:0}html.scroll .strip{order:6}
+html.mob .bnr .bt,html.tab .bnr .bt{font-size:12.5px}
+.bi2{position:relative}.bi2.lnk{cursor:pointer}.bi2.lnk:hover b{text-decoration:underline}
+.bi2.now::after{content:"";position:absolute;left:0;bottom:-5px;height:2px;width:var(--pg,0%);background:linear-gradient(90deg,#ffb81c,#ffd37a);border-radius:2px;box-shadow:0 0 6px rgba(255,184,28,.7)}
+.bi2.wx em{color:var(--cy2)}
+.bnr.flash{animation:bflash 1.6s ease-out 1}@keyframes bflash{0%,40%{border-color:#ff5a4e;box-shadow:0 0 18px rgba(255,90,78,.75);background:rgba(255,90,78,.2)}100%{box-shadow:none}}
+@media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -884,6 +907,7 @@ html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:0 1 auto}
     <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
     <button class="bell" id="bell" type="button" title="Slack alerts for DMs and @mentions: tap to cycle: mute 1 hour, mute until tomorrow, off until you tap again, then back on"><span class="bi"><svg class="bon" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><svg class="boff" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 9-5.2M18 11v6l1.5 2H8M10 21h4M4 4l16 16"/></svg></span><span class="bl">Slack alerts on</span></button>
     <button class="stop2" id="stop2" type="button" title="Emergency stop"><svg viewBox="0 0 24 24" aria-hidden="true" class="sico"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Stop</button>
+    <div class="bnr" id="bnr" role="marquee" aria-label="Live ticker: meetings and alerts" hidden><div class="bt" id="bt"></div></div>
     <div class="who" id="who"></div><button class="signout" id="signout" type="button" hidden>Sign out</button>
     <div class="sysok" id="sysok"><span class="led"></span><div><span id="sysst">All systems operational</span><small id="syssub">connecting</small></div></div>
     <div class="strip" id="strip"><span id="sdt"></span><span id="swx" hidden></span></div>
@@ -1512,6 +1536,35 @@ function meetingsOf(s){if(!s||!s.briefs)return null;
     if(on&&/^(?:[-•]|\*\s)/.test(l))rows.push(l.replace(/^(?:[-•]|\*)\s*/,'').replace(/\*\*/g,'').trim())}
   return {name:b.name,rows}}
 let calData=null;
+/* ---- Header ticker: builds items from meetings (now / soon), Slack alerts and urgent system alerts ---- */
+let sysAlertList=[],bnrNew=0;
+const left=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m>=60?Math.floor(m/60)+'h '+(m%60?m%60+'m':''):m+' min'};
+function tickBanner(){const now=Date.now();document.querySelectorAll('#bt [data-end]').forEach(i=>{const s=+i.dataset.start,e=+i.dataset.end;
+    i.querySelector('.bx').textContent=hm(new Date(e))+' \u00b7 '+left(e-now)+' left';i.style.setProperty('--pg',Math.min(100,Math.max(0,(now-s)/(e-s)*100))+'%')});
+  document.querySelectorAll('#bt [data-next]').forEach(i=>{i.querySelector('.bx').textContent=hm(new Date(+i.dataset.next))+' \u00b7 in '+left(i.dataset.next-now)})}
+function renderBanner(){const B=$('#bnr'),T=$('#bt');if(!B||!T)return;const items=[],now=Date.now();
+  const live=liveRows();
+  if(live){(calData.items||[]).forEach(x=>{const s=new Date(x.start),e=new Date(x.end||x.start);if(isNaN(s))return;
+    if(s<=now&&e>now)items.push({k:'now',tag:'In progress',a:x.title,s:+s,e:+e,link:x.link});
+    else if(s>now&&s-now<=30*6e4)items.push({k:'soon',tag:'Starting soon',a:x.title,next:+s,link:x.link})})}
+  slackAlerts.slice(0,6).forEach(a=>items.push({k:'slack',tag:'Slack',a:(a.from||'')+' \u00b7 '+(a.where||''),b:a.summary||''}));
+  sysAlertList.forEach(([c,t,s2])=>{if(c==='bad'||c==='')items.push({k:'bad',tag:'Alert',a:t,b:s2})});
+  if(live&&!items.some(i=>i.k==='soon')){const nx=calData.items.map(x=>({...x,s:new Date(x.start)})).filter(x=>x.s>now).sort((p,q)=>p.s-q.s)[0];
+    if(nx)items.push({k:'ok',tag:'Next',a:nx.title,next:+nx.s,link:nx.link})}
+  const wt=$('#wxt');if(wt&&wt.textContent&&!$('#wx').hidden)items.push({k:'wx',tag:'Weather',a:wt.textContent,b:($('#wxs')||{}).textContent||''});
+  if(!items.some(i=>i.k==='slack'||i.k==='bad'||i.k==='now'||i.k==='soon')&&live)items.unshift({k:'ok',tag:'All clear',a:'Nothing needs you right now'});
+  if(!items.length){B.hidden=true;T.replaceChildren();T.dataset.sig='';return}
+  const sig=JSON.stringify(items.map(i=>[i.k,i.a,i.b,i.link]));if(T.dataset.sig===sig&&!B.hidden){tickBanner();return}
+  const fresh=T.dataset.sig&&items.filter(i=>i.k==='slack').length>(T.dataset.slack|0);T.dataset.slack=items.filter(i=>i.k==='slack').length;T.dataset.sig=sig;B.hidden=false;
+  T.replaceChildren();items.forEach(it=>{const i=el('span','bi2 '+it.k);i.append(el('em','',it.tag),el('b','',it.a));
+    if(it.s){i.dataset.start=it.s;i.dataset.end=it.e}if(it.next)i.dataset.next=it.next;
+    if(it.s||it.next||it.b)i.append(el('span','bx',it.b||''));
+    if(it.link){i.classList.add('lnk');i.title='Open meeting';i.onclick=()=>window.open(it.link,'_blank','noopener')}T.append(i)});
+  tickBanner();
+  T.style.removeProperty('--bd');T.style.removeProperty('--bx');T.style.removeProperty('--bf');
+  B.classList.remove('flash');if(fresh){void B.offsetWidth;B.classList.add('flash')}
+  requestAnimationFrame(()=>{const cw=B.clientWidth,tw=T.scrollWidth;T.style.setProperty('--bf',cw+'px');T.style.setProperty('--bx',-tw+'px');T.style.setProperty('--bd',Math.max(14,(tw+cw)/70)+'s')})}
+
 const hm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now(),t0=new Date();t0.setHours(0,0,0,0);
   return calData.items.map(x=>({...x,s:new Date(x.start),e:new Date(x.end||x.start)})).filter(x=>!isNaN(x.s)&&(isNaN(x.e)?x.s:x.e)>now).map(x=>{
@@ -1521,7 +1574,7 @@ async function loadMeetings(){if(window.__DEMO)return;try{calData=await fetch('/
 function renderMeetings(){const M=$('#mtgs');if(!M)return;const live=liveRows(),br=meetingsOf(lastState);
   let rows;if(live)rows=live;else if(br)rows=br.rows.map(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{1,3}T)?):\s*(.*)$/);return {b:sp?sp[1]:t,t:sp?sp[2]:''}});else return;
   $('#mtc').textContent=(rows.length?rows.length+' · ':'')+tzShort();$('#mtc').title='Meeting times are shown in '+tzId();
-  const sig=JSON.stringify(rows);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
+  renderBanner();const sig=JSON.stringify(rows);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
   loopOf(M,tk=>{if(!rows.length){tk.append(el('div','mute',live?'No more meetings through tomorrow.':'No meetings found in your latest brief.'));return}
     rows.forEach(r=>{const a=el('div','al info'+(r.cur?' mnow':''));if(r.cur)a.setAttribute('aria-label','Meeting in progress: '+r.t);const w=el('div');w.append(el('b','',r.b),el('span','',r.t));a.append(icon('clock'),w);
       if(r.link){a.style.cursor='pointer';a.onclick=()=>window.open(r.link,'_blank','noopener')}tk.append(a)})})}
@@ -1531,7 +1584,7 @@ function renderAlerts(){const A=$('#alerts');const list=[];
   if(lastState){if(lastState.stale.length)list.push(['info',lastState.stale.length+' stale memories','Untouched for 90+ days — see the Memory tab']);
     const b=lastState.briefs[0];if(b){const m=b.text.match(/\*\*Unavailable:?\*\*:?\s*([^\n]+)/i)||b.text.match(/([^\n.]*(?:insufficient-scope|not authorized|re-authorize)[^\n.]*\.)/i);
       if(m)list.push(['','Source unavailable in brief',m[1].slice(0,260)])}}
-  $('#alc').textContent=(list.length+slackAlerts.length)||'';
+  $('#alc').textContent=(list.length+slackAlerts.length)||'';sysAlertList=list;renderBanner();
   const sig=JSON.stringify([list,slackAlerts]);if(A.dataset.sig===sig)return;A.dataset.sig=sig;   /* rebuild (and restart the loop) only when alerts change */
   loopOf(A,tk=>{slackAlerts.forEach(a=>tk.append(slackRow(a)));
     if(!list.length&&!slackAlerts.length)tk.append(el('div','mute','No alerts. All clear.'));
@@ -1809,7 +1862,7 @@ function renderGo(){
   const g=el('div','insgrid');g.append(tile(String(d.trips.length),'Trips'),tile(kmFmt(km),'Distance'),tile(minFmt(sec),'Road time'),tile(String(arr),'Arrived'));I.append(g);
   if(top)I.append(el('div','insrow','Most visited: '+top.title+' ('+(top.count||1)+'\u00d7)'));
   if(last)I.append(el('div','insrow','Last trip: '+last.title+' \u00b7 '+ago(last.t)))}
-renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);loadMeetings();setInterval(loadMeetings,60000);setInterval(renderMeetings,20000);
+renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);loadMeetings();setInterval(loadMeetings,60000);setInterval(renderMeetings,20000);setInterval(tickBanner,15000);addEventListener('resize',()=>{const T=$('#bt');if(T)T.dataset.sig=''; renderBanner()});
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
