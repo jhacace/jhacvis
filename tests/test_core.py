@@ -2279,3 +2279,14 @@ class NoteEndpointTests(unittest.TestCase):
         self.assertIn("/api/note", [r.path for r in webui.app.routes])
         src = open(webui.__file__).read()
         self.assertIn("local_only=True)", src.split("async def note_endpoint")[1][:300])
+
+
+class KeepAwakeTests(unittest.TestCase):
+    def test_screen_stays_on_with_wake_lock_and_a_silent_video_fallback(self):
+        import webui
+        page = webui.PAGE
+        self.assertIn("navigator.wakeLock.request('screen')", page)
+        self.assertIn("function holdVideo()", page)
+        self.assertIn("data:video/mp4;base64,", page)
+        self.assertIn("media-src 'self' blob: data:", webui.PAGE_HEADERS["Content-Security-Policy"])   # the fallback video is a data: URL
+        self.assertIn("awakeinfo", page)                                                                 # shown on the More page for diagnosis
