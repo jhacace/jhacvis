@@ -697,6 +697,16 @@ async def icon(request):
     return FileResponse(HOME / "icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
 
 
+async def manifest(request):
+    """Lets an iPhone/iPad (or Chrome) install the page as an app: own window, no browser bars. Holds no private data."""
+    body = {"name": "J.H.A.C.V.I.S", "short_name": "JHACVIS", "description": "Your personal command center",
+            "start_url": "/", "scope": "/", "display": "standalone", "orientation": "any",
+            "background_color": "#010610", "theme_color": "#010610",
+            "icons": [{"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+                      {"src": "/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}]}
+    return JSONResponse(body, media_type="application/manifest+json", headers={"Cache-Control": "public, max-age=3600"})
+
+
 async def index(request):
     ident, err = _identify(request)
     host = request.headers.get("host", "").lower()
@@ -1526,7 +1536,7 @@ async def _qa_watch() -> None:
 
 app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/preview/file", preview_file), Route("/api/preview/remote", preview_remote), Route("/api/preview", preview_post, methods=["POST"]), Route("/api/qa/tasks", qa_tasks), Route("/api/qa/act", qa_act, methods=["POST"]),
-    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
+    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
     Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
