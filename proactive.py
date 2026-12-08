@@ -227,7 +227,7 @@ SLACK_SEEN = HOME / "state" / "slack_ai_seen.json"
 ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI
 # Channels where EVERY new message (not written by me) raises an alert, besides DMs and @mentions: (name, channel id).
 WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]
-SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every 5 minutes
+SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every minute (weekdays 08-21, else every 5)
 
 
 def slack_options() -> ClaudeAgentOptions:
@@ -243,6 +243,27 @@ def slack_options() -> ClaudeAgentOptions:
     )
 
 
+SLACK_LAST_RUN = HOME / "state" / "slack_last_run"
+FAST_HOURS = (8, 21)  # weekdays 08:00-21:00 the job runs every minute; at other times only every ~5 minutes
+
+
+def _slack_due(now: datetime | None = None) -> bool:
+    """launchd fires this job every 60 s. On weekdays 08:00-21:00 every firing runs; otherwise only one in five
+    (so evenings and weekends use about a fifth of the model calls). Records the run time when it goes ahead."""
+    now = now or datetime.now()
+    fast = now.weekday() < 5 and FAST_HOURS[0] <= now.hour < FAST_HOURS[1]
+    try:
+        last = float(SLACK_LAST_RUN.read_text())
+    except (OSError, ValueError):
+        last = 0.0
+    if not fast and now.timestamp() - last < 290:
+        print("slack: off-peak, next check within 5 minutes")
+        return False
+    SLACK_LAST_RUN.parent.mkdir(exist_ok=True)
+    SLACK_LAST_RUN.write_text(str(now.timestamp()))
+    return True
+
+
 async def slack() -> None:
     """Notify on NEW Slack DMs and @mentions. Costs nothing when muted or in quiet hours (no model call at all)."""
     import slack_watch
@@ -251,6 +272,8 @@ async def slack() -> None:
         return
     if in_quiet_hours() or slack_watch.is_muted():
         print("slack: muted or quiet hours, skipped (no tokens used)")
+        return
+    if not _slack_due():
         return
     out: list[str] = []
     try:
