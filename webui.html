@@ -1182,8 +1182,12 @@ const CID=Math.random().toString(36).slice(2,12);
 let lastPos=null,placeName='';
 
 const useF=false;                                                 /* metric only: always °C, km, m */
-async function loadWeather(){if(window.__DEMO||!lastPos)return;
-  try{const r=await fetch('/api/weather?lat='+lastPos.lat.toFixed(3)+'&lon='+lastPos.lon.toFixed(3)+'&u='+(useF?'F':'C')).then(x=>x.json());
+/* Weather only needs a city-level point: use the live fix, else the last good one saved on this device, else the internet-connection estimate */
+async function wxPoint(){if(lastPos)return lastPos;
+  try{const o=JSON.parse(localStorage.getItem('jhacvis_wxpos')||'null');if(o&&Date.now()-o.t<7*864e5)return o}catch(e){}
+  try{const j=await fetch('https://ipwho.is/?fields=success,latitude,longitude').then(r=>r.json());if(j&&j.success&&j.latitude!=null)return {lat:+j.latitude,lon:+j.longitude}}catch(e){}return null}
+async function loadWeather(){if(window.__DEMO)return;const P=await wxPoint();if(!P)return;
+  try{const r=await fetch('/api/weather?lat='+(+P.lat).toFixed(3)+'&lon='+(+P.lon).toFixed(3)+'&u='+(useF?'F':'C')).then(x=>x.json());
     if(!r.ok)return;const w=$('#wx');w.hidden=false;$('#wxi').textContent=r.icon;$('#wxt').textContent=r.temp+'\u00b0'+r.unit;
     const sw=$('#swx');sw.hidden=false;sw.textContent=r.icon+' '+r.temp+'\u00b0'+r.unit+' '+r.words+(placeName?' \u00b7 '+placeName.split(',')[0]:'');
     $('#wxs').textContent=r.words+(r.high!=null?' \u00b7 H '+r.high+'\u00b0 L '+r.low+'\u00b0':'');w.title=r.words+(placeName?' in '+placeName:'')}catch(e){}}
@@ -1197,10 +1201,10 @@ function bestFix(ms=9000,target=80){return new Promise(ok=>{if(!navigator.geoloc
     e=>{lastGeoErr=e;if(!best){clearTimeout(to);fin()}},{enableHighAccuracy:true,maximumAge:0,timeout:ms})})}
 const posQuality=c=>!c?'none':(c.approx||c.acc>1000)?'approx':c.acc>150?'fair':'good';
 const accText=c=>!c?'':c.approx?'approximate, from the internet connection (can be several km off)':c.acc>1000?'rough position, \u00b1'+(c.acc/1000).toFixed(1)+' km':'GPS \u00b1'+c.acc+' m';
-function setFix(c){lastPos=c;post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:c.lat,lon:c.lon,acc:c.acc||5000}).then(r=>{if(r&&r.ok){placeName=r.place||'';showPlace();loadWeather()}}).catch(()=>{})}
-function locPing(){if(window.__DEMO||!navigator.geolocation)return;
+function setFix(c){lastPos=c;try{if(!c.approx)localStorage.setItem('jhacvis_wxpos',JSON.stringify({lat:c.lat,lon:c.lon,t:Date.now()}))}catch(e){}post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:c.lat,lon:c.lon,acc:c.acc||5000}).then(r=>{if(r&&r.ok){placeName=r.place||'';showPlace();loadWeather()}}).catch(()=>{})}
+function locPing(){if(window.__DEMO)return;if(!navigator.geolocation){loadWeather();return}
   navigator.geolocation.getCurrentPosition(p=>setFix({lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||9999),t:Date.now()}),
-    e=>{lastGeoErr=e},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
+    e=>{lastGeoErr=e;loadWeather()},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
 function showPlace(){const s=$('#navsm');if(s&&!rt)s.textContent=placeName?'\u{1F4CD} '+placeName.split(',').slice(0,2).join(','):'turn by turn'}
 setInterval(locPing,240000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)locPing()});
 
