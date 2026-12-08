@@ -1920,6 +1920,31 @@ class TestSlackWatch(unittest.TestCase):
         f.write_text(json.dumps({"until": time.time() - 5}))
         self.assertFalse(slack_watch.is_muted(path=f))
 
+    def test_paused_mute_has_no_timer(self):
+        import json, tempfile, time
+        from pathlib import Path
+        import slack_watch
+        f = Path(tempfile.mkdtemp()) / "mute.json"
+        f.write_text(json.dumps({"until": 4102444800.0, "mode": "paused"}))   # "Slack alerts off": 2100-01-01
+        self.assertTrue(slack_watch.is_muted(path=f))
+        self.assertTrue(slack_watch.is_muted(now=time.time() + 5 * 365 * 86400, path=f))   # still off years later
+
+    def test_direct_watcher_health_decides_the_claude_fallback(self):
+        import tempfile, time
+        from pathlib import Path
+        from unittest import mock
+        import slack_watch
+        ok = Path(tempfile.mkdtemp()) / "ok"
+        with mock.patch.object(slack_watch, "load_token", return_value=""):
+            ok.write_text(str(time.time()))
+            self.assertFalse(slack_watch.healthy(path=ok))            # no token: Claude must do the checking
+        with mock.patch.object(slack_watch, "load_token", return_value="xoxp-x"):
+            self.assertFalse(slack_watch.healthy(path=Path(tempfile.mkdtemp()) / "none"))   # never succeeded: fall back
+            ok.write_text(str(time.time() - 3600))
+            self.assertFalse(slack_watch.healthy(path=ok))            # stale (the watcher is failing): fall back
+            ok.write_text(str(time.time() - 30))
+            self.assertTrue(slack_watch.healthy(path=ok))             # working: Claude stays off
+
     def test_quiet_hours(self):
         from datetime import datetime
         import slack_watch

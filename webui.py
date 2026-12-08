@@ -1283,7 +1283,8 @@ ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"
 
 
 async def mute_endpoint(request):
-    """Slack alert mute: GET -> {until}; POST {"minutes": N | "tomorrow" | 0} sets it. Used by slack_watch.py."""
+    """Slack alert mute: GET -> {until, mode}; POST {"minutes": N | "tomorrow" | "off" | 0} sets it ("off" = no timer,
+    until tapped again; 0 = alerts on). Used by slack_watch.py and proactive.py."""
     if request.method == "POST":
         if (err := _guard(request, post=True, admin=True)):
             return err
@@ -1292,8 +1293,10 @@ async def mute_endpoint(request):
         except Exception:
             body = {}
         m = body.get("minutes", 0)
-        mode = "tomorrow" if m == "tomorrow" else "hour" if isinstance(m, (int, float)) and m > 0 else "off"
-        if m == "tomorrow":
+        mode = "tomorrow" if m == "tomorrow" else "paused" if m == "off" else "hour" if isinstance(m, (int, float)) and m > 0 else "off"
+        if m == "off":  # "Slack alerts off": no timer, stays off until the bell is tapped again
+            until = 4102444800.0  # 2100-01-01
+        elif m == "tomorrow":
             t = datetime.now().replace(hour=7, minute=0, second=0, microsecond=0)
             until = (t + timedelta(days=1)).timestamp() if t <= datetime.now() else t.timestamp()
         elif isinstance(m, (int, float)) and 0 < m <= 7 * 24 * 60:
@@ -1313,7 +1316,7 @@ async def mute_endpoint(request):
         until, mode = 0, ""
     if until <= time.time():
         return JSONResponse({"until": 0, "mode": "off"})
-    if mode not in ("hour", "tomorrow"):  # a file written before modes existed: judge by how long is left
+    if mode not in ("hour", "tomorrow", "paused"):  # a file written before modes existed: judge by how long is left
         mode = "tomorrow" if until - time.time() > 3600 else "hour"
     return JSONResponse({"until": until, "mode": mode})
 

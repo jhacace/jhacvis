@@ -882,7 +882,7 @@ html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:0 1 auto}
     <div class="date"><span id="d1"></span><b id="d2"></b></div>
     <div class="wx" id="wx" hidden><span id="wxi"></span><b id="wxt"></b><small id="wxs"></small></div>
     <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
-    <button class="bell" id="bell" type="button" title="Slack alerts for DMs and @mentions: tap to mute for 1 hour, then until tomorrow, then back on"><span class="bi"><svg class="bon" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><svg class="boff" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 9-5.2M18 11v6l1.5 2H8M10 21h4M4 4l16 16"/></svg></span><span class="bl">Slack alerts on</span></button>
+    <button class="bell" id="bell" type="button" title="Slack alerts for DMs and @mentions: tap to cycle: mute 1 hour, mute until tomorrow, off until you tap again, then back on"><span class="bi"><svg class="bon" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><svg class="boff" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 9-5.2M18 11v6l1.5 2H8M10 21h4M4 4l16 16"/></svg></span><span class="bl">Slack alerts on</span></button>
     <button class="stop2" id="stop2" type="button" title="Emergency stop"><svg viewBox="0 0 24 24" aria-hidden="true" class="sico"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Stop</button>
     <div class="who" id="who"></div><button class="signout" id="signout" type="button" hidden>Sign out</button>
     <div class="sysok" id="sysok"><span class="led"></span><div><span id="sysst">All systems operational</span><small id="syssub">connecting</small></div></div>
@@ -1778,12 +1778,12 @@ function renderTrips(){renderGo();const T=$('#trips');if(!T)return;T.replaceChil
   const dt=document.createElement('details');dt.className='tall';dt.append(el('summary','','All trips ('+d.trips.length+')'));
   d.trips.forEach(t=>dt.append(tripRow(t.title,kmFmt(t.dist_m)+' \u00b7 '+minFmt(t.dur_s)+' \u00b7 '+ago(t.t)+(t.status==='arrived'?' \u00b7 \u2713 arrived':(t.status==='maps'||t.status==='waze')?' \u00b7 opened in Google Maps':''),t.lat,t.lon,t.fav)));T.append(dt)}
 (function(){const b=$('#bell');if(!b)return;let until=0,mode='off';
-  /* three taps: on > muted 1 hour > muted until 7:00 AM tomorrow > on (the server remembers which step it is in) */
+  /* four taps: on > muted 1 hour > muted until 7:00 AM tomorrow > off (until tapped again) > on. The server remembers the step. */
   const paint=()=>{const left=until-Date.now()/1000,m=left>0;b.classList.toggle('off',m);
-    b.lastChild.textContent=!m?'Slack alerts on':mode==='tomorrow'?'Muted until '+new Date(until*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'Muted '+Math.ceil(left/60)+' min'};
+    b.lastChild.textContent=!m?'Slack alerts on':mode==='paused'?'Slack alerts off':mode==='tomorrow'?'Muted until '+new Date(until*1000).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}):'Muted '+Math.ceil(left/60)+' min'};
   const take=r=>{until=r.until||0;mode=until>Date.now()/1000?(r.mode||'hour'):'off';paint()};
   const load=async()=>{try{take(await fetch('/api/mute').then(x=>x.json()))}catch(e){}};
-  b.onclick=async()=>{const live=until-Date.now()/1000>0,next=!live?60:mode==='hour'?'tomorrow':0;
+  b.onclick=async()=>{const live=until-Date.now()/1000>0,next=!live?60:mode==='hour'?'tomorrow':mode==='tomorrow'?'off':0;
     try{take(await post('/api/mute',{minutes:next}))}catch(e){}};
   load();setInterval(load,30000);setInterval(paint,20000)})();
 (function(){const b=$('#tclr');let armed=0;b.onclick=()=>{if(!armed){armed=1;b.textContent='Tap again';b.classList.add('arm');setTimeout(()=>{armed=0;b.textContent='Clear';b.classList.remove('arm')},3000);return}

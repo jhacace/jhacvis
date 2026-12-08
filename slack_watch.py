@@ -26,6 +26,7 @@ SEEN = STATE / "slack_seen.json"
 MUTE = STATE / "mute.json"
 QUIET = (22, 7)
 KEEP_SEEN = 400
+OK_FILE = STATE / "slack_watch_ok"  # touched after every successful run: proof the direct watcher is working
 ALERTS = STATE / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI (same file proactive.py writes)
 WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]  # every new message here alerts, like DMs/mentions
 
@@ -35,6 +36,17 @@ def load_token() -> str:
     if not t and TOKEN_FILE.exists():  # lines starting with # are comments (the file ships with a hint)
         t = next((l.strip() for l in TOKEN_FILE.read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")), "")
     return t
+
+
+def healthy(max_age: float = 600, now: float | None = None, path: Path = OK_FILE) -> bool:
+    """True when a token is set AND the direct watcher succeeded within max_age seconds. While this is true the slower
+    Claude check in proactive.py stays off: Claude is only the fallback for when the direct watcher is missing or failing."""
+    if not load_token():
+        return False
+    try:
+        return (now or time.time()) - float(path.read_text()) <= max_age
+    except (OSError, ValueError):
+        return False
 
 
 def is_muted(now: float | None = None, path: Path = MUTE) -> bool:
@@ -98,6 +110,7 @@ def main() -> int:
         for m in res.get("messages", {}).get("matches", []):
             m["_kind"] = kind
             found.setdefault(m["ts"], m)
+    OK_FILE.write_text(str(time.time()))  # the API answered: the direct watcher is healthy
     fresh = new_items(list(found.values()), seen, me)
     seen.update(m["ts"] for m in fresh)
     SEEN.write_text(json.dumps(sorted(seen)[-KEEP_SEEN:]))

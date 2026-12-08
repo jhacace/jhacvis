@@ -268,8 +268,8 @@ def _slack_due(now: datetime | None = None) -> bool:
 async def slack() -> None:
     """Notify on NEW Slack DMs and @mentions. Costs nothing when muted or in quiet hours (no model call at all)."""
     import slack_watch
-    if slack_watch.load_token():
-        print("slack: direct watcher (slack_watch.py, every 60s) is active; skipping the slow model poll")
+    if slack_watch.healthy():
+        print("slack: the direct watcher (slack_watch.py) is working; Claude is only the fallback, so skipping the model check")
         return
     if in_quiet_hours() or slack_watch.is_muted():
         print("slack: muted or quiet hours, skipped (no tokens used)")
