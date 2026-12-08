@@ -1412,12 +1412,20 @@ function meetingsOf(s){if(!s||!s.briefs)return null;
     if(/^\*\*[^*]+\*\*:?\s*$/.test(l)||/^#{1,4}\s/.test(l)){on=/^(?:\*\*|#+\s*)(?:Calendar|Schedule)/i.test(l);continue}
     if(on&&/^(?:[-•]|\*\s)/.test(l))rows.push(l.replace(/^(?:[-•]|\*)\s*/,'').replace(/\*\*/g,'').trim())}
   return {name:b.name,rows}}
-function renderMeetings(){const M=$('#mtgs');if(!M)return;const r=meetingsOf(lastState);if(!r)return;
-  $('#mtc').textContent=r.rows.length||'';
-  const sig=JSON.stringify(r);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
-  loopOf(M,tk=>{if(!r.rows.length){tk.append(el('div','mute','No meetings found in your latest brief.'));return}
-    r.rows.forEach(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{2,3}T)?):\s*(.*)$/);
-      const a=el('div','al info');const w=el('div');w.append(el('b','',sp?sp[1]:t),el('span','',sp?sp[2]:''));a.append(icon('clock'),w);tk.append(a)})})}
+let calData=null;
+const hm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now(),t0=new Date();t0.setHours(0,0,0,0);
+  return calData.items.map(x=>({...x,s:new Date(x.start),e:new Date(x.end||x.start)})).filter(x=>!isNaN(x.s)&&(isNaN(x.e)?x.s:x.e)>now).map(x=>{
+    const day=Math.round((new Date(x.s).setHours(0,0,0,0)-t0)/864e5),on=x.s<=now;
+    return {b:(on?'Now':day===0?'Today':day===1?'Tomorrow':x.s.toLocaleDateString([],{weekday:'short'}))+' \u00b7 '+hm(x.s)+(isNaN(x.e)||+x.e===+x.s?'':'\u2013'+hm(x.e)),t:x.title,link:x.link}})}
+async function loadMeetings(){if(window.__DEMO)return;try{calData=await fetch('/api/meetings').then(x=>x.json());renderMeetings()}catch(e){}}
+function renderMeetings(){const M=$('#mtgs');if(!M)return;const live=liveRows(),br=meetingsOf(lastState);
+  let rows;if(live)rows=live;else if(br)rows=br.rows.map(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{1,3}T)?):\s*(.*)$/);return {b:sp?sp[1]:t,t:sp?sp[2]:''}});else return;
+  $('#mtc').textContent=rows.length||'';
+  const sig=JSON.stringify(rows);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
+  loopOf(M,tk=>{if(!rows.length){tk.append(el('div','mute',live?'No more meetings through tomorrow.':'No meetings found in your latest brief.'));return}
+    rows.forEach(r=>{const a=el('div','al info');const w=el('div');w.append(el('b','',r.b),el('span','',r.t));a.append(icon('clock'),w);
+      if(r.link){a.style.cursor='pointer';a.onclick=()=>window.open(r.link,'_blank','noopener')}tk.append(a)})})}
 function renderAlerts(){const A=$('#alerts');const list=[];
   if(sysd){if(sysd.disk>85)list.push(['bad','Disk almost full',sysd.disk+'% used']);if(sysd.cpu>90)list.push(['','CPU load high',sysd.cpu+'%']);
     if(sysd.batt!=null&&sysd.batt<20)list.push(['bad','Battery low',sysd.batt+'%'])}
@@ -1697,7 +1705,7 @@ function renderGo(){
   const g=el('div','insgrid');g.append(tile(String(d.trips.length),'Trips'),tile(kmFmt(km),'Distance'),tile(minFmt(sec),'Road time'),tile(String(arr),'Arrived'));I.append(g);
   if(top)I.append(el('div','insrow','Most visited: '+top.title+' ('+(top.count||1)+'\u00d7)'));
   if(last)I.append(el('div','insrow','Last trip: '+last.title+' \u00b7 '+ago(last.t)))}
-renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);
+renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);loadMeetings();setInterval(loadMeetings,60000);
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
