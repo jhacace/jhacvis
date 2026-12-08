@@ -28,6 +28,7 @@ from claude_agent_sdk import (
     ClaudeAgentOptions,
     PermissionResultAllow,
     PermissionResultDeny,
+    ResultMessage,
     TextBlock,
     query,
 )
@@ -244,6 +245,25 @@ def slack_options() -> ClaudeAgentOptions:
     )
 
 
+SLACK_SPEND = HOME / "state" / "slack_ai_spend.json"
+SLACK_DAILY_BUDGET_USD = 0.50   # hard cap on what the Claude fallback may spend per day (reported cost of each run)
+
+
+def _slack_spend_today(now: datetime | None = None, path: Path | None = None) -> float:
+    day = f"{now or datetime.now():%Y-%m-%d}"
+    try:
+        d = json.loads((path or SLACK_SPEND).read_text())
+        return float(d.get("usd", 0)) if d.get("day") == day else 0.0
+    except (OSError, ValueError):
+        return 0.0
+
+
+def _slack_spend_add(usd: float, now: datetime | None = None, path: Path | None = None) -> None:
+    now, path = now or datetime.now(), path or SLACK_SPEND
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps({"day": f"{now:%Y-%m-%d}", "usd": round(_slack_spend_today(now, path) + max(0.0, usd), 5)}))
+
+
 SLACK_LAST_RUN = HOME / "state" / "slack_last_run"
 FAST_HOURS = (8, 21)  # every day 08:00-21:00 the job runs every minute; at other times only every ~5 minutes
 
@@ -274,6 +294,9 @@ async def slack() -> None:
     if in_quiet_hours() or slack_watch.is_muted():
         print("slack: muted or quiet hours, skipped (no tokens used)")
         return
+    if _slack_spend_today() >= SLACK_DAILY_BUDGET_USD:
+        print(f"slack: today's ${SLACK_DAILY_BUDGET_USD:.2f} Claude budget is used up; checking again tomorrow")
+        return
     if not _slack_due():
         return
     out: list[str] = []
@@ -294,18 +317,20 @@ async def slack() -> None:
 async def _slack_query(out: list[str]) -> None:
     async for msg in query(prompt=(
             "Search my Slack with slack_search_public_and_private (nothing else, do not open threads): "
-            "(1) direct messages and @mentions of me from the last 10 minutes, and (2) every new message in "
+            "(1) direct messages and @mentions of me from the last 30 minutes, and (2) every new message in "
             + ", ".join(f"#{n} (filter in:<#{i}>)" for n, i in WATCH_CHANNELS)
-            + " from the last 10 minutes. Anything older than 10 minutes must NOT be returned, even if it looks unanswered. "
+            + " from the last 30 minutes. Anything older than 30 minutes must NOT be returned, even if it looks unanswered. "
             "Exclude messages I wrote myself. "
             "Reply with ONLY a JSON array (no prose, no code fence) of objects "
             '{"id": "<exact Slack ts of the message, like 1796747840.123456>", "from": "<sender name>", "where": "DM or #channel", "summary": "<=12 words"}. '
             "Use the channel name as where (e.g. #triage-greendot-product-bugs) for channel messages. Empty array if none."), options=slack_options()):
         if isinstance(msg, AssistantMessage):
             out += [b.text for b in msg.content if isinstance(b, TextBlock)]
+        elif isinstance(msg, ResultMessage):
+            _slack_spend_add(msg.total_cost_usd or 0.0)   # count what this run cost against today's budget
 
 
-SLACK_MAX_AGE = 15 * 60  # an alert for a message older than this is stale: the model sometimes ignores the time window
+SLACK_MAX_AGE = 35 * 60  # an alert for a message older than this is stale: the model sometimes ignores the time window
 
 
 def _slack_recent(item: dict, now: float | None = None) -> bool:

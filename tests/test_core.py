@@ -242,9 +242,24 @@ class ProactiveTests(unittest.TestCase):
         self.assertTrue(ok("1796747840.123456"))     # a minute old
         self.assertTrue(ok("1796747840"))            # the model dropped the decimals
         self.assertFalse(ok("1796696801.045879"))    # about 14 hours old
-        self.assertFalse(ok("1796746000.1"))         # 31 minutes old
+        self.assertTrue(ok("1796746000.1"))          # 31 minutes old: still inside the 35-minute window (checks run every 25)
+        self.assertFalse(ok("1796745500.1"))         # 40 minutes old
         self.assertFalse(ok("yesterday"))            # not a timestamp
         self.assertFalse(ok(""))
+
+    def test_slack_claude_daily_budget(self):
+        import proactive, tempfile
+        from datetime import datetime
+        from pathlib import Path
+        f = Path(tempfile.mkdtemp()) / "spend.json"
+        d1, d2 = datetime(2026, 12, 8, 10), datetime(2026, 12, 9, 10)
+        self.assertEqual(proactive._slack_spend_today(d1, f), 0.0)
+        for _ in range(3):
+            proactive._slack_spend_add(0.012, d1, f)
+        self.assertAlmostEqual(proactive._slack_spend_today(d1, f), 0.036)
+        proactive._slack_spend_add(0.47, d1, f)
+        self.assertGreaterEqual(proactive._slack_spend_today(d1, f), proactive.SLACK_DAILY_BUDGET_USD)   # cap reached: the job stops
+        self.assertEqual(proactive._slack_spend_today(d2, f), 0.0)                                       # a new day starts at zero
 
     def test_calendar_ics_events(self):
         import calendar_ics
