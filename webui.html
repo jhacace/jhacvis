@@ -424,7 +424,7 @@ html.scroll #app[data-p=more]>#more .view{display:flex!important;grid-area:auto}
 html.scroll #left>.panel:nth-child(3){order:-2}html.scroll #left>.panel:nth-child(4){order:-1}
 html.scroll #app[data-p=chat]>#mid{overflow:hidden;padding-bottom:0}
 html.scroll #mid>.panel:first-child{flex:1 1 0!important;min-height:0}
-html.scroll #mid>.panel:nth-child(2){display:none}html.scroll #mid>.panel:nth-child(3){display:none}
+html.scroll #mid>.panel:nth-child(2){display:none}html.scroll #mid>.panel:nth-child(3){display:none}html.scroll #mid>.panel:nth-child(4){display:none}
 html.scroll #app.busy #mid>.panel:nth-child(2),html.scroll #app.alert #mid>.panel:nth-child(3){display:flex;max-height:120px}
 html.scroll #log{flex:1 1 0;height:auto;min-height:0}
 html.scroll #log .m{font-size:15px}
@@ -527,9 +527,9 @@ html:not(.scroll) #title h1{font-size:clamp(26px,3vw,44px)}
 html:not(.scroll) #cs{display:none}
 html:not(.scroll) #nowt{font-size:15px;-webkit-line-clamp:3}
 /* chat: the main workspace, bigger type and bubbles */
-html:not(.scroll) #mid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) clamp(110px,16vh,170px);gap:16px;overflow:hidden}
-html:not(.scroll) #mid>.panel:nth-child(1){grid-column:1/3;min-height:0}
-html:not(.scroll) #mid>.panel:nth-child(2),html:not(.scroll) #mid>.panel:nth-child(3){min-height:0}
+html:not(.scroll) #mid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) clamp(110px,16vh,170px);gap:16px;overflow:hidden}
+html:not(.scroll) #mid>.panel:nth-child(1){grid-column:1/-1;min-height:0}
+html:not(.scroll) #mid>.panel:nth-child(n+2){min-height:0}
 html:not(.scroll) #log{padding:18px 22px;gap:14px}
 html:not(.scroll) .m{max-width:82%;font-size:14.5px;padding:12px 16px}
 html:not(.scroll) #ctabs{padding:12px 18px 4px}
@@ -575,7 +575,6 @@ html.tab #app[data-p=chat]>#left>.panel:nth-child(3),html.tab #app[data-p=home]>
 html.tab #app[data-p=chat]>#left>.panel:nth-child(4),html.tab #app[data-p=home]>#left>.panel:nth-child(4){order:2;min-height:110px}
 html.tab #app[data-p=chat]>#left>.panel:nth-child(1),html.tab #app[data-p=home]>#left>.panel:nth-child(1){order:3}
 html.tab #app[data-p=chat]>#left>.panel:nth-child(2),html.tab #app[data-p=home]>#left>.panel:nth-child(2){order:4;min-height:150px}
-html.tab #app[data-p=chat]>#left>#mtgp,html.tab #app[data-p=home]>#left>#mtgp{order:2;min-height:150px}
 html.tab #app[data-p=chat] #brief,html.tab #app[data-p=home] #brief{max-height:300px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:rgba(120,215,255,.45) transparent}
 html.tab .panel{transition:border-color .2s,box-shadow .2s}html.tab .panel:hover{border-color:var(--b2);box-shadow:0 10px 22px -14px rgba(0,0,0,.65)}
 html.tab #top .date{display:block}
@@ -592,9 +591,9 @@ html.tab #dock{max-width:560px;justify-self:end;width:100%}
 html.tab #dock button{flex-direction:row;gap:9px;font-size:12px;min-height:46px}
 html.tab #dock button svg{width:20px;height:20px}
 /* chat tab: big conversation, operations and needs side by side underneath */
-html.tab #app[data-p=chat]>#mid,html.tab #app[data-p=home]>#mid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) clamp(170px,23vh,230px);gap:16px;overflow:hidden}
-html.tab #mid>.panel:nth-child(1){grid-column:1/3;min-height:0!important}
-html.tab #mid>.panel:nth-child(2),html.tab #mid>.panel:nth-child(3){display:flex!important;max-height:none!important;min-height:0!important;overflow:hidden}
+html.tab #app[data-p=chat]>#mid,html.tab #app[data-p=home]>#mid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:minmax(0,1fr) clamp(170px,23vh,230px);gap:16px;overflow:hidden}
+html.tab #mid>.panel:nth-child(1){grid-column:1/-1;min-height:0!important}
+html.tab #mid>.panel:nth-child(n+2){display:flex!important;max-height:none!important;min-height:0!important;overflow:hidden}
 html.tab #log{height:auto;min-height:0}
 html.tab .m{font-size:15px;max-width:80%}
 /* today + media tabs: two roomy columns */
@@ -622,7 +621,7 @@ html.tab #left>.panel,html.tab #right>.panel{height:auto;overflow:visible}
 html.tab #brief{max-height:none;overflow:visible}
 html.tab #mid>.panel:nth-child(1){display:flex}
 html.tab #mid #log{flex:1 1 0;height:auto;min-height:0}
-html.tab #mid>.panel:nth-child(2) .pb,html.tab #mid>.panel:nth-child(3) .pb{flex:1;overflow:auto;min-height:0}
+html.tab #mid>.panel:nth-child(n+2) .pb{flex:1;overflow:auto;min-height:0}
 html.tab #app[data-p=chat]>#mid,html.tab #app[data-p=home]>#mid{align-self:stretch;height:100%}
 }
 
@@ -807,7 +806,6 @@ html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:4;flex:1 1 calc(50% 
     <div class="panel" style="flex:1.1"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></i>Services<small>from your activity</small></div><div class="pb" id="svc"></div></div>
     <div class="panel" style="flex:2.1"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></i>Today<small id="bdate"></small><a class="blink" href="/brief" target="_blank" rel="noopener">Full page ↗</a></div><div class="pb brief" id="brief"></div></div>
     <div class="panel" style="flex:.55;min-height:80px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></i>Alerts<small id="alc"></small></div><div class="pb" id="alerts"></div></div>
-    <div class="panel" id="mtgp" style="flex:1;min-height:110px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>Meetings<small id="mtc"></small></div><div class="pb" id="mtgs"></div></div>
   </div>
 
   <div class="col" id="center">
@@ -839,6 +837,7 @@ html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:4;flex:1 1 calc(50% 
       <form id="cmd"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="send" type="submit" title="Send">➤</button></form></div>
     <div class="panel" style="flex:.7"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></i>Current operations<small id="opc"></small></div><div class="pb" id="ops"></div></div>
     <div class="panel" style="flex:.6"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2h.01"/></svg></i>Needs you<small id="ndc"></small></div><div class="pb" id="needs"></div></div>
+    <div class="panel" id="mtgp" style="flex:1;min-height:110px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>Meetings<small id="mtc"></small></div><div class="pb" id="mtgs"></div></div>
   </div>
 
   <div class="col" id="right">
@@ -1352,6 +1351,7 @@ $('#stop2').onclick=()=>post('/api/stop');
 function pg(p){const a=$('#app');a.dataset.p=p;document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.p===p||(p==='home'&&b.dataset.p==='chat'&&document.documentElement.classList.contains('tab'))));
   const pane={home:'#center',chat:'#mid',today:'#left',media:'#right',more:'#more'}[p],e=pane&&$(pane);if(e&&p!=='chat')e.scrollTop=0;
   if(p==='media')loadTrips();
+  if(typeof placeMeetings==='function')placeMeetings();
   if(p==='chat'||(p==='home'&&document.documentElement.classList.contains('tab')))setTimeout(()=>{log.scrollTop=log.scrollHeight},30);
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
 document.querySelectorAll('#dock button').forEach(b=>b.onclick=()=>pg(b.dataset.p));
@@ -1508,7 +1508,10 @@ function wave(){const m=mode();amp+=((m==='listening'?.9:m==='idle'?.07:m==='wai
   for(let i=0;i<n;i++){const t=i/n,env=Math.sin(t*Math.PI),v=Math.abs(Math.sin(i*.45+wt)*.55+Math.sin(i*.17-wt*1.3)*.45)*amp*env;
     const h=Math.max(1.5,v*wh*.95*(1+lvl*1.2));wx.fillStyle=m==='waiting'?'rgba(255,177,61,.9)':m==='listening'?'rgba(56,232,160,.9)':m==='thinking'?'rgba(176,130,255,.9)':'rgba(70,170,255,.9)';wx.fillRect(i*5,mid-h/2,3,h)}
   requestAnimationFrame(wave)}
-function layout(){size();wsize()}
+/* Meetings sits beside Current operations and Needs you; on iPhone, and on the iPad Today page, it moves into the Today column */
+function placeMeetings(){const P=$('#mtgp');if(!P)return;const h=document.documentElement,pgn=($('#app')||{dataset:{}}).dataset.p,to=h.classList.contains('mob')||(h.classList.contains('tab')&&pgn==='today')?$('#left'):$('#mid');
+  if(to&&P.parentElement!==to){to.append(P);requestAnimationFrame(()=>requestAnimationFrame(()=>tickLoop($('#mtgs'))))}}
+function layout(){placeMeetings();size();wsize()}
 addEventListener('resize',layout);
 requestAnimationFrame(()=>{layout();frame();wave()});
 
