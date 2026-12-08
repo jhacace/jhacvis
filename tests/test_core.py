@@ -2306,3 +2306,27 @@ class IpadConsoleLayoutTests(unittest.TestCase):
         self.assertIn("opsx", page)                                       # running tools show in the console header, not in a panel that squeezes the chat
         self.assertIn("html.needsb.tab:not(.pt) #app[data-p=home],html.needsb.tab:not(.pt) #app[data-p=chat]{grid-template-rows:auto minmax(250px,1fr)", page)   # the editor is never pushed out
         self.assertIn("@media(pointer:coarse){\n/* iPad landscape", page.replace("\r", ""))   # touch screens only: the desktop layout is untouched
+
+
+class ConsoleEverywhereTests(unittest.TestCase):
+    def test_console_tabs_and_shortcuts_layout_applies_on_every_device(self):
+        import webui
+        page = webui.PAGE
+        blk = page.split("Console layout on every device")[1].split("prefers-reduced-motion")[0]
+        self.assertIn("#mid>.panel:nth-child(1)>#ctabs{grid-column:1/3;grid-row:1", blk)          # tabs in the header
+        self.assertIn("#mid>.panel:nth-child(1)>#qa{grid-column:2;grid-row:2", blk)               # shortcuts on the right
+        self.assertIn("@container (max-width:560px)", blk)                                         # icon rail when the console is narrow
+        self.assertNotIn("@media(pointer:coarse)", blk)                                            # not limited to touch screens
+        st = page[page.index("<style>"):page.index("</style>")]
+        self.assertEqual(st.count("{"), st.count("}"))                                             # no unbalanced braces swallowing later rules
+        self.assertIn("b.title=l;b.setAttribute('aria-label',l)", page)                            # icon-only buttons stay labelled
+
+
+class ChatFontSizeTests(unittest.TestCase):
+    def test_chat_text_is_smaller_by_default_and_adjustable(self):
+        import webui
+        page = webui.PAGE
+        self.assertIn("#log .m{font-size:var(--cfs,14px)!important}", page)
+        self.assertIn("jhacvis_chatfs", page)
+        self.assertIn("Smaller chat text", page)
+        self.assertIn("Larger chat text", page)

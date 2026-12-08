@@ -958,7 +958,6 @@ html.tab #top .date{white-space:nowrap}
 html.tab .bnr{margin-top:2px}
 html.mob #top{row-gap:8px}
 @media(pointer:coarse){
-@media(pointer:coarse){
 /* iPad landscape, Core and Chat pages: the Command console is wide (it takes the space the Today and Alerts column used to have) and
    Today, Alerts and Meetings sit in a row under it, each a comfortable size. Current operations and Needs you appear in a slim row
    only while something is running or waiting. Desktop, iPad portrait and iPhone are unchanged. #mid and #left are dissolved
@@ -999,6 +998,32 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #cmd,html.tab:not(.
 html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #send,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #send,html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) #attach,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) #attach{width:42px!important;height:42px!important}
 html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.pt) #app[data-p=chat]>#mid>.panel:nth-child(1) .ph{padding-top:8px!important;padding-bottom:8px!important}
 }
+#exc{display:none}
+/* Console layout on every device: the chat tabs sit in the console header and the shortcut buttons are a column on the right,
+   so the conversation gets the height. When the console is narrow (phones, small windows) the tabs and shortcuts shrink to icons. */
+#mid>.panel:nth-child(1){display:grid!important;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto auto auto;container-type:inline-size;position:relative}
+#mid>.panel:nth-child(1)>.ph{grid-column:1/3;grid-row:1}
+#mid>.panel:nth-child(1)>#ctabs{grid-column:1/3;grid-row:1;justify-self:end;align-self:center;display:flex;gap:6px;padding:0 12px 0 6px;margin:0;border:0;background:none;z-index:3;max-width:100%;overflow:hidden}
+#mid>.panel:nth-child(1)>#ctabs button{min-height:28px;height:28px;padding:0 10px;font-size:11px}
+#mid>.panel:nth-child(1)>#log{grid-column:1;grid-row:2;min-height:0}
+#mid>.panel:nth-child(1)>#qa{grid-column:2;grid-row:2;display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:8px;width:150px;padding:10px 10px 10px 8px;min-height:0;overflow-y:auto;overflow-x:hidden;border-left:1px solid var(--line)}
+#mid>.panel:nth-child(1)>#qa .qchip{width:100%;justify-content:flex-start;min-height:34px;padding:6px 10px;font-size:11px;white-space:nowrap;flex:none}
+#mid>.panel:nth-child(1)>#caption{grid-column:1/3;grid-row:3}
+#mid>.panel:nth-child(1)>#atts{grid-column:1/3;grid-row:4}
+#mid>.panel:nth-child(1)>#cmd{grid-column:1/3;grid-row:5}
+@container (max-width:560px){
+  #mid>.panel:nth-child(1)>#qa{width:54px;padding:8px 6px;align-items:center}
+  #mid>.panel:nth-child(1)>#qa .qchip{width:42px;height:42px;min-height:42px;padding:0;justify-content:center;font-size:0}
+  #mid>.panel:nth-child(1)>#qa .qchip .ico{margin:0}
+  #mid>.panel:nth-child(1)>#ctabs{justify-self:end;padding:0 8px 0 0}
+  #mid>.panel:nth-child(1)>#ctabs button{padding:0 8px}
+  #mid>.panel:nth-child(1)>#ctabs button>span:not(.ico){display:none}
+  #mid>.panel:nth-child(1)>.ph small{display:none}
+}
+/* chat text size: smaller by default, A- / A+ in the console header (remembered) */
+#log .m{font-size:var(--cfs,14px)!important}
+#ctabs .fsz{display:inline-flex;gap:4px;margin-left:6px;flex:none}
+#ctabs .fsz .fszb{min-width:32px;justify-content:center;padding:0 8px!important;letter-spacing:0;text-transform:none;font-weight:700}
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
@@ -1375,11 +1400,18 @@ function setScope(sc,quiet){if(!SCOPES[sc])sc='all';scope=sc;try{localStorage.se
   let shown=0;log.querySelectorAll('.m').forEach(m=>{const v=sc==='all'||m.dataset.sc===sc;m.hidden=!v;if(v)shown++});
   const old=$('#tabhint');if(old)old.remove();if(!shown&&SCOPES[sc].empty){const h=el('div','tabhint',SCOPES[sc].empty);h.id='tabhint';log.append(h)}
   const qa=$('#qa');qa.replaceChildren();
-  if(SCOPES[sc].chips)SCOPES[sc].chips.forEach(([i,l,p])=>{const b=el('button','qchip');b.append(icon(i),document.createTextNode(l));b.type='button';b.onclick=()=>send(p);qa.append(b)});else baseChips.forEach(c=>qa.append(c));
+  if(SCOPES[sc].chips)SCOPES[sc].chips.forEach(([i,l,p])=>{const b=el('button','qchip');b.append(icon(i),document.createTextNode(l));b.type='button';b.title=l;b.setAttribute('aria-label',l);b.onclick=()=>send(p);qa.append(b)});else baseChips.forEach(c=>qa.append(c));
   $('#q').placeholder=SCOPES[sc].ph;log.scrollTop=log.scrollHeight}
 Object.entries(SCOPES).forEach(([k,v])=>{const b=el('button','');b.type='button';b.dataset.sc=k;b.setAttribute('role','tab');
   b.append(icon(v.icon),el('span','',v.label),el('i','dot'));b.onclick=()=>setScope(k);$('#ctabs').append(b)});
 setScope(scope);
+
+/* ---- chat text size (A- / A+ in the console header, remembered on this device) ---- */
+(function(){const KEY='jhacvis_chatfs';let fs=14;try{const v=+localStorage.getItem(KEY);if(v>=11&&v<=22)fs=v}catch(e){}
+  const ap=()=>document.documentElement.style.setProperty('--cfs',fs+'px');ap();
+  const mk=(t,l,d)=>{const b=el('button','fszb',t);b.type='button';b.title=l;b.setAttribute('aria-label',l);
+    b.onclick=()=>{fs=Math.max(11,Math.min(22,fs+d));try{localStorage.setItem(KEY,String(fs))}catch(e){}ap();const g=$('#log');if(g)g.scrollTop=g.scrollHeight};return b};
+  const w=el('span','fsz');w.append(mk('A\u2212','Smaller chat text',-1),mk('A+','Larger chat text',1));const t=$('#ctabs');if(t)t.append(w)})();
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
 
@@ -1636,7 +1668,7 @@ function phoneTalk(){
   try{r.start()}catch(e){rec=null;listening=false;sync()}}
 [['brief','Brief me','Give me my morning brief for today.'],['urgent','Urgent','Check for anything urgent across email, Slack and Jira right now.'],
  ['prep','Prep meeting','Prep me for my next meeting.'],['wrap','Wrap up','Give me an end-of-day wrap-up.']].forEach(([i,l,p])=>{
-  [$('#qa'),$('#nowq')].forEach(h=>{const b=el('button','qchip');b.append(icon(i),document.createTextNode(l));b.type='button';b.onclick=()=>send(p);h.append(b)})});
+  [$('#qa'),$('#nowq')].forEach(h=>{const b=el('button','qchip');b.append(icon(i),document.createTextNode(l));b.type='button';b.title=l;b.setAttribute('aria-label',l);b.onclick=()=>send(p);h.append(b)})});
 baseChips=Array.from($('#qa').children);setScope(scope);
 const TRY=['pause the music','navigate home','what is on my calendar today?','volume 30','play some jazz','correct my grammar: me and him goes'];let ti=0;
 setInterval(()=>{const q=$('#q');if(q&&!q.value&&document.activeElement!==q){ti=(ti+1)%TRY.length;q.placeholder='> Try: '+TRY[ti]}},6000);
