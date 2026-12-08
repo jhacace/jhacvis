@@ -31,8 +31,8 @@ WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]  # every new 
 
 def load_token() -> str:
     t = os.environ.get("SLACK_USER_TOKEN", "").strip()
-    if not t and TOKEN_FILE.exists():
-        t = TOKEN_FILE.read_text().strip()
+    if not t and TOKEN_FILE.exists():  # lines starting with # are comments (the file ships with a hint)
+        t = next((l.strip() for l in TOKEN_FILE.read_text().splitlines() if l.strip() and not l.lstrip().startswith("#")), "")
     return t
 
 
