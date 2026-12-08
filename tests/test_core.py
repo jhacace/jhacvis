@@ -1150,7 +1150,8 @@ class VoiceSpeedTests(unittest.TestCase):
     def test_page_and_server_pass_the_conversation_flag(self):
         import webui
         self.assertIn("convo:convo", webui.PAGE)
-        self.assertIn("speakQ(sent,true)", webui.PAGE)
+        self.assertIn("say2(sent)", webui.PAGE)
+        self.assertIn("function bargeIn()", webui.PAGE)
         self.assertIn("SentenceSpeaker(instant=self.convo)", open(webui.__file__).read())
 
     def test_say_queued_marks_instant_items(self):
@@ -2130,3 +2131,14 @@ class UploadTests(unittest.TestCase):
             os.utime(old, (time.time() - 31 * 86400,) * 2)
             self.assertEqual(webui.purge_uploads(), 1)                         # 30-day retention
             self.assertFalse(old.exists())
+
+
+class GreetingTests(unittest.TestCase):
+    def test_only_the_first_reply_of_a_session_greets(self):
+        import jhacvis
+        prompt = jhacvis.build_system_prompt()
+        self.assertIn("[first reply of the session]", prompt)
+        self.assertNotIn("Begin EVERY reply with a short, friendly greeting", prompt)
+        self.assertTrue(jhacvis.FIRST_REPLY.startswith("[first reply of the session]"))
+        src = open(jhacvis.__file__).read() + open(__import__("webui").__file__).read()
+        self.assertIn("self.greeted", src)

@@ -39,6 +39,7 @@ if VOICE_MODE:
     import voice
 
 HOME = Path(__file__).parent
+FIRST_REPLY = "[first reply of the session]\n"   # prefixed to the first message of a session: the only reply that greets
 SESSION_FILE = HOME / "state" / "session_id"
 session_allow: set[str] = set()  # tools the user said "always" to, this run only
 last_reply_at = 0.0
@@ -63,10 +64,10 @@ Dismissing brief items: when the user says something in the brief is done, handl
 so future briefs leave it out, and confirm in one short sentence.
 Use the metric system only: Celsius, kilometres, metres, km/h, kilograms and litres. Never use Fahrenheit, miles,
 feet, inches or pounds; convert anything you read from a source into metric.
-Always address the user as "Sir Ace". Begin EVERY reply with a short, friendly greeting that includes the name
-(for example "Good morning, Sir Ace.", "Welcome back, Sir Ace.", "At your service, Sir Ace.", "Hello, Sir Ace."),
-using the right time of day and varying the wording, then give the answer right away. Keep the greeting to a few
-words so spoken replies stay quick. In voice mode, replies are 1-3 spoken sentences:
+Always address the user as "Sir Ace". Do NOT greet in every reply: never open with "Good morning", "Welcome back",
+"At your service", "Hello" or similar, and do not repeat the name each time; lead with the answer. Greet (one short
+phrase with the name, right time of day) ONLY when the message starts with the marker [first reply of the session],
+and never mention the marker. In voice mode, replies are 1-3 spoken sentences:
 lead with the answer, offer detail only if useful. Never read out URLs, IDs or long lists.
 
 You are also a capable general assistant, like a good chat assistant. Questions about language (grammar,
@@ -267,6 +268,7 @@ async def main() -> None:
     async with ClaudeSDKClient(options=make_options(resume_id, partial=VOICE_MODE)) as client:
         mode = "hands-free: say 'Jhacvis, ...'" if HANDS_FREE else "voice: Enter to talk" if VOICE_MODE else "text"
         print(f"Jhacvis online ({mode}). /quit to exit, /memory, /audit.\n")
+        greeted = bool(resume_id)   # a resumed conversation has already been greeted
         while True:
             prompt = await get_input(client)
             if prompt is None or prompt.strip().lower() in ("exit", "quit", "/quit"):
@@ -293,7 +295,8 @@ async def main() -> None:
             said: list[str] = []
             failure = None
             try:
-                await client.query(prompt)
+                await client.query(("" if greeted else FIRST_REPLY) + prompt)
+                greeted = True
                 async for msg in client.receive_response():
                     if isinstance(msg, StreamEvent):
                         ev = msg.event or {}

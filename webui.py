@@ -263,6 +263,7 @@ class Hub:
         self._listen_stop = None
         self.cid = None
         self.convo = False
+        self.greeted = False   # Jhacvis greets once per session, not in every reply
         self.mac_speak = False  # replies to the Mac's own mic are spoken only when the page's Speak switch is on
 
     def emit(self, ev: dict) -> None:
@@ -393,7 +394,9 @@ class Hub:
                     client = jhacvis.ClaudeSDKClient(
                         options=jhacvis.make_options(None, gate=self.gate, extra_prompt=EXTRA_PROMPT, partial=True))
                     await client.connect()
-                await client.query(location_context(self.cid, self.origin == "remote") + text)
+                first = "" if self.greeted else jhacvis.FIRST_REPLY
+                self.greeted = True
+                await client.query(first + location_context(self.cid, self.origin == "remote") + text)
                 async for msg in client.receive_response():
                     if isinstance(msg, jhacvis.StreamEvent):
                         ev = msg.event or {}
