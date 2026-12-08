@@ -2189,7 +2189,8 @@ class PhoneMediaTests(unittest.TestCase):
         self.assertEqual(webui._media_hint("play some jazz", False), "")        # the Mac keeps using Spotify
         self.assertEqual(webui._media_hint("what's the weather", True), "")
         page = webui.PAGE
-        self.assertIn("pvFull(ev.kind!=='video'&&innerWidth<700)", page)          # video is never full screen
+        self.assertIn("pvFull(false);", page)          # every preview opens inside the Jhacvis window; full screen is the user's choice
+        self.assertNotIn("innerWidth<700);", page.split("function pvOpen")[1][:600])
         self.assertIn("fs=0", page)
 
 
