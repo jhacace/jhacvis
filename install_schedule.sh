@@ -4,7 +4,11 @@ set -e
 case "${1:-install}" in install|uninstall) ;; *) echo "usage: $0 install|uninstall"; exit 2;; esac
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 D="$HOME/Library/LaunchAgents"; mkdir -p "$D" "$ROOT/logs"
-for j in brief watch prep wrap slackai meetings meetalert calsync slack; do
+# brief and wrap are no longer scheduled: they run only on request (menu bar, web quick actions, or `proactive.py brief|wrap`).
+for j in brief wrap; do
+  P="$D/com.jhacvis.$j.plist"; launchctl bootout "gui/$(id -u)" "$P" 2>/dev/null || true; rm -f "$P"
+done
+for j in watch prep slackai meetings meetalert calsync slack; do
   P="$D/com.jhacvis.$j.plist"
   launchctl bootout "gui/$(id -u)" "$P" 2>/dev/null || true
   if [ "${1:-install}" = "install" ]; then

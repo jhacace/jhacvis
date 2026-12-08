@@ -27,7 +27,7 @@ import policy
 import voice
 
 HOME = Path(__file__).parent
-JOBS = ("brief", "watch", "prep", "wrap")
+JOBS = ("watch", "prep")   # scheduled jobs the menu can pause; brief and wrap run only on request
 HOTKEY = os.environ.get("JHACVIS_HOTKEY", "<ctrl>+<alt>+<space>")
 EXTRA_PROMPT = ("\n\nInterface: you are running from the Mac menu bar. Your reply is shown as a notification "
                 "and spoken aloud: answer in 1-2 short sentences; put anything longer in a brief summary and "
@@ -133,6 +133,7 @@ class JhacvisApp(rumps.App):
             None,
             rumps.MenuItem("Open latest brief", callback=self.open_brief),
             rumps.MenuItem("Run brief now", callback=lambda _: self.run_job("brief")),
+            rumps.MenuItem("Run wrap-up now", callback=lambda _: self.run_job("wrap")),
             rumps.MenuItem("Run watch now", callback=lambda _: self.run_job("watch")),
             self.jobs_item, None,
             rumps.MenuItem("Open terminal Jhacvis", callback=self.open_terminal),
