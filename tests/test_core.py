@@ -2258,3 +2258,12 @@ class SpotifyInWindowTests(unittest.TestCase):
         self.assertIn("'__barge__'", page)
         self.assertIn("if(!meRemote)post('/api/hush')", page)          # the Mac's own voice is stopped too
         self.assertNotIn("if(!heard){deferred=true;try{r.stop()}catch(e){}return}", page)   # the old line that ended the take on the first tick
+
+
+class IpadLayoutTests(unittest.TestCase):
+    def test_core_column_fits_its_cell_on_ipad(self):
+        import webui
+        page = webui.PAGE
+        self.assertIn("html.tab:not(.pt) #center #now{flex:0 1 auto;min-height:96px;max-height:34%;overflow-y:auto", page)
+        self.assertIn("html.tab:not(.pt) #center #stage{flex:1 1 auto;min-height:150px}", page)
+        self.assertIn(".op>span:nth-child(2){flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis", page)
