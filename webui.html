@@ -942,6 +942,13 @@ html.tab.pt #center #now{overflow-y:auto}
 .op{min-width:0}.op>span:nth-child(2){flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .op .tier{flex:none}.op .ts{flex:none}
 #ops,#needs{overflow-x:hidden}
+/* A saved orb size (the drag handle) used to lock the orb with flex:none, so the other boxes spilled out of the column. Keep the
+   size the user chose when there is room, but let it shrink when there is not. */
+html.rs.tab:not(.pt) #app #center #stage,html.rs.mob #app #center #stage{flex:0 1 var(--sh)!important;height:auto!important;min-height:120px!important}
+html.mob #app #center{min-height:0}
+html.mob #app[data-p=home]>#center{overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+html.mob #app #center #core{flex:none}
+html.mob #app #center #now{flex:0 1 auto;min-height:84px;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">

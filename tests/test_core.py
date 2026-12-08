@@ -2268,3 +2268,5 @@ class IpadLayoutTests(unittest.TestCase):
         self.assertIn("html.tab:not(.pt) #center #now{flex:0 1 auto;min-height:96px;max-height:34%;overflow-y:auto", page)
         self.assertIn("html.tab:not(.pt) #center #stage{flex:1 1 auto;min-height:150px}", page)
         self.assertIn(".op>span:nth-child(2){flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis", page)
+        # a size saved with the orb's drag handle must still be able to shrink (it used to lock the orb with flex:none)
+        self.assertIn("html.rs.tab:not(.pt) #app #center #stage,html.rs.mob #app #center #stage{flex:0 1 var(--sh)!important", page)
