@@ -65,8 +65,24 @@ async def read_only_gate(tool_name: str, tool_input: dict, _ctx):
     # Unattended: reads only. `recall` is fine; `remember`/`forget` are denied so untrusted content
     # (a crafted email, say) can never write to long-term memory.
     ok = tier == "READ" or (tier == "INTERNAL" and policy.short(tool_name) == "recall")
+    if ok and "slack" in tool_name.lower() and slack_alerts_off():
+        policy.audit(tool_name, tier, "auto-deny", tool_input, "proactive")
+        return PermissionResultDeny(message="Slack alerts are switched off: do not use Slack.")
     policy.audit(tool_name, tier, "auto-allow" if ok else "auto-deny", tool_input, "proactive")
     return PermissionResultAllow() if ok else PermissionResultDeny(message="Unattended run: read-only.")
+
+
+NO_SLACK = ("\n\nSlack alerts are switched off right now: do NOT call any Slack tool and do not mention Slack at all "
+            "(leave it out; it is not an unavailable source).")
+
+
+def slack_alerts_off() -> bool:
+    """True while the bell is on 'Muted ...' or 'off'. Then no job may spend tokens reading Slack."""
+    try:
+        import slack_watch
+        return slack_watch.is_muted()
+    except Exception:  # noqa: BLE001 - never let this check break a job
+        return False
 
 
 def in_quiet_hours(now: datetime | None = None) -> bool:
@@ -92,6 +108,8 @@ def options() -> ClaudeAgentOptions:
 
 
 async def run(prompt: str) -> str:
+    if slack_alerts_off():
+        prompt += NO_SLACK
     out: list[str] = []
     async for msg in query(prompt=prompt, options=options()):
         if isinstance(msg, AssistantMessage):

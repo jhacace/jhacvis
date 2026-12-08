@@ -247,6 +247,36 @@ class ProactiveTests(unittest.TestCase):
         self.assertFalse(ok("yesterday"))            # not a timestamp
         self.assertFalse(ok(""))
 
+    def test_slack_off_blocks_every_slack_tool_use(self):
+        import asyncio
+        from unittest import mock
+        import proactive
+        slack_tool = "mcp__claude_ai_Slack__slack_search_public_and_private"
+        with mock.patch.object(proactive, "slack_alerts_off", return_value=True):
+            r = asyncio.run(proactive.read_only_gate(slack_tool, {}, None))
+            self.assertEqual(type(r).__name__, "PermissionResultDeny")                    # off: Slack is blocked
+            r = asyncio.run(proactive.read_only_gate("mcp__claude_ai_Gmail__search_threads", {}, None))
+            self.assertEqual(type(r).__name__, "PermissionResultAllow")                   # other sources still work
+        with mock.patch.object(proactive, "slack_alerts_off", return_value=False):
+            r = asyncio.run(proactive.read_only_gate(slack_tool, {}, None))
+            self.assertEqual(type(r).__name__, "PermissionResultAllow")                   # on: unchanged
+
+    def test_slack_off_means_no_model_call_at_all(self):
+        import asyncio
+        from unittest import mock
+        import proactive, slack_watch
+        with mock.patch.object(slack_watch, "is_muted", return_value=True), \
+             mock.patch.object(proactive, "query", side_effect=AssertionError("a model call was made while Slack is off")):
+            asyncio.run(proactive.slack())                       # the Slack check: returns before any model call
+        seen = []
+        async def fake_query(prompt, options):
+            seen.append(prompt)
+            return
+            yield
+        with mock.patch.object(slack_watch, "is_muted", return_value=True), mock.patch.object(proactive, "query", fake_query):
+            asyncio.run(proactive.run("Build my brief from mail, Slack and Jira."))
+        self.assertIn("do NOT call any Slack tool", seen[0])      # other jobs are told to leave Slack out
+
     def test_slack_claude_daily_budget(self):
         import proactive, tempfile
         from datetime import datetime
