@@ -947,7 +947,7 @@ class NavigationTests(unittest.TestCase):
         import webui
         csp = webui.PAGE_HEADERS["Content-Security-Policy"]
         self.assertIn("script-src 'unsafe-inline' https://sdk.scdn.co;", csp)       # Spotify's player script, nothing else
-        self.assertIn("frame-src https://sdk.scdn.co https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/;", csp)                          # the player's own frame; no map frames any more
+        self.assertIn("frame-src https://sdk.scdn.co https://open.spotify.com https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/;", csp)                          # the player's own frame; no map frames any more
         self.assertNotIn("waze.com", csp)
         self.assertNotIn("script-src *", csp)
         self.assertNotIn("'unsafe-eval'", csp)
@@ -2231,3 +2231,30 @@ class ReflectGateTests(unittest.TestCase):
             self.assertEqual(type(asyncio.run(proactive.memory_only_gate(bad, {}, None))).__name__, "PermissionResultDeny", bad)
         # the ordinary unattended jobs still cannot write memory
         self.assertEqual(type(asyncio.run(proactive.read_only_gate("mcp__jhacvis__remember", {}, None))).__name__, "PermissionResultDeny")
+
+
+class SpotifyInWindowTests(unittest.TestCase):
+    def test_spotify_links_become_an_embedded_player_on_the_stage(self):
+        import preview
+        tid = "4uLU6hMCjMI75M1A2tKUQC"
+        for src in (f"https://open.spotify.com/track/{tid}?si=abc", f"https://open.spotify.com/intl-de/track/{tid}", f"spotify:track:{tid}"):
+            ev = preview.build_event(src=src)
+            self.assertEqual((ev["kind"], ev["embed"]), ("spotify", f"https://open.spotify.com/embed/track/{tid}?theme=0"), src)
+        self.assertTrue(preview.build_event(src=f"https://open.spotify.com/playlist/{tid}")["tall"])
+        self.assertIsNone(preview.spotify_ref("https://evil.example/track/" + tid))
+        self.assertIsNone(preview.spotify_ref("spotify:track:short"))
+        import policy
+        self.assertTrue(policy.safe_tool("mcp__preview__show_preview", {"src": f"https://open.spotify.com/track/{tid}"}))   # no approval card
+
+    def test_phone_song_requests_play_here_and_the_csp_allows_the_embed(self):
+        import webui
+        self.assertIn("https://open.spotify.com", webui.PAGE_HEADERS["Content-Security-Policy"])
+        self.assertIn("open.spotify.com link", webui._media_hint("play some jazz", True))
+        self.assertIn("kind:'spotify'", webui.PAGE)
+
+    def test_barge_in_keeps_the_take_open_while_he_speaks(self):
+        import webui
+        page = webui.PAGE
+        self.assertIn("'__barge__'", page)
+        self.assertIn("if(!meRemote)post('/api/hush')", page)          # the Mac's own voice is stopped too
+        self.assertNotIn("if(!heard){deferred=true;try{r.stop()}catch(e){}return}", page)   # the old line that ended the take on the first tick

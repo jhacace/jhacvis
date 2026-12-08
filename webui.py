@@ -250,13 +250,14 @@ _PLAYISH = re.compile(r"\b(play|put on|watch|listen|song|music|video|youtube|cli
 
 
 def _media_hint(text: str, remote: bool) -> str:
-    """On an iPhone/iPad Spotify cannot play inside the page, so songs and videos go to the Jhacvis window as YouTube."""
+    """On an iPhone/iPad nothing may hand off to another app: songs and videos play inside the Jhacvis window."""
     if not (remote and _PLAYISH.search(text)):
         return ""
-    return ("[This request comes from an iPhone or iPad. To play a song or video, find it on YouTube with WebSearch and call "
-            "show_preview with the youtube.com/watch?v= link so it plays inside the Jhacvis window. This device cannot see any other "
-            "app, so never use Spotify, never open YouTube or another app, and never ask the user to open one. If show_preview says a "
-            "video cannot be embedded, search again and try another upload (official audio, lyric video, live) until one plays.]\n")
+    return ("[This request comes from an iPhone or iPad, which cannot see any other app. Play everything inside the Jhacvis "
+            "window: for a song, album or playlist call get_spotify_search, then show_preview with the open.spotify.com link "
+            "(or the spotify: uri) of the best result; for a video, find it on YouTube with WebSearch and show_preview its "
+            "youtube.com/watch?v= link (if it says the video cannot be embedded, try another upload). Never use control_spotify_*, "
+            "never open Spotify or YouTube, and never ask the user to open an app.]\n")
 
 
 CHAT_LOG = STATE_DIR / "chat_log.jsonl"   # what was said, for the nightly "what did I learn" pass (proactive.py reflect)
@@ -544,6 +545,14 @@ class Hub:
         if ev is not None:
             ev.set()
 
+    def _play_here(self, query: str) -> str:
+        """Search Spotify and show the best match with Spotify's embedded player on the Jhacvis stage (works on iPhone/iPad)."""
+        res = spotify.search(query, "track")
+        if not res:
+            return f"I couldn't find \u201c{query}\u201d on Spotify."
+        preview.show(src=res[0]["uri"], title=res[0]["name"])
+        return f"Playing **{res[0]['name']}**" + (f" by {res[0]['by']}" if res[0]["by"] else "") + " here in Jhacvis."
+
     async def _quick(self, cmd: dict, speak: bool, origin: str) -> None:
         """Instant lane: a clear music/navigation command is carried out directly, with no AI call and no AI usage."""
         try:
@@ -554,7 +563,10 @@ class Hub:
                 return
             if cmd["kind"] in ("directions", "drive"):  # the page searches the place and starts the route (it knows where you are)
                 self.emit({"type": "directions", "to": cmd["value"][:120]})
-            reply = await asyncio.to_thread(quick.run, cmd)
+            if cmd["kind"] == "spotify_search_play" and origin == "remote":
+                reply = await asyncio.to_thread(self._play_here, cmd["value"])   # a phone/iPad plays it inside the Jhacvis window
+            else:
+                reply = await asyncio.to_thread(quick.run, cmd)
             policy.audit("quick_" + cmd["kind"], "DRAFT", "user-command", {"action": cmd.get("action", "")},
                          "web-remote" if origin == "remote" else "web")
             self.emit({"type": "assistant", "text": reply, "via": "local"})
@@ -574,8 +586,6 @@ class Hub:
         if "voice" in sys.modules and quick.route(bare, False) != {"kind": "hush"}:
             sys.modules["voice"].unhush()  # a new request: speech is allowed again
         cmd = quick.route(bare, spotify.status()["connected"])
-        if cmd and cmd["kind"] == "spotify_search_play" and origin == "remote":
-            cmd = None   # a phone/iPad cannot play Spotify inside the page: Claude finds a video and plays it in the Jhacvis window
         if cmd:
             self.emit({"type": "user", "text": text})
             self.emit({"type": "busy"})
@@ -712,7 +722,7 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 # ---------------------------------------------------------------- routes
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
                 "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://sdk.scdn.co; "
-                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://ipwho.is; frame-src https://sdk.scdn.co https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/; "
+                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://ipwho.is; frame-src https://sdk.scdn.co https://open.spotify.com https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/; "
                 "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: https://i.scdn.co"}
 
 

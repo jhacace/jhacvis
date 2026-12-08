@@ -204,7 +204,7 @@ def safe_tool(tool_name: str, tool_input: dict) -> bool:
         if not src.lower().startswith(("http://", "https://")):
             return True                                              # inline text or an approved local file
         import preview
-        return preview.youtube_id(src) is not None                   # a YouTube link: only its video id is used
+        return preview.youtube_id(src) is not None or preview.spotify_ref(src) is not None   # YouTube or Spotify link: only the id is used
     if t in ("Write", "Edit"):
         fp = ti.get("file_path")
         return isinstance(fp, str) and _scratch(fp)

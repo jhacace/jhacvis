@@ -77,6 +77,28 @@ def embeddable(vid: str) -> bool:
     return r.status_code not in (400, 401, 403, 404)
 
 
+_SP_ID = __import__("re").compile(r"^[A-Za-z0-9]{22}$")
+_SP_KINDS = ("track", "album", "playlist", "episode", "show", "artist")
+
+
+def spotify_ref(src: str) -> tuple[str, str] | None:
+    """(kind, id) for a Spotify link (open.spotify.com/track/ID, with or without an /intl-xx/ part) or a spotify:track:ID uri."""
+    src = str(src).strip()
+    if src.lower().startswith("spotify:"):
+        parts = src.split(":")
+        return (parts[1], parts[2]) if len(parts) == 3 and parts[1] in _SP_KINDS and _SP_ID.match(parts[2]) else None
+    try:
+        u = urlparse(src)
+    except ValueError:
+        return None
+    if u.scheme != "https" or (u.hostname or "").lower() != "open.spotify.com":
+        return None
+    parts = [x for x in u.path.split("/") if x]
+    if parts and parts[0].startswith("intl-"):
+        parts = parts[1:]
+    return (parts[0], parts[1]) if len(parts) >= 2 and parts[0] in _SP_KINDS and _SP_ID.match(parts[1]) else None
+
+
 def _public_host(host: str) -> bool:
     import ipaddress, socket
     try:
@@ -122,6 +144,9 @@ def build_event(src: str = "", text: str = "", title: str = "", kind: str = "") 
     if text:
         return {"type": "preview", "kind": "text", "text": str(text)[:MAX_TEXT], "title": title or "Preview"}
     src = str(src).strip()
+    if (sp := spotify_ref(src)):   # plays inside the Jhacvis window with Spotify's own embedded player: no other app needed
+        return {"type": "preview", "kind": "spotify", "embed": f"https://open.spotify.com/embed/{sp[0]}/{sp[1]}?theme=0",
+                "tall": sp[0] != "track" and sp[0] != "episode", "title": title or "Spotify"}
     if src.lower().startswith(("http://", "https://")):
         u = urlparse(src)
         if u.scheme != "https" or not u.hostname:
@@ -204,7 +229,7 @@ def _err(t): return {"content": [{"type": "text", "text": f"error: {t}"}], "is_e
       "Show something to the user on the main stage (it replaces the orb until they close it). Give EITHER src: an https "
       "address of an image or web page, or a file path inside state/qa_runs, briefs, out or public (screenshots, reports, "
       "html, pdf, markdown); OR text: markdown to display. Optional title. Use it whenever seeing beats reading: "
-      "screenshots, reports, charts, pages.",
+      "screenshots, reports, charts, pages. YouTube and open.spotify.com links (or spotify:track:ID) play right on the stage.",
       {"src": str, "text": str, "title": str})
 async def show_preview(args: dict) -> dict:
     vid = youtube_id(args.get("src", "")) if args.get("src") else None
