@@ -25,6 +25,8 @@ SEEN = STATE / "slack_seen.json"
 MUTE = STATE / "mute.json"
 QUIET = (22, 7)
 KEEP_SEEN = 400
+ALERTS = STATE / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI (same file proactive.py writes)
+WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]  # every new message here alerts, like DMs/mentions
 
 
 def load_token() -> str:
@@ -79,7 +81,9 @@ def main() -> int:
     me = api("auth.test", token)["user_id"]
     day = time.strftime("%Y-%m-%d", time.localtime(time.time() - 86400))
     found: dict[str, dict] = {}
-    for q, kind in ((f"is:dm after:{day}", "DM"), (f"<@{me}> after:{day}", "mention")):
+    queries = [(f"is:dm after:{day}", "DM"), (f"<@{me}> after:{day}", "mention")]
+    queries += [(f"in:<#{cid}> after:{day}", f"#{name}") for name, cid in WATCH_CHANNELS]
+    for q, kind in queries:
         res = api("search.messages", token, query=q, sort="timestamp", sort_dir="desc", count=20)
         for m in res.get("messages", {}).get("matches", []):
             m["_kind"] = kind
@@ -94,10 +98,21 @@ def main() -> int:
     if is_muted() or in_quiet_hours():
         print(f"slack_watch: {len(fresh)} new, muted/quiet so not notified")
         return 0
+    try:
+        inbox = json.loads(ALERTS.read_text())
+    except Exception:
+        inbox = []
     for m in fresh[-5:]:  # never flood: at most 5 per minute
         who = m.get("username") or m.get("user") or "someone"
-        where = "DM" if m["_kind"] == "DM" else f"mention in #{m.get('channel', {}).get('name', 'channel')}"
-        notify(f"Slack {where} from {who}", m.get("text", ""))
+        k = m["_kind"]
+        where = k if k == "DM" or k.startswith("#") else f"#{m.get('channel', {}).get('name', 'channel')}"
+        label = "DM" if k == "DM" else f"mention in {where}" if k == "mention" else where
+        notify(f"Slack {label} from {who}", m.get("text", ""))
+        inbox.append({"id": str(m["ts"]), "from": str(who)[:60], "where": where[:80],
+                      "summary": " ".join(m.get("text", "").split())[:200], "t": time.time()})
+    if fresh:
+        ALERTS.write_text(json.dumps(inbox[-50:]))
+        ALERTS.chmod(0o600)
     print(f"slack_watch: {len(fresh)} new")
     return 0
 
