@@ -1150,7 +1150,7 @@ class VoiceSpeedTests(unittest.TestCase):
     def test_page_and_server_pass_the_conversation_flag(self):
         import webui
         self.assertIn("convo:convo", webui.PAGE)
-        self.assertIn("speakQ(sent,!convo)", webui.PAGE)
+        self.assertIn("speakQ(sent,true)", webui.PAGE)
         self.assertIn("SentenceSpeaker(instant=self.convo)", open(webui.__file__).read())
 
     def test_say_queued_marks_instant_items(self):

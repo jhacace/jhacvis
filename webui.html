@@ -1384,7 +1384,7 @@ setInterval(locPing,240000);document.addEventListener('visibilitychange',()=>{if
 (function(){const t=$('#speak');try{t.checked=localStorage.getItem('jhacvis_speak')==='1'}catch(e){}
   const push=()=>{try{localStorage.setItem('jhacvis_speak',t.checked?'1':'0')}catch(e){}if(!meRemote&&!window.__DEMO)post('/api/prefs',{speak:t.checked}).catch(()=>{})};
   t.addEventListener('change',push);window.__pushSpeak=push})();
-let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,forced=false,vbuf='',vspoken=0,vstream='';
+let rec=null,serverMic=true,serverVoice=false,audioEl=null,unlocked=false,aQueue=[],aBusy=false,aGen=0,blobAbort=null,curText='',nxtText='',forced=false,vbuf='',vspoken=0,vstream='';
 const wantVoice=()=>meRemote&&($('#speak').checked||convo);   // only a phone/iPad speaks in its own page; on the Mac the server speaks, never both
 function unlockAudio(){if(unlocked)return;unlocked=true;try{audioEl=audioEl||new Audio();audioEl.src=SILENT;const p=audioEl.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}try{speechSynthesis.speak(new SpeechSynthesisUtterance(''))}catch(e){}}
 function cleanSpeech(t){return String(t).replace(/```[\s\S]*?```/g,' code omitted. ').replace(/\(?https?:\/\/\S+/g,'').replace(/^\s*[-•]\s+/gm,'').replace(/[*_`#>|]/g,'').replace(/\s+/g,' ').trim()}
@@ -1398,26 +1398,42 @@ function pickVoice(){try{if(voiceCache)return voiceCache;const v=(speechSynthesi
   voiceCache=(pool.length?pool:[]).sort((a,b)=>rank(a)-rank(b))[0]||null;return voiceCache}catch(e){return null}}
 function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else{u.lang='en-GB';u.pitch=.6}u.rate=1;u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
 function fetchBlob(t){return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(r=>{if(!r.ok)throw new Error('tts');return r.blob()})}
-function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();audioEl.onended=()=>{URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
-async function aNext(){aBusy=true;let cur=null;
-  const mk=it=>({t:it.t,p:it.p||((serverVoice&&it.fish)?fetchBlob(it.t):null)});          // chat uses the Fish voice; a live conversation uses the device's instant voice
-  while(aQueue.length||cur){if(!cur)cur=mk(aQueue.shift());
+function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();blobAbort=()=>{URL.revokeObjectURL(u);ok()};audioEl.onended=()=>{blobAbort=null;URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{blobAbort=null;URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
+const FISH_WAIT=()=>convo?3500:30000;   /* in a conversation a slow Fish clip is replaced by this device's voice */
+async function aNext(){aBusy=true;const g=aGen;let cur=null;
+  const fb=t=>Promise.race([fetchBlob(t),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),FISH_WAIT()))]);
+  const mk=it=>({t:it.t,p:it.p||((serverVoice&&it.fish)?fb(it.t):null)});                // Fish voice, with the device voice as the fallback
+  while(aQueue.length||cur){if(g!==aGen)return;if(!cur)cur=mk(aQueue.shift());
     let nxt=null;if(aQueue.length)nxt=mk(aQueue.shift());                            // fetch the next sentence while this one plays
-    try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){try{await playDevice(cur.t)}catch(_){}}
+    curText=cur.t;nxtText=nxt?nxt.t:'';
+    try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){if(g!==aGen)return;try{await playDevice(cur.t)}catch(_){}}
+    if(g!==aGen)return;
     cur=nxt}
-  aBusy=false}
+  curText=nxtText='';aBusy=false}
 function speakQ(t,fish){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push({t,fish:!!fish});if(!aBusy)aNext()}
 let vMuted=false,micStarting=false;
-function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
+function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;narrClear();vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
 $('#hush').onclick=quiet;
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('#veil')){if(convo)convoStop();quiet()}});
-function vStop(){aQueue.length=0;try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
-function vUser(){vMuted=false;vbuf='';vstream='';vspoken=0}
+function vStop(){aGen++;aQueue.length=0;curText=nxtText='';aBusy=false;if(blobAbort){const f=blobAbort;blobAbort=null;f()}try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+/* ---- barge-in: talk over Jhacvis and he stops, answers the new question, then picks his earlier narrative back up ---- */
+let narr=[],hold=false,awaitQ=0;
+const say2=t=>{if(hold){const c=cleanSpeech(t);if(c)narr.push(c)}else speakQ(t,true)};
+function bargeIn(){
+  const rest=[curText,nxtText,...aQueue.map(i=>i.t)].filter(Boolean);if(vbuf.trim()){rest.push(cleanSpeech(vbuf));vspoken+=vbuf.length;vbuf=''}
+  narr.push(...rest.filter(Boolean));hold=busy;awaitQ=Date.now();vStop();caption('Listening\u2026')}
+function narrClear(){narr=[];hold=false;awaitQ=0}
+function narrTick(){if(!narr.length||!convo){if(!convo&&narr.length)narrClear();return}
+  if(awaitQ&&Date.now()-awaitQ>25000)awaitQ=0;      /* you said nothing usable: carry on with the narrative */
+  if(hold||awaitQ||busy||speakingNow()||vMuted)return;
+  const t=narr.splice(0).join(' ');speakQ('Back to what I was saying.',true);speakQ(t,true)}
+setInterval(narrTick,400);
+function vUser(){vMuted=false;awaitQ=0;if(hold)return;vbuf='';vstream='';vspoken=0}
 function vDelta(t){if(!wantVoice())return;vstream+=t;vbuf+=t;if((vbuf.match(/```/g)||[]).length%2)return;   // wait while a code block is open
   const need=vspoken===0?12:20;let m;const re=/(?<=[.!?])["\u201d)\]]*\s+|\n+/g;
-  while((m=re.exec(vbuf))&&m.index+m[0].length>=need){const sent=vbuf.slice(0,m.index+m[0].length);vbuf=vbuf.slice(sent.length);vspoken+=sent.length;speakQ(sent,!convo);re.lastIndex=0}}
-function vAssistant(full){if(wantVoice()){const rest=vstream&&full.startsWith(vstream.slice(0,20))?full.slice(vspoken):full;speakQ(rest,!convo)}vbuf='';vstream='';vspoken=0}
-function vDone(){forced=false}
+  while((m=re.exec(vbuf))&&m.index+m[0].length>=need){const sent=vbuf.slice(0,m.index+m[0].length);vbuf=vbuf.slice(sent.length);vspoken+=sent.length;say2(sent);re.lastIndex=0}}
+function vAssistant(full){if(wantVoice()){const rest=vstream&&full.startsWith(vstream.slice(0,20))?full.slice(vspoken):full;say2(rest)}vbuf='';vstream='';vspoken=0}
+function vDone(){forced=false;hold=false}
 
 /* ---- voice conversation (like ChatGPT voice). Tap the mic once: Jhacvis listens, answers out loud, then listens again,
    until you tap the mic again. Audio is recorded here and turned into text on the Mac (Whisper), so it works in Chrome and
@@ -1465,7 +1481,7 @@ async function convoStart(){
   cStream=stream;cCtx=ctx;cAn=null;
   if(ctx){try{const src=ctx.createMediaStreamSource(stream);cAn=ctx.createAnalyser();cAn.fftSize=1024;src.connect(cAn)}catch(e){cAn=null}}
   convo=true;cEmpty=0;sync();convoLoop()}
-function convoStop(msg){if(!convo)return;convo=false;if(cCancel)cCancel();
+function convoStop(msg){if(!convo)return;convo=false;narrClear();if(cCancel)cCancel();
   releaseMicSoon();if(cCtx)try{cCtx.close()}catch(e){}
   cStream=cCtx=cAn=cRec=cCancel=null;caption('');sync();if(msg)add('e',msg)}
 async function convoLoop(){
@@ -1474,14 +1490,14 @@ async function convoLoop(){
   while(convo){
     const text=await convoTurn();
     if(!convo)return;
-    if(!text){if(text===''&&++cEmpty>=4&&!busy&&!speakingNow()){convoStop('Voice conversation ended: I did not hear anything for a while. Tap the mic to start again.');return}continue}
+    if(!text){awaitQ=0;if(text===''&&++cEmpty>=4&&!busy&&!speakingNow()){convoStop('Voice conversation ended: I did not hear anything for a while. Tap the mic to start again.');return}continue}
     cEmpty=0;
     if(END_CONVO.test(text.trim())){add('u',text);convoStop();return}
     send(text,true)}}                                   /* no waiting for the reply: straight back to listening */
 function convoTurn(){return new Promise(resolve=>{
   const type=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t))||'';
   const chunks=[];let r;try{r=new MediaRecorder(cStream,type?{mimeType:type}:undefined)}catch(e){convoStop('This browser cannot record audio here. Try Safari.');resolve(null);return}
-  cRec=r;let heard=false,loudMs=0,lastLoud=Date.now(),t0=Date.now(),floor=null,cancelled=false,deferred=false,bargeMs=0,buf=cAn?new Uint8Array(cAn.fftSize):null;
+  cRec=r;let heard=false,loudMs=0,lastLoud=Date.now(),t0=Date.now(),floor=null,cancelled=false,deferred=false,bargeMs=0,echo=0,buf=cAn?new Uint8Array(cAn.fftSize):null;
   cCancel=()=>{cancelled=true;try{r.stop()}catch(e){}};
   caption('Listening…');
   r.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data)};
@@ -1497,11 +1513,11 @@ function convoTurn(){return new Promise(resolve=>{
     catch(e){caption('');add('e','Could not reach Jhacvis to transcribe that.');resolve('')}};
   const timer=setInterval(()=>{const now=Date.now();let lvl=0;
     if(cAn){cAn.getByteTimeDomainData(buf);let s=0;for(let i=0;i<buf.length;i++){const v=(buf[i]-128)/128;s+=v*v}lvl=Math.sqrt(s/buf.length)}
-    if(floor===null)floor=lvl;else if(!heard)floor=floor*.9+lvl*.1;
     const talking=speakingNow();
+    if(floor===null)floor=lvl;else if(!heard&&!talking)floor=floor*.9+lvl*.1;
     if(talking&&!heard){
       /* Jhacvis is speaking. On a phone/iPad the browser cancels its echo, so a clearly louder voice over it is you: cut in. */
-      if(meRemote&&lvl>Math.max(.07,floor*5)){bargeMs+=100;if(bargeMs>=400){vStop();aQueue.length=0;heard=true;loudMs=bargeMs;lastLoud=now}}else bargeMs=0;
+      if(meRemote&&lvl>Math.max(.06,floor*4,echo*2.2)){bargeMs+=100;if(bargeMs>=300){bargeIn();heard=true;loudMs=bargeMs;lastLoud=now}}else{bargeMs=0;echo=echo*.95+lvl*.05}
       if(!heard){deferred=true;try{r.stop()}catch(e){}return}   /* not you: skip this take, listen again once it has finished */
     }
     if(!talking&&lvl>Math.max(.025,floor*2.5)||heard&&lvl>Math.max(.025,floor*2.5)){heard=true;lastLoud=now;loudMs+=100}
