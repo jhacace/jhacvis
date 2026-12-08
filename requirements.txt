@@ -12,3 +12,5 @@ pyobjc-framework-WebKit==13.1
 pyobjc-framework-CoreLocation==13.1
 playwright==1.65.3
 pytest==9.2.0
+icalendar==7.3.2
+recurring-ical-events==3.8.2

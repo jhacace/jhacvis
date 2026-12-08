@@ -246,6 +246,50 @@ class ProactiveTests(unittest.TestCase):
         self.assertFalse(ok("yesterday"))            # not a timestamp
         self.assertFalse(ok(""))
 
+    def test_calendar_ics_events(self):
+        import calendar_ics
+        from datetime import datetime, timezone
+        ics = b"""BEGIN:VCALENDAR
+VERSION:2.0
+X-WR-CALNAME:me@example.com
+BEGIN:VEVENT
+UID:one@t
+DTSTART:20261208T220000Z
+DTEND:20261208T223000Z
+SUMMARY:Planning sync
+END:VEVENT
+BEGIN:VEVENT
+UID:rec@t
+DTSTART:20261201T230000Z
+DTEND:20261201T233000Z
+RRULE:FREQ=DAILY
+SUMMARY:Daily standup
+END:VEVENT
+BEGIN:VEVENT
+UID:dec@t
+DTSTART:20261208T220000Z
+DTEND:20261208T230000Z
+SUMMARY:Declined
+ATTENDEE;PARTSTAT=DECLINED:mailto:me@example.com
+END:VEVENT
+BEGIN:VEVENT
+UID:day@t
+DTSTART;VALUE=DATE:20261208
+DTEND;VALUE=DATE:20261209
+SUMMARY:Holiday
+END:VEVENT
+BEGIN:VEVENT
+UID:c@t
+DTSTART:20261208T200000Z
+DTEND:20261208T210000Z
+SUMMARY:Cancelled
+STATUS:CANCELLED
+END:VEVENT
+END:VCALENDAR
+"""
+        got = calendar_ics.events_between(ics, datetime(2026, 12, 8, 12, tzinfo=timezone.utc), datetime(2026, 12, 10, tzinfo=timezone.utc))
+        self.assertEqual([e["title"] for e in got], ["Planning sync", "Daily standup", "Daily standup"])  # recurring expanded; declined, all-day, cancelled dropped
+
     def test_meeting_alerts_10_and_1_minute(self):
         import proactive
         from datetime import datetime, timedelta

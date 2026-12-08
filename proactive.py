@@ -363,6 +363,10 @@ def meetings_options() -> ClaudeAgentOptions:
 
 async def meetings() -> None:
     """Refresh the Meetings panel from Google Calendar (read-only, Haiku). Keeps the old file when a run fails."""
+    import calendar_ics
+    if calendar_ics.ics_url():
+        print("meetings: private iCal link is set; calsync reads the calendar directly, so the AI refresh is skipped")
+        return
     now = datetime.now().astimezone()
     out: list[str] = []
     try:
