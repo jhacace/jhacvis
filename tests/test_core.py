@@ -235,6 +235,17 @@ class ProactiveTests(unittest.TestCase):
         got = [proactive.in_quiet_hours(datetime(2026, 12, 7, h)) for h in (23, 3, 6, 7, 12, 21)]
         self.assertEqual(got, [True, True, True, False, False, False])
 
+    def test_slack_alerts_only_recent(self):
+        import proactive
+        now = 1_796_747_900.0
+        ok = lambda i: proactive._slack_recent({"id": i}, now)
+        self.assertTrue(ok("1796747840.123456"))     # a minute old
+        self.assertTrue(ok("1796747840"))            # the model dropped the decimals
+        self.assertFalse(ok("1796696801.045879"))    # about 14 hours old
+        self.assertFalse(ok("1796746000.1"))         # 31 minutes old
+        self.assertFalse(ok("yesterday"))            # not a timestamp
+        self.assertFalse(ok(""))
+
 
 
 class WebUITests(unittest.TestCase):

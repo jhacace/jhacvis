@@ -293,14 +293,28 @@ async def slack() -> None:
 async def _slack_query(out: list[str]) -> None:
     async for msg in query(prompt=(
             "Search my Slack with slack_search_public_and_private (nothing else, do not open threads): "
-            "(1) direct messages and @mentions of me from the last 20 minutes, and (2) every new message in "
+            "(1) direct messages and @mentions of me from the last 10 minutes, and (2) every new message in "
             + ", ".join(f"#{n} (filter in:<#{i}>)" for n, i in WATCH_CHANNELS)
-            + " from the last 20 minutes. Exclude messages I wrote myself. "
+            + " from the last 10 minutes. Anything older than 10 minutes must NOT be returned, even if it looks unanswered. "
+            "Exclude messages I wrote myself. "
             "Reply with ONLY a JSON array (no prose, no code fence) of objects "
-            '{"id": "<message ts>", "from": "<sender name>", "where": "DM or #channel", "summary": "<=12 words"}. '
+            '{"id": "<exact Slack ts of the message, like 1796747840.123456>", "from": "<sender name>", "where": "DM or #channel", "summary": "<=12 words"}. '
             "Use the channel name as where (e.g. #triage-greendot-product-bugs) for channel messages. Empty array if none."), options=slack_options()):
         if isinstance(msg, AssistantMessage):
             out += [b.text for b in msg.content if isinstance(b, TextBlock)]
+
+
+SLACK_MAX_AGE = 15 * 60  # an alert for a message older than this is stale: the model sometimes ignores the time window
+
+
+def _slack_recent(item: dict, now: float | None = None) -> bool:
+    """True if the item's id (the Slack message ts, seconds since the epoch) is recent. Unparseable ids are dropped."""
+    import time as _t
+    try:
+        age = (now or _t.time()) - float(str(item.get("id", "")).strip())
+    except ValueError:
+        return False
+    return -120 <= age <= SLACK_MAX_AGE  # a little future slack for clock drift
 
 
 def _slack_publish(items: list) -> None:
@@ -313,7 +327,7 @@ def _slack_publish(items: list) -> None:
     have = {(a.get("from"), a.get("where"), a.get("summary")) for a in cur}  # the model can restate one message with a different id
     new, keys = [], set(have)
     for i in items:
-        if isinstance(i, dict) and i.get("id") and i["id"] not in seen:
+        if isinstance(i, dict) and i.get("id") and i["id"] not in seen and _slack_recent(i):
             k = (str(i.get("from", "someone"))[:60], str(i.get("where", "message"))[:80], str(i.get("summary", ""))[:200])
             if k not in keys:
                 keys.add(k)
