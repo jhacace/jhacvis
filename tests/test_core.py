@@ -2214,7 +2214,7 @@ class EmbeddableVideoTests(unittest.TestCase):
 
     def test_embeddable_follows_youtube_oembed(self):
         import preview, httpx
-        for code, want in ((200, True), (401, False), (404, False)):
+        for code, want in ((200, True), (400, False), (401, False), (404, False)):
             with mock.patch.object(httpx, "get", lambda *a, **k: mock.Mock(status_code=code)):
                 self.assertEqual(preview.embeddable("dQw4w9WgXcQ"), want)
         with mock.patch.object(httpx, "get", mock.Mock(side_effect=httpx.ConnectError("x"))):

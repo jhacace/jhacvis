@@ -67,14 +67,14 @@ def youtube_id(url: str) -> str | None:
 
 
 def embeddable(vid: str) -> bool:
-    """False only when YouTube says this video cannot be embedded (oEmbed 401/403/404). A network problem counts as playable."""
+    """False only when YouTube says this video cannot be embedded (oEmbed 400/401/403/404). A network problem counts as playable."""
     import httpx
     try:
         r = httpx.get("https://www.youtube.com/oembed", params={"url": f"https://www.youtube.com/watch?v={vid}", "format": "json"},
                       timeout=5, follow_redirects=False)
     except httpx.HTTPError:
         return True
-    return r.status_code not in (401, 403, 404)
+    return r.status_code not in (400, 401, 403, 404)
 
 
 def _public_host(host: str) -> bool:
