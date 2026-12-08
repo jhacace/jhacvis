@@ -73,6 +73,14 @@ async def read_only_gate(tool_name: str, tool_input: dict, _ctx):
     return PermissionResultAllow() if ok else PermissionResultDeny(message="Unattended run: read-only.")
 
 
+async def memory_only_gate(tool_name: str, tool_input: dict, _ctx):
+    """For the reflect job: it may only read and write Jhacvis's own memory. Nothing else (no web, Slack, mail or files), so text
+    inside a conversation can never make it reach outside."""
+    ok = policy.classify(tool_name) == "INTERNAL" and policy.short(tool_name) in ("remember", "recall", "forget", "memory_index")
+    policy.audit(tool_name, "INTERNAL" if ok else policy.classify(tool_name), "auto-allow" if ok else "auto-deny", tool_input, "reflect")
+    return PermissionResultAllow() if ok else PermissionResultDeny(message="Reflect may only use Jhacvis memory.")
+
+
 NO_SLACK = ("\n\nSlack alerts are switched off right now: do NOT call any Slack tool and do not mention Slack at all "
             "(leave it out; it is not an unavailable source).")
 
@@ -91,7 +99,7 @@ def in_quiet_hours(now: datetime | None = None) -> bool:
     return h >= QUIET[0] or h < QUIET[1]
 
 
-def options(model: str | None = None, max_turns: int = 25) -> ClaudeAgentOptions:
+def options(model: str | None = None, max_turns: int = 25, gate=None) -> ClaudeAgentOptions:
     memory = memory_tools.index_text()
     return ClaudeAgentOptions(
         system_prompt=(
@@ -100,7 +108,7 @@ def options(model: str | None = None, max_turns: int = 25) -> ClaudeAgentOptions
             f"{NOISE}\n\n"
             f"What you know about the user:\n{memory}"
         ),
-        can_use_tool=read_only_gate,
+        can_use_tool=gate or read_only_gate,
         mcp_servers={"jhacvis": memory_tools.server},
         cwd=str(HOME),
         setting_sources=["user"],
@@ -109,11 +117,11 @@ def options(model: str | None = None, max_turns: int = 25) -> ClaudeAgentOptions
     )
 
 
-async def run(prompt: str, model: str | None = None, max_turns: int = 25) -> str:
+async def run(prompt: str, model: str | None = None, max_turns: int = 25, gate=None) -> str:
     if slack_alerts_off():
         prompt += NO_SLACK
     out: list[str] = []
-    async for msg in query(prompt=prompt, options=options(model, max_turns)):
+    async for msg in query(prompt=prompt, options=options(model, max_turns, gate)):
         if isinstance(msg, AssistantMessage):
             out += [b.text for b in msg.content if isinstance(b, TextBlock)]
     return "\n".join(out).strip()
@@ -569,9 +577,9 @@ async def reflect() -> None:
         "projects and decisions, useful shortcuts, and OPEN LOOPS (things promised or still pending, with the date). "
         "Reuse an existing memory's name to update it instead of duplicating; `forget` anything now wrong. Skip secrets, "
         "small talk and anything easily looked up. Keep each memory to a few lines. Reply with one line saying what you saved.\n\n"
-        + convo, model=SLACK_MODEL, max_turns=12)
+        + convo, model=SLACK_MODEL, max_turns=12, gate=memory_only_gate)
     REFLECT_MARK.write_text(str(time.time()))
-    print(f"reflect: learned from {len(turns)} messages")
+    print(f"reflect: read {len(turns)} messages, memory now has {len(memory_tools._read_index())} notes")
 
 
 JOBS = {"reflect": reflect, "brief": brief, "watch": watch, "prep": prep, "wrap": wrap, "slack": slack, "meetings": meetings, "meetalert": meetalert}

@@ -2220,3 +2220,14 @@ class EmbeddableVideoTests(unittest.TestCase):
                 self.assertEqual(preview.embeddable("dQw4w9WgXcQ"), want)
         with mock.patch.object(httpx, "get", mock.Mock(side_effect=httpx.ConnectError("x"))):
             self.assertTrue(preview.embeddable("dQw4w9WgXcQ"))
+
+
+class ReflectGateTests(unittest.TestCase):
+    def test_reflect_can_write_memory_but_nothing_else(self):
+        import proactive
+        ok = asyncio.run(proactive.memory_only_gate("mcp__jhacvis__remember", {}, None))
+        self.assertEqual(type(ok).__name__, "PermissionResultAllow")
+        for bad in ("WebSearch", "Read", "mcp__claude_ai_Slack__slack_send_message", "Bash"):
+            self.assertEqual(type(asyncio.run(proactive.memory_only_gate(bad, {}, None))).__name__, "PermissionResultDeny", bad)
+        # the ordinary unattended jobs still cannot write memory
+        self.assertEqual(type(asyncio.run(proactive.read_only_gate("mcp__jhacvis__remember", {}, None))).__name__, "PermissionResultDeny")
