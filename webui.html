@@ -912,6 +912,16 @@ html.tab #app[data-p=media]>#right>#wazep{min-height:0!important}   /* a 290px m
    (each page scrolls inside itself), so the header and the Talk row simply sit in their grid rows. */
 html.scroll #top{position:relative;top:auto}
 html.scroll #bot{position:relative;bottom:auto}
+/* iPhone Today page: one column. Today, Alerts and Meetings keep a readable height; Overview and Services are stacked full width at their
+   natural size below them, and the page scrolls (a side-by-side pair was too cramped to read). */
+html.mob #app[data-p=today]>#left{display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:10px;height:100%;overflow-y:auto!important;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:2px 1px 14px;align-content:stretch}
+html.mob #app[data-p=today]>#left>.panel{flex:none!important;width:100%;grid-column:auto;grid-row:auto;overflow:hidden}
+html.mob #app[data-p=today]>#left>.panel:nth-child(3){order:1!important;height:clamp(200px,34dvh,320px)}
+html.mob #app[data-p=today]>#left>.panel:nth-child(4){order:2!important;height:clamp(180px,30dvh,300px)}
+html.mob #app[data-p=today]>#left>#mtgp{order:3!important;height:clamp(150px,24dvh,230px)}
+html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:4!important;height:auto;min-height:0!important}
+html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:5!important;height:auto;min-height:0!important}
+html.mob #app[data-p=today]>#left>.panel:nth-child(1)>.pb,html.mob #app[data-p=today]>#left>.panel:nth-child(2)>.pb{flex:none!important;overflow:visible!important}
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
