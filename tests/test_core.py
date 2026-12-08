@@ -2089,3 +2089,24 @@ class TestFishEnvLoader(unittest.TestCase):
             proactive._load_fish_env()
             self.assertEqual(os.environ["FISH_API_KEY"], "abc123")
             self.assertEqual(os.environ["JHACVIS_FISH_VOICE"], "voice_id-9")
+
+
+class UploadTests(unittest.TestCase):
+    def test_save_and_lookup(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+        import webui
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(webui, "UPLOAD_DIR", Path(d) / "u"):
+            r = webui.save_upload("My Photo.JPG", b"\xff\xd8data")
+            self.assertIsInstance(r, dict)
+            self.assertTrue(r["path"].endswith(".jpg"))
+            self.assertEqual(str(webui.upload_path(r["id"])), r["path"])
+            self.assertIsNone(webui.upload_path("../../etc/passwd"))
+            self.assertIsInstance(webui.save_upload("run.sh", b"x"), str)      # unsupported type
+            self.assertIsInstance(webui.save_upload("a.png", b""), str)        # empty
+            import os, time
+            old = Path(r["path"])
+            os.utime(old, (time.time() - 31 * 86400,) * 2)
+            self.assertEqual(webui.purge_uploads(), 1)                         # 30-day retention
+            self.assertFalse(old.exists())

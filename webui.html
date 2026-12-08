@@ -703,6 +703,13 @@ nav button,#ctabs button,.qchip,.bell,.signout,.tclr,.seg button,.wzchips button
 .stop2,.stop{border-radius:6px;background:linear-gradient(180deg,#d63a30,#a82219);border:1px solid #ff8a80;box-shadow:0 10px 22px -12px rgba(255,60,50,.7)}
 #talk{border-radius:8px;background:rgba(79,216,255,.14);border:1px solid var(--cy);box-shadow:0 12px 26px -14px rgba(79,216,255,.6);font-family:var(--mono);font-weight:700;letter-spacing:.2em;font-size:15px}
 #talk.live{border-color:var(--ok);background:rgba(52,211,153,.16)}
+#attach{width:36px;height:36px;flex:none;border-radius:8px;border:1px solid var(--b2);background:rgba(9,27,44,.4);color:#fff;cursor:pointer;display:grid;place-items:center;padding:0}#attach svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#atts{display:flex;flex-wrap:wrap;gap:6px;padding:6px 10px 0}#atts[hidden]{display:none}
+.att{display:flex;align-items:center;gap:6px;max-width:100%;padding:4px 6px 4px 4px;border:1px solid var(--b2);border-radius:8px;background:rgba(9,27,44,.55);font-size:12px}
+.att img{width:30px;height:30px;object-fit:cover;border-radius:5px}.att .fi{width:30px;height:30px;border-radius:5px;display:grid;place-items:center;background:rgba(255,255,255,.08);font-size:10px}
+.att span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:150px}.att.up{opacity:.55}.att b{cursor:pointer;padding:0 4px;font-size:15px;line-height:1}
+@media(pointer:coarse){#attach{width:44px;height:44px}}
+html.tab #attach,html.mob #attach{width:48px;height:48px}
 #send{border-radius:8px}
 #q{border-radius:8px;border:1px solid var(--b);background:rgba(4,14,25,.7);font-family:var(--sans);font-size:15px}
 #q:focus{border-color:var(--cy);box-shadow:none}
@@ -974,7 +981,8 @@ html.mob #app[data-p=today]>#left>.panel:nth-child(1)>.pb,html.mob #app[data-p=t
       <div id="log"></div>
       <div id="qa" class="qa" aria-label="Quick actions"></div>
       <div id="caption" class="caption"></div>
-      <form id="cmd"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="send" type="submit" title="Send">➤</button></form></div>
+      <div id="atts" hidden></div>
+      <form id="cmd"><button id="attach" type="button" title="Attach a photo or file" aria-label="Attach a photo or file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.6 1.6 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="pick" accept="image/*,application/pdf,.txt,.md,.csv,.json,.log" multiple hidden><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="send" type="submit" title="Send">➤</button></form></div>
     <div class="panel" style="flex:.7"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></i>Current operations<small id="opc"></small></div><div class="pb" id="ops"></div></div>
     <div class="panel" style="flex:.6"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2h.01"/></svg></i>Needs you<small id="ndc"></small></div><div class="pb" id="needs"></div></div>
     <div class="panel" id="mtgp" style="flex:1;min-height:110px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>Meetings<small id="mtc"></small></div><div class="pb" id="mtgs"></div></div>
@@ -1262,9 +1270,9 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
-function send(t,force){t=t.trim();if(!t||(busy&&!force))return;
+function send(t,force){t=t.trim();const fl=atts.filter(a=>a.id);if((!t&&!fl.length)||(busy&&!force)||atts.some(a=>!a.id&&!a.err))return;
   if(!pv.hidden&&/^(?:jhacvis[, ]+)?(?:please )?(?:close|hide|dismiss|remove|stop|exit)(?: the)?(?: youtube)? (?:video|player|preview|screen|picture|image)(?: please)?[.!]?$/i.test(t)){pvClose();return}   /* instant, no model needed */
-  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')})}
+  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,files:fl.map(a=>a.id),names:fl.map(a=>({id:a.id,name:a.name})),cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')});if(fl.length){atts=[];drawAtts()}}
 /* ---- chat tabs: separate chats for Slack and Jira (add another entry here to add a tab) ---- */
 const ICO={
  all:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
@@ -1300,6 +1308,28 @@ Object.entries(SCOPES).forEach(([k,v])=>{const b=el('button','');b.type='button'
 setScope(scope);
 $('#cmd').onsubmit=e=>{e.preventDefault();const t=$('#q').value;$('#q').value='';grow();send(t)};
 $('#q').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#cmd').requestSubmit()}};
+
+/* ---- attach a photo or file for Jhacvis to analyse ---- */
+let atts=[];
+function drawAtts(){const b=$('#atts');b.replaceChildren();b.hidden=!atts.length;atts.forEach((a,i)=>{const c=el('div','att'+(a.id||a.err?'':' up'));
+  if(a.thumb){const im=document.createElement('img');im.src=a.thumb;im.alt='';c.append(im)}else c.append(el('div','fi',(a.name.split('.').pop()||'file').slice(0,4).toUpperCase()));
+  c.append(el('span','',a.err?a.err:(a.id?a.name:'Uploading\u2026')));const x=el('b','','\u00d7');x.setAttribute('role','button');x.setAttribute('aria-label','Remove');x.onclick=()=>{atts.splice(i,1);drawAtts()};c.append(x);b.append(c)})}
+function shrink(file){return new Promise(res=>{if(!/^image\/(jpeg|png|webp|heic|heif)/.test(file.type)){res(null);return}
+  const rd=new FileReader(),im=new Image();rd.onerror=()=>res(null);rd.onload=()=>{im.src=rd.result};im.onload=()=>{const k=Math.min(1,1800/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+    c.toBlob(b=>res(b?{blob:b,name:file.name.replace(/\.\w+$/,'')+'.jpg',thumb:c.toDataURL('image/jpeg',.4)}:null),'image/jpeg',.85)};im.onerror=()=>res(null);rd.readAsDataURL(file)})}
+const b64=blob=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]||'');f.readAsDataURL(blob)});
+async function addFiles(list){for(const f of Array.from(list).slice(0,6-atts.length)){const a={name:f.name||'photo.jpg'};atts.push(a);drawAtts();
+  try{let blob=f;const s=await shrink(f);if(s){blob=s.blob;a.name=s.name;a.thumb=s.thumb}else if(f.type.startsWith('image/')&&!/gif/.test(f.type)){a.err='Unsupported photo format';drawAtts();continue}
+    if(blob.size>15e6){a.err='Over 15 MB';drawAtts();continue}
+    const r=await post('/api/upload',{name:a.name,data:await b64(blob)});if(r.id){a.id=r.id;a.name=r.name}else a.err=r.error||'Upload failed'}catch(e){a.err='Upload failed'}drawAtts()}}
+$('#attach').onclick=()=>$('#pick').click();
+$('#pick').onchange=e=>{addFiles(e.target.files);e.target.value=''};
+$('#log').addEventListener('dragover',e=>e.preventDefault());$('#log').addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+$('#q').addEventListener('paste',e=>{const f=Array.from(e.clipboardData&&e.clipboardData.files||[]);if(f.length){e.preventDefault();addFiles(f)}});
+/* ---- keep the screen on while Jhacvis is open on a phone or tablet (like a video player); minimised or locked releases it ---- */
+let awake=null;
+async function holdScreen(){try{if(!navigator.wakeLock||document.visibilityState!=='visible'||awake)return;awake=await navigator.wakeLock.request('screen');awake.addEventListener('release',()=>{awake=null})}catch(e){awake=null}}
+if(matchMedia('(pointer:coarse)').matches){holdScreen();document.addEventListener('visibilitychange',holdScreen);['pointerdown','touchend','click'].forEach(t=>addEventListener(t,holdScreen,{passive:true}));addEventListener('pageshow',holdScreen)}
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
 addEventListener('keydown',e=>{if(e.key==='/'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
 $('#talk').onclick=async()=>{
