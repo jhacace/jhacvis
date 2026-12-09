@@ -859,6 +859,18 @@ html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:4}
 html.tab .insgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 html.tab .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:8px;padding:6px 10px!important}
 html.tab .instile b{font-size:17px!important;white-space:nowrap}html.tab .instile small{font-size:11px!important}
+/* ===== iPad Go page: panels take the height their content needs (nothing cut off); the page scrolls when it is taller than the screen ===== */
+html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
+html.tab #app[data-p=media]>#right>.panel{display:flex!important;width:auto;margin:0}
+html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1/4!important}
+html.tab #app[data-p=media]>#right>#wazep{grid-column:2;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:2;grid-row:2!important}
+html.tab #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3!important}html.tab #app[data-p=media]>#right>#tripsp{grid-column:2;grid-row:4!important}
+html.tab #app[data-p=media]>#right>.emg{grid-column:1;grid-row:4!important}
+html.tab #app[data-p=media]>#right>.panel{align-self:start!important;height:auto!important;overflow:visible!important;min-height:0!important}
+html.tab #app[data-p=media]>#right>.panel>.pb{flex:none!important;max-height:none!important;overflow:visible!important}
+html.tab #app[data-p=media]>#right>#tripsp>.pb{max-height:46dvh!important;overflow-y:auto!important}
+html.tab #app[data-p=media]>#right>#wazep{min-height:0!important}html.tab #wazep .dres{max-height:none}
+html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important}
 /* ===== iPhone stacked pass (Go page): every panel is one full-width card in a single column; the page scrolls, long lists scroll inside their card. Today is stacked further down ===== */
 html.mob #app[data-p=media]>#right{display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:12px;height:100%;overflow-y:auto!important;overflow-x:hidden!important;align-content:stretch;align-items:stretch;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.mob #app[data-p=media]>#right>.panel{flex:none!important;width:100%;min-width:0;min-height:0!important;max-height:none;overflow:hidden;display:flex;flex-direction:column;height:auto;grid-area:auto}
