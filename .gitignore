@@ -8,3 +8,7 @@ memory/
 *.wav
 brief/
 out/
+
+# local-only: personal rendered brief and Gemini CLI config
+morning-brief.html
+.gemini/
