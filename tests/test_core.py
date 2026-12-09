@@ -2186,7 +2186,7 @@ class PhoneMediaTests(unittest.TestCase):
     def test_phone_music_and_video_requests_play_inside_the_window(self):
         import webui
         self.assertIn("show_preview", webui._media_hint("play some jazz", True))
-        self.assertEqual(webui._media_hint("play some jazz", False), "")        # the Mac keeps using Spotify
+        self.assertIn("show_preview", webui._media_hint("play some jazz", False))   # the Mac plays inside the window too
         self.assertEqual(webui._media_hint("what's the weather", True), "")
         page = webui.PAGE
         self.assertIn("pvFull(false);", page)          # every preview opens inside the Jhacvis window; full screen is the user's choice
@@ -2348,28 +2348,24 @@ class FileHandleTests(unittest.TestCase):
         self.assertGreater(lim, n)
 
 
-class SpotifyWebDeviceTests(unittest.TestCase):
-    def test_play_goes_to_the_page_device_when_there_is_one(self):
+class SpotifyWindowTests(unittest.TestCase):
+    def test_songs_play_in_the_jhacvis_window_even_with_a_page_device(self):
         import spotify
         import webui
         spotify.set_web_device("a" * 40)
         try:
             h = webui.Hub.__new__(webui.Hub)
             with mock.patch.object(spotify, "search", return_value=[{"uri": "spotify:track:" + "A" * 22, "name": "Song", "by": "Band"}]), \
-                 mock.patch.object(spotify, "control", return_value="ok") as ctl, mock.patch.object(webui.preview, "show") as shown:
+                 mock.patch.object(spotify, "control") as ctl, mock.patch.object(webui.preview, "show") as shown:
                 reply = h._play_here("song")
-            ctl.assert_called_once()
-            shown.assert_not_called()
-            self.assertIn("in Jhacvis", reply)
+            ctl.assert_not_called()
+            shown.assert_called_once()
+            self.assertIn("here in Jhacvis", reply)
         finally:
             spotify.set_web_device(None)
 
-    def test_play_falls_back_to_the_embed_without_a_page_device(self):
-        import spotify
+    def test_play_hint_applies_on_every_device(self):
         import webui
-        spotify.set_web_device(None)
-        h = webui.Hub.__new__(webui.Hub)
-        with mock.patch.object(spotify, "search", return_value=[{"uri": "spotify:track:" + "A" * 22, "name": "Song", "by": ""}]), \
-             mock.patch.object(webui.preview, "show") as shown:
-            h._play_here("song")
-        shown.assert_called_once()
+        self.assertIn("Jhacvis window", webui._media_hint("play some music", False))
+        self.assertIn("Jhacvis window", webui._media_hint("play some music", True))
+        self.assertEqual(webui._media_hint("what is on my calendar", False), "")

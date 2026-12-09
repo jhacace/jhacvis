@@ -2148,7 +2148,7 @@ function spEnablePlayer(){
   spPlayer.addListener('player_state_changed',()=>spLoad(true));
   spPlayer.activateElement(); // inside the tap: this is what lets an iPhone or iPad make sound
   spPlayer.connect().then(ok=>{if(!ok)spNote('Could not start the player in this browser.',1)})}
-const spPhone=()=>!spWebId&&meRemote&&['Smartphone','Tablet'].includes(spLikely());   /* a phone or iPad cannot be a Spotify device, so its songs play as videos inside Jhacvis */
+const spPhone=()=>true;   /* songs always play inside the Jhacvis window, on every device */   /* a phone or iPad cannot be a Spotify device, so its songs play as videos inside Jhacvis */
 async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spWebId);
   const r=await post('/api/spotify/control',{action:'play',value:uri,device_id:(spWebId&&!other)?spWebId:undefined});spNote(r.ok?'Starting…':(r.error||'Spotify did not respond'),!r.ok);setTimeout(()=>spLoad(true),900)}
 (function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search music';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
