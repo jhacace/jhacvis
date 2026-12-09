@@ -857,33 +857,39 @@ html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-row:1/3}
 html.tab #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3}
 html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:4}
 html.tab .insgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
-html.tab .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:8px;padding:6px 10px!important}
-html.tab .instile b{font-size:17px!important;white-space:nowrap}html.tab .instile small{font-size:11px!important}
+html.tab .instile{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:10px 14px!important;min-width:0}
+html.tab .instile b{font-size:22px!important;line-height:1.1;white-space:nowrap}html.tab .instile small{font-size:10.5px!important;letter-spacing:.1em!important}
+/* Emergency: one calm red card, a short reminder of what it does and a clear full-width button */
+.panel.emg{background:rgba(255,90,78,.06)!important;border-color:rgba(255,90,78,.5)}
+.emg .pb{display:flex;flex-direction:column;gap:10px;padding:12px 16px 14px}
+.emg .ehint{font-size:12px;line-height:1.4;color:#ffb4ad;opacity:.85}
+.emg .stop{width:100%;padding:14px 18px;font-size:13px;letter-spacing:.18em;background:linear-gradient(180deg,#d63a30,#a82219)!important;border:1px solid #ff8a80;color:#fff!important;box-shadow:0 8px 20px -10px rgba(255,60,50,.65)!important}
+.emg .stop:hover{filter:brightness(1.12)}.emg .stop:active{transform:scale(.98)}
 /* ===== iPad Go page: panels take the height their content needs (nothing cut off); the page scrolls when it is taller than the screen ===== */
-html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,auto);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
+html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.tab #app[data-p=media]>#right>.panel{display:flex!important;width:auto;margin:0}
-html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1/4!important}
+html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1/5!important}
 html.tab #app[data-p=media]>#right>#wazep{grid-column:2;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:2;grid-row:2!important}
 html.tab #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3!important}html.tab #app[data-p=media]>#right>#tripsp{grid-column:2;grid-row:4!important}
-html.tab #app[data-p=media]>#right>.emg{grid-column:1;grid-row:4!important}
+html.tab #app[data-p=media]>#right>.emg{grid-column:1/-1;grid-row:5!important}
 html.tab #app[data-p=media]>#right>.panel{align-self:start!important;height:auto!important;overflow:visible!important;min-height:0!important}
 html.tab #app[data-p=media]>#right>.panel>.pb{flex:none!important;max-height:none!important;overflow:visible!important}
 html.tab #app[data-p=media]>#right>#tripsp>.pb{max-height:46dvh!important;overflow-y:auto!important}
-html.tab #app[data-p=media]>#right>#wazep{min-height:0!important}html.tab #wazep .dres{max-height:none}
-html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important}
+html.tab #app[data-p=media]>#right>#wazep{min-height:290px!important}html.tab #app[data-p=media]>#right>#tripsp{min-height:96px!important}html.tab #wazep .dres{max-height:none}
+html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:18px}html.tab #app[data-p=media]>#right>.emg .stop{width:auto;min-width:240px;flex:none}
 /* ===== iPhone stacked pass (Go page): every panel is one full-width card in a single column; the page scrolls, long lists scroll inside their card. Today is stacked further down ===== */
 html.mob #app[data-p=media]>#right{display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:12px;height:100%;overflow-y:auto!important;overflow-x:hidden!important;align-content:stretch;align-items:stretch;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.mob #app[data-p=media]>#right>.panel{flex:none!important;width:100%;min-width:0;min-height:0!important;max-height:none;overflow:hidden;display:flex;flex-direction:column;height:auto;grid-area:auto}
 html.mob #app[data-p=media]>#right>#wazep{min-height:240px!important}
 html.mob #app[data-p=media]>#right>.panel>.pb{flex:none!important;min-height:0;max-height:62dvh!important;overflow:auto!important;padding:10px 14px 12px}
 html.mob #app[data-p=media]>#right>.panel>.ph{padding:10px 14px 8px}
-html.mob #app[data-p=media]>#right>.emg .stop{width:100%;padding:10px 8px;font-size:11px}
+html.mob #app[data-p=media]>#right>.emg .stop{width:100%;padding:14px 10px;font-size:12px}
 html.mob #wzchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 html.mob #wzchips .lbl{grid-column:1/-1}html.mob #wzchips .wzgo{grid-column:span 2;min-height:40px;padding:6px;font-size:11px}
 html.mob #wzchips .big{grid-column:span 1;min-height:36px;padding:4px 2px;font-size:10px;letter-spacing:.02em}
-html.mob .insgrid{grid-template-columns:1fr!important;gap:6px!important;margin-bottom:4px!important}
-html.mob .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:6px;padding:5px 8px!important}
-html.mob .instile b{font-size:15px!important;white-space:nowrap}html.mob .instile small{font-size:9.5px!important}
+html.mob .insgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px!important;margin-bottom:4px!important}
+html.mob .instile{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;padding:10px 12px!important;min-width:0}
+html.mob .instile b{font-size:20px!important;line-height:1.1;white-space:nowrap}html.mob .instile small{font-size:10px!important;letter-spacing:.1em!important}
 html.mob .favs{grid-template-columns:1fr}
 html.mob #app[data-p=more]>#more{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0;height:100%;gap:12px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.mob #app[data-p=more]>#more>.view{min-height:0!important;flex:none!important;overflow:hidden;width:100%}
@@ -925,7 +931,7 @@ html.mob:not(.pt) #top{padding:6px 10px;gap:6px}
 html.mob:not(.pt) #dock{padding:4px 8px}
 html.mob:not(.pt) #dock button{flex-direction:row;gap:8px;min-height:38px;padding:2px 10px;align-items:center;justify-content:center}
 html.mob:not(.pt) #dock button svg{width:20px;height:20px;flex:none}
-html.tab #app[data-p=media]>#right>#wazep{min-height:0!important}   /* a 290px minimum made Navigation spill over Favorite places */
+html.tab #app[data-p=media]>#right>#wazep{min-height:290px!important}html.tab #app[data-p=media]>#right>#tripsp{min-height:96px!important}   /* a 290px minimum made Navigation spill over Favorite places */
 /* iOS Safari: position:sticky inside #app (a padded, overflow:hidden grid) offsets the header by the safe-area inset a second time, which pushed it
    ~50px down over the panel below and left blank bands at the top and bottom of the Home Screen app. #app never scrolls in these layouts
    (each page scrolls inside itself), so the header and the Talk row simply sit in their grid rows. */
@@ -1101,7 +1107,7 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
     <div class="panel" id="favp" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/></svg></i>Favorite places<small id="favc"></small></div><div class="pb"><div id="favs" class="favs"></div></div></div>
     <div class="panel" id="insp" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3.5 2"/></svg></i>Trip insights<small>from your trips</small></div><div class="pb"><div id="ins" class="ins"></div></div></div>
     <div class="panel" id="tripsp" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6"/></svg></i>Trips<small id="tripc"></small><button class="tclr" id="tclr" type="button">Clear</button></div><div class="pb"><div id="trips"><div class="mute">Loading…</div></div></div></div>
-    <div class="panel emg" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></i>Emergency</div><div class="pb"><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice"><svg viewBox="0 0 24 24" aria-hidden="true" class="sico"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Emergency stop</button></div></div>
+    <div class="panel emg" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg></i>Emergency</div><div class="pb"><div class="ehint">Cancels the running task, denies every approval and silences the voice.</div><button class="stop" id="stop" title="Cancels the running task, denies every pending approval and silences the voice">Emergency stop</button></div></div>
   </div>
 
   <div class="pg" id="more">
@@ -2207,7 +2213,7 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
     const d=p.device;if(d&&d.volume!=null&&d.supports_volume!==false){const v=el('div','svol');v.append(ico('vol'));
       const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=d.volume;r.setAttribute('aria-label','Volume');r.onchange=()=>spCtl('volume',+r.value);v.append(r);B.append(v)}}
   /* the page's own player: Jhacvis plays the music itself, no other Spotify app needed (Premium) */
-  if(s.player===false){B.append(el('div','shelp',meRemote?'To get the player and controls on this device, open Jhacvis on the Mac once, go to Go, and press Connect again on the Spotify card (one extra permission). Until then songs play in the small embedded player.':'To play music inside this page, connect Spotify once more. It adds one extra permission.'));
+  if(s.player===false){
     if(!meRemote){const b=el('button','btn','Connect again');b.type='button';b.onclick=async()=>{const r=await post('/api/spotify/login');if(r.url)window.open(r.url,'_blank','noopener')};B.append(b)}}
   else{spLoadSdk().catch(()=>{});
     if(spWebId)B.append(el('div','shelp','▶ This page can play music; Spotify lists it as a device named Jhacvis. Use Play here below, or search and press a ▶.'));
