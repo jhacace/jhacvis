@@ -866,17 +866,17 @@ html.tab .instile b{font-size:22px!important;line-height:1.1;white-space:nowrap}
 .emg .stop{width:100%;padding:14px 18px;font-size:13px;letter-spacing:.18em;background:linear-gradient(180deg,#d63a30,#a82219)!important;border:1px solid #ff8a80;color:#fff!important;box-shadow:0 8px 20px -10px rgba(255,60,50,.65)!important}
 .emg .stop:hover{filter:brightness(1.12)}.emg .stop:active{transform:scale(.98)}
 /* ===== iPad Go page: panels take the height their content needs (nothing cut off); the page scrolls when it is taller than the screen ===== */
-html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,max-content);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
+html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,max-content);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.tab #app[data-p=media]>#right>.panel{display:flex!important;width:auto;margin:0}
-html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1/5!important}
-html.tab #app[data-p=media]>#right>#wazep{grid-column:2;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:2;grid-row:2!important}
-html.tab #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3!important}html.tab #app[data-p=media]>#right>#tripsp{grid-column:2;grid-row:4!important}
-html.tab #app[data-p=media]>#right>.emg{grid-column:1/-1;grid-row:5!important}
-html.tab #app[data-p=media]>#right>.panel{align-self:start!important;height:auto!important;overflow:visible!important;min-height:0!important}
+html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1!important}
+html.tab #app[data-p=media]>#right>#wazep{grid-column:2;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:1;grid-row:3!important}
+html.tab #app[data-p=media]>#right>#insp{grid-column:1;grid-row:2!important}html.tab #app[data-p=media]>#right>#tripsp{grid-column:2;grid-row:2!important}
+html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:3!important}
+html.tab #app[data-p=media]>#right>.panel{align-self:stretch!important;height:auto!important;overflow:visible!important;min-height:0!important}
 html.tab #app[data-p=media]>#right>.panel>.pb{flex:none!important;max-height:none!important;overflow:visible!important}
 html.tab #app[data-p=media]>#right>#tripsp>.pb{max-height:46dvh!important;overflow-y:auto!important}
 html.tab #app[data-p=media]>#right>#wazep{min-height:290px!important}html.tab #app[data-p=media]>#right>#tripsp{min-height:96px!important}html.tab #wazep .dres{max-height:none}
-html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:18px}html.tab #app[data-p=media]>#right>.emg .stop{width:auto;min-width:240px;flex:none}
+html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important}html.tab.pt #app[data-p=media]>#right>.emg .pb{flex-direction:row!important;align-items:center;justify-content:space-between;gap:18px}html.tab.pt #app[data-p=media]>#right>.emg .stop{width:auto;min-width:240px;flex:none}
 /* small orb chip in the header: shows the orb's state on pages where the big orb is hidden (iPad Go page); tap to talk */
 .orbchip{display:none;align-items:center;gap:9px;height:36px;padding:0 14px 0 8px;border-radius:999px;border:1px solid rgba(var(--acc),.55);background:rgba(var(--acc),.1);color:#d8f3ff;font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .orbchip .oc{width:22px;height:22px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0,rgb(var(--acc)) 38%,rgba(var(--acc),.25) 72%,transparent 74%);box-shadow:0 0 12px rgba(var(--acc),.7),inset 0 0 0 1px rgba(var(--acc),.8);animation:ocb 3.2s ease-in-out infinite}
