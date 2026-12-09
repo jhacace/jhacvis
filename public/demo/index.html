@@ -877,6 +877,30 @@ html.tab #app[data-p=media]>#right>.panel>.pb{flex:none!important;max-height:non
 html.tab #app[data-p=media]>#right>#tripsp>.pb{max-height:46dvh!important;overflow-y:auto!important}
 html.tab #app[data-p=media]>#right>#wazep{min-height:290px!important}html.tab #app[data-p=media]>#right>#tripsp{min-height:96px!important}html.tab #wazep .dres{max-height:none}
 html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:18px}html.tab #app[data-p=media]>#right>.emg .stop{width:auto;min-width:240px;flex:none}
+/* iPad Go page uses the whole screen: the orb column steps aside (the Talk button stays), so the panels are not squeezed */
+html.tab #app[data-p=media]>#center{display:none!important}
+html.tab:not(.pt) #app[data-p=media]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;grid-template-areas:"top top" "page page" "bot dock"!important}
+html.tab.pt #app[data-p=media]{grid-template-rows:auto minmax(0,1fr) auto auto!important;grid-template-areas:"top" "page" "bot" "dock"!important}
+html.tab #app[data-p=media]>#right{grid-area:page!important}
+html.tab:not(.pt) #app[data-p=media]>#right{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(3,max-content)!important}
+html.tab:not(.pt) #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1!important;grid-row:1/3!important}
+html.tab:not(.pt) #app[data-p=media]>#right>#wazep{grid-column:2!important;grid-row:1!important}
+html.tab:not(.pt) #app[data-p=media]>#right>#favp{grid-column:2!important;grid-row:2!important}
+html.tab:not(.pt) #app[data-p=media]>#right>#insp{grid-column:3!important;grid-row:1!important}
+html.tab:not(.pt) #app[data-p=media]>#right>#tripsp{grid-column:3!important;grid-row:2!important}
+html.tab:not(.pt) #app[data-p=media]>#right>.emg{grid-column:1/-1!important;grid-row:3!important}
+html.tab #app[data-p=media]>#right>#insp{min-height:200px!important}
+html.tab #app[data-p=media]>#right>#wazep{min-height:max-content!important}
+html.tab:not(.pt) #app[data-p=media]>#right>#insp,html.tab:not(.pt) #app[data-p=media]>#right>#favp,html.tab:not(.pt) #app[data-p=media]>#right>#tripsp{align-self:stretch!important}
+html.tab.pt #app[data-p=media]>#right{grid-template-rows:repeat(4,max-content)!important}
+html.tab.pt #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1!important;grid-row:1!important}
+html.tab.pt #app[data-p=media]>#right>#wazep{grid-column:2!important;grid-row:1!important}
+html.tab.pt #app[data-p=media]>#right>#insp{grid-column:1!important;grid-row:2!important}
+html.tab.pt #app[data-p=media]>#right>#tripsp{grid-column:2!important;grid-row:2!important}
+html.tab.pt #app[data-p=media]>#right>#favp{grid-column:1/-1!important;grid-row:3!important}
+html.tab.pt #app[data-p=media]>#right>.emg{grid-column:1/-1!important;grid-row:4!important}
+html.tab.pt #app[data-p=media]>#right>.panel{align-self:stretch!important}
+html.tab.pt #app[data-p=media]>#right{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 /* ===== iPhone stacked pass (Go page): every panel is one full-width card in a single column; the page scrolls, long lists scroll inside their card. Today is stacked further down ===== */
 html.mob #app[data-p=media]>#right{display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:12px;height:100%;overflow-y:auto!important;overflow-x:hidden!important;align-content:stretch;align-items:stretch;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.mob #app[data-p=media]>#right>.panel{flex:none!important;width:100%;min-width:0;min-height:0!important;max-height:none;overflow:hidden;display:flex;flex-direction:column;height:auto;grid-area:auto}
