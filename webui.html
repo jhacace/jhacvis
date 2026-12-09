@@ -877,6 +877,13 @@ html.tab #app[data-p=media]>#right>.panel>.pb{flex:none!important;max-height:non
 html.tab #app[data-p=media]>#right>#tripsp>.pb{max-height:46dvh!important;overflow-y:auto!important}
 html.tab #app[data-p=media]>#right>#wazep{min-height:290px!important}html.tab #app[data-p=media]>#right>#tripsp{min-height:96px!important}html.tab #wazep .dres{max-height:none}
 html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important;flex-direction:row!important;align-items:center;justify-content:space-between;gap:18px}html.tab #app[data-p=media]>#right>.emg .stop{width:auto;min-width:240px;flex:none}
+/* small orb chip in the header: shows the orb's state on pages where the big orb is hidden (iPad Go page); tap to talk */
+.orbchip{display:none;align-items:center;gap:9px;height:36px;padding:0 14px 0 8px;border-radius:999px;border:1px solid rgba(var(--acc),.55);background:rgba(var(--acc),.1);color:#d8f3ff;font:600 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.orbchip .oc{width:22px;height:22px;border-radius:50%;flex:none;background:radial-gradient(circle at 35% 30%,#fff 0,rgb(var(--acc)) 38%,rgba(var(--acc),.25) 72%,transparent 74%);box-shadow:0 0 12px rgba(var(--acc),.7),inset 0 0 0 1px rgba(var(--acc),.8);animation:ocb 3.2s ease-in-out infinite}
+html[data-m=listening] .orbchip .oc,html[data-m=thinking] .orbchip .oc,html[data-m=executing] .orbchip .oc,html[data-m=waiting] .orbchip .oc{animation-duration:1.1s}
+@keyframes ocb{50%{transform:scale(.82);opacity:.8}}
+@media(prefers-reduced-motion:reduce){.orbchip .oc{animation:none}}
+html.tab #app[data-p=media] #top .orbchip{display:inline-flex}
 /* iPad Go page uses the whole screen: the orb column steps aside (the Talk button stays), so the panels are not squeezed */
 html.tab #app[data-p=media]>#center{display:none!important}
 html.tab:not(.pt) #app[data-p=media]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;grid-template-areas:"top top" "page page" "bot dock"!important}
@@ -1068,6 +1075,7 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
     <div class="logo"><div class="mk">J</div><div><b>J.H.A.C.V.I.S</b><span>Command center</span></div></div>
+    <button class="orbchip" id="orbchip" type="button" aria-label="Talk to Jhacvis" title="Tap to talk"><i class="oc" aria-hidden="true"></i><span id="ocl">Standby</span></button>
     <div class="date"><span id="d1"></span><b id="d2"></b></div>
     <div class="wx" id="wx" hidden><span id="wxi"></span><b id="wxt"></b><small id="wxs"></small></div>
     <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
@@ -1339,6 +1347,7 @@ const pending={};
 function mode(){return alerts?'waiting':listening?'listening':busy?(tools.length?'executing':'thinking'):'idle'}
 function sync(){
   const m=mode();document.documentElement.dataset.m=m;$('#app').classList.toggle('alert',!!alerts);$('#app').classList.toggle('busy',!!busy);
+  {const L=$('#ocl');if(L)L.textContent=m==='waiting'?'Approval':m==='listening'?'Listening':m==='executing'?'Working':m==='thinking'?'Thinking':convo?'In conversation':'Standby'}
   $('#sysok').className='sysok '+(m==='waiting'?'alert':m==='idle'?'':'busy');
   $('#sysst').textContent=m==='waiting'?'Approval needed':m==='idle'?(document.documentElement.classList.contains('mob')?'Online':'All systems operational'):m==='listening'?'Listening':m==='executing'?'Executing':'Thinking';
   $('#syssub').textContent=m==='idle'?'online · '+(sysd?sysd.voice:'ready'):'';
@@ -1489,6 +1498,7 @@ setInterval(awakeInfo,2500);
 if(matchMedia('(pointer:coarse)').matches){holdScreen();document.addEventListener('visibilitychange',holdScreen);['pointerdown','touchend','click'].forEach(t=>addEventListener(t,holdScreen,{passive:true}));addEventListener('pageshow',holdScreen);setInterval(()=>{if(document.visibilityState==='visible')holdScreen()},20000)}
 function grow(){const q=$('#q');q.style.height='auto';q.style.height=Math.min(q.scrollHeight,110)+'px'}$('#q').oninput=grow;
 addEventListener('keydown',e=>{if(e.key==='/'&&!/TEXTAREA|INPUT/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
+$('#orbchip').onclick=()=>$('#talk').click();
 $('#talk').onclick=async()=>{
   if(canRecord()){micTalk();return}                                /* tap once = start a voice conversation, tap again = end it */
   if(meRemote||(!serverMic&&SR)){phoneTalk();return}
