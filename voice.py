@@ -10,6 +10,15 @@ import threading
 import time
 from pathlib import Path
 
+
+def _tmp(suffix: str, prefix: str) -> Path:
+    """A temp file path. mkstemp hands back an open descriptor: close it, or every call leaks one until the server
+    runs out of file handles and stops accepting connections."""
+    fd, p = tempfile.mkstemp(suffix=suffix, prefix=prefix)
+    os.close(fd)
+    return Path(p)
+
+
 MIC_SETTING = os.environ.get("JHACVIS_MIC", ":default")  # e.g. ":0" for a specific avfoundation device, or a name like "MacBook"
 
 
@@ -64,7 +73,7 @@ _speaker: subprocess.Popen | None = None
 
 def record_until_enter() -> Path | None:
     """Record from the mic until the user presses Enter. Returns a wav path, or None if too short."""
-    wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_")[1])
+    wav = _tmp(".wav", "jhacvis_")
     proc = subprocess.Popen(
         ["ffmpeg", "-y", "-loglevel", "error", "-f", "avfoundation", "-i", mic(),
          "-ac", "1", "-ar", "16000", str(wav)],
@@ -184,7 +193,7 @@ def _cache_path(text: str) -> Path:
 
 
 def _playable_copy(src: Path) -> Path:
-    out = Path(tempfile.mkstemp(suffix=".mp3", prefix="jhacvis_tts_")[1])
+    out = _tmp(".mp3", "jhacvis_tts_")
     shutil.copyfile(src, out)  # callers delete their file after playback, so never hand out the cached original
     return out
 
@@ -239,7 +248,7 @@ def _fish_fetch(text: str) -> Path:
         timeout=30,
     )
     r.raise_for_status()
-    out = Path(tempfile.mkstemp(suffix=".mp3", prefix="jhacvis_tts_")[1])
+    out = _tmp(".mp3", "jhacvis_tts_")
     out.write_bytes(r.content)
     return out
 
@@ -347,7 +356,7 @@ def _write_wav(path: Path, pcm: np.ndarray) -> None:
 def _partial_caption(pcm, on_partial, state: dict) -> None:
     """Background: transcribe the audio so far (local Whisper) and report it as a live caption."""
     try:
-        wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_cap_")[1])
+        wav = _tmp(".wav", "jhacvis_cap_")
         try:
             _write_wav(wav, pcm)
             import mlx_whisper
@@ -413,7 +422,7 @@ def listen_utterance(stop: threading.Event | None = None, on_partial=None, on_re
                 pre.append(frame); pre = pre[-10:]
             if ev == "end":
                 cap["cancel"] = True
-                wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_")[1])
+                wav = _tmp(".wav", "jhacvis_")
                 _write_wav(wav, np.concatenate(buf))
                 return wav
             if ev == "discard":

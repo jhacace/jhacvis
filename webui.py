@@ -54,6 +54,12 @@ import preview
 
 HOME = Path(__file__).parent
 PORT = int(os.environ.get("JHACVIS_PORT", "8765"))
+try:  # launchd starts jobs with only 256 file handles; give the server room so a burst of voice clips can never starve it
+    import resource
+    _s, _h = resource.getrlimit(resource.RLIMIT_NOFILE)
+    resource.setrlimit(resource.RLIMIT_NOFILE, (min(8192, _h) if _h != resource.RLIM_INFINITY else 8192, _h))
+except (ImportError, ValueError, OSError):
+    pass
 
 
 def _load_token() -> str:
@@ -86,13 +92,22 @@ def _write_private(path: Path, text: str) -> None:
         fh.write(text)
 
 
+_USERS_OK: list = []
+
+
 def _users() -> dict[str, str]:
     """Allowed Google logins -> role, from state/webui_users.json (private, gitignored), e.g.
     {"you@gmail.com": "admin"}. Missing or unreadable file fails closed: nobody can sign in remotely."""
     f = STATE_DIR / "webui_users.json"
     try:
-        return {str(k).strip().lower(): v for k, v in json.loads(f.read_text()).items() if v in ROLES}
-    except (OSError, ValueError, AttributeError):
+        _USERS_OK[:] = [{str(k).strip().lower(): v for k, v in json.loads(f.read_text()).items() if v in ROLES}]
+        return dict(_USERS_OK[0])
+    except FileNotFoundError:
+        _USERS_OK.clear()   # file removed on purpose: nobody gets in
+        return {}
+    except OSError:
+        return dict(_USERS_OK[0]) if _USERS_OK else {}   # a busy moment (e.g. out of file handles) must not lock you out: keep the last good list
+    except (ValueError, AttributeError):
         return {}
 
 
@@ -1385,8 +1400,8 @@ async def transcribe_endpoint(request):
         import tempfile
         from pathlib import Path
         import voice
-        src = Path(tempfile.mkstemp(suffix=ext, prefix="jhacvis_up_")[1])
-        wav = Path(tempfile.mkstemp(suffix=".wav", prefix="jhacvis_up_")[1])
+        src = voice._tmp(ext, "jhacvis_up_")
+        wav = voice._tmp(".wav", "jhacvis_up_")
         try:
             src.write_bytes(data)
             r = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(src), "-ac", "1", "-ar", "16000", str(wav)],
