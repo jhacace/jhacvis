@@ -855,19 +855,12 @@ html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:4}
 html.tab .insgrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 html.tab .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:8px;padding:6px 10px!important}
 html.tab .instile b{font-size:17px!important;white-space:nowrap}html.tab .instile small{font-size:11px!important}
-/* ===== iPhone fit pass: same idea, one column; every panel is on screen and long ones scroll inside themselves ===== */
-html.mob #app[data-p=today]>#left{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.8fr) minmax(0,1.6fr) minmax(0,1fr) minmax(0,.95fr);gap:10px;height:100%;overflow:hidden!important;align-content:stretch;align-items:stretch}
-html.mob #app[data-p=today]>#left>.panel{min-height:0!important;flex:none!important;overflow:hidden;display:flex;flex-direction:column;order:0!important;min-width:0}
-html.mob #app[data-p=today]>#left>.panel:nth-child(3){grid-column:1/-1;grid-row:1}html.mob #app[data-p=today]>#left>.panel:nth-child(4){grid-column:1/-1;grid-row:2}
-html.mob #app[data-p=today]>#left>#mtgp{grid-column:1/-1;grid-row:3}
-html.mob #app[data-p=today]>#left>.panel:nth-child(1){grid-column:1;grid-row:4}html.mob #app[data-p=today]>#left>.panel:nth-child(2){grid-column:2;grid-row:4}
-html.mob #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:minmax(0,1.5fr) minmax(0,1.35fr) minmax(0,.8fr) minmax(0,.95fr);gap:10px;height:100%;overflow:hidden!important;align-content:stretch}
-html.mob #app[data-p=media]>#right>.panel{min-height:0!important;flex:none!important;overflow:hidden;display:flex;flex-direction:column;min-width:0;max-height:none}
-html.mob #app[data-p=media]>#right>#wazep{grid-column:1/-1;grid-row:1}html.mob #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1/-1;grid-row:2}
-html.mob #app[data-p=media]>#right>#favp{grid-column:1;grid-row:3}html.mob #app[data-p=media]>#right>#insp{grid-column:2;grid-row:3}
-html.mob #app[data-p=media]>#right>#tripsp{grid-column:1;grid-row:4}html.mob #app[data-p=media]>#right>.emg{grid-column:2;grid-row:4}
-html.mob #app[data-p=today]>#left>.panel>.pb,html.mob #app[data-p=media]>#right>.panel>.pb{flex:1 1 0!important;min-height:0;max-height:none!important;overflow:auto!important;padding:8px 12px 10px}
-html.mob #app[data-p=today]>#left>.panel>.ph,html.mob #app[data-p=media]>#right>.panel>.ph{padding:9px 12px 7px}
+/* ===== iPhone stacked pass (Go page): every panel is one full-width card in a single column; the page scrolls, long lists scroll inside their card. Today is stacked further down ===== */
+html.mob #app[data-p=media]>#right{display:flex!important;flex-direction:column;flex-wrap:nowrap;gap:12px;height:100%;overflow-y:auto!important;overflow-x:hidden!important;align-content:stretch;align-items:stretch;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
+html.mob #app[data-p=media]>#right>.panel{flex:none!important;width:100%;min-width:0;min-height:0!important;max-height:none;overflow:hidden;display:flex;flex-direction:column;height:auto;grid-area:auto}
+html.mob #app[data-p=media]>#right>#wazep{min-height:240px!important}
+html.mob #app[data-p=media]>#right>.panel>.pb{flex:none!important;min-height:0;max-height:62dvh!important;overflow:auto!important;padding:10px 14px 12px}
+html.mob #app[data-p=media]>#right>.panel>.ph{padding:10px 14px 8px}
 html.mob #app[data-p=media]>#right>.emg .stop{width:100%;padding:10px 8px;font-size:11px}
 html.mob #wzchips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
 html.mob #wzchips .lbl{grid-column:1/-1}html.mob #wzchips .wzgo{grid-column:span 2;min-height:40px;padding:6px;font-size:11px}
@@ -876,11 +869,11 @@ html.mob .insgrid{grid-template-columns:1fr!important;gap:6px!important;margin-b
 html.mob .instile{display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:baseline;gap:6px;padding:5px 8px!important}
 html.mob .instile b{font-size:15px!important;white-space:nowrap}html.mob .instile small{font-size:9.5px!important}
 html.mob .favs{grid-template-columns:1fr}
-html.mob #app[data-p=more]>#more{overflow:hidden;min-height:0;height:100%;gap:10px}
-html.mob #app[data-p=more]>#more>.view{min-height:0!important;flex:1 1 0!important;overflow:hidden}
-html.mob #app[data-p=more]>#more>#v-mem{flex:0 1 auto!important;max-height:30%}
-html.mob #app[data-p=more]>#more>.view>.pb{flex:1 1 0;min-height:0;overflow:auto}
-html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:0 1 auto}
+html.mob #app[data-p=more]>#more{display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden;min-height:0;height:100%;gap:12px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
+html.mob #app[data-p=more]>#more>.view{min-height:0!important;flex:none!important;overflow:hidden;width:100%}
+html.mob #app[data-p=more]>#more>#v-mem{flex:none!important;max-height:none}
+html.mob #app[data-p=more]>#more>.view>.pb{flex:none;min-height:0;max-height:60dvh;overflow:auto}
+html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:none}
 /* a meeting in progress: highlighted and blinking for its whole duration (static highlight when motion is reduced) */
 @keyframes mblink{0%,100%{box-shadow:0 0 0 0 rgba(255,184,28,0);background:rgba(255,184,28,.14)}50%{box-shadow:0 0 16px 2px rgba(255,184,28,.6);background:rgba(255,184,28,.34)}}
 .al.info.mnow{border-color:var(--gold,#ffb81c);background:rgba(255,184,28,.22);animation:mblink 1.2s ease-in-out infinite}
