@@ -888,6 +888,11 @@ html.tab.pt #center #now{display:flex!important;flex-direction:column;min-height
 html.tab.pt #center #nowt{display:block;-webkit-line-clamp:unset;-webkit-box-orient:unset;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:4px}
 html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #nowt{font-size:14px;line-height:1.4}
 html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #now{padding:10px 14px;gap:4px}
+/* iPad Today page: every panel header is the same height and one line, so the bodies of Meetings, Overview and Services start on the same line */
+html.tab #app[data-p=today]>#left>.panel>.ph{box-sizing:border-box;height:46px;flex:none;align-items:center;white-space:nowrap;overflow:hidden;padding-top:0;padding-bottom:0}
+html.tab #app[data-p=today]>#left>.panel>.ph small{overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+html.tab #app[data-p=today]>#left .seg{flex:none;margin-left:auto}html.tab #app[data-p=today]>#left .seg button{padding:5px 10px;font-size:10.5px;letter-spacing:.06em;white-space:nowrap;min-height:0}
+html.tab #app[data-p=today]>#left #ovl,html.tab #app[data-p=today]>#left #ovl *{white-space:nowrap}
 /* iPad Go page uses the whole screen: the orb column steps aside (the Talk button stays), so the panels are not squeezed */
 html.tab #app[data-p=media]>#right>#insp{min-height:200px!important}
 html.tab #app[data-p=media]>#right>#wazep{min-height:max-content!important}
