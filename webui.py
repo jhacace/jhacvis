@@ -633,17 +633,47 @@ async def _speech_watch() -> None:
             hub.emit({"type": "speaking", "on": now})
 
 
+def _fd_use() -> tuple[int, int]:
+    """(open file handles, soft limit) of this process."""
+    import resource
+    try:
+        n = len(os.listdir("/dev/fd")) - 1
+    except OSError:
+        n = -1
+    return n, resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+
+
+async def _fd_watch() -> None:
+    """Safety net: a file-handle leak used to stop the server reading its own allow-list and lock everyone out. Warn in
+    the log at 50% of the limit; at 85%, when launchd is keeping us alive, exit cleanly so it restarts us fresh."""
+    while True:
+        await asyncio.sleep(60)
+        try:
+            n, lim = await asyncio.to_thread(_fd_use)
+        except Exception:  # noqa: BLE001
+            continue
+        if n < 0 or lim <= 0:
+            continue
+        if n > lim * 0.5:
+            print(f"[fd-watch] {n} of {lim} file handles in use", file=sys.stderr, flush=True)
+        if n > lim * 0.85 and os.environ.get("XPC_SERVICE_NAME", "").startswith("com.jhacvis"):
+            print("[fd-watch] nearly out of file handles: restarting", file=sys.stderr, flush=True)
+            os._exit(1)
+
+
 @contextlib.asynccontextmanager
 async def _lifespan(_app):
     task = asyncio.get_running_loop().create_task(_speech_watch())
     preview.set_emitter(hub.emit)
     qa_task = asyncio.get_running_loop().create_task(_qa_watch())
+    fd_task = asyncio.get_running_loop().create_task(_fd_watch())
     asyncio.get_running_loop().run_in_executor(None, lambda: __import__("voice").prewarm())  # loads the voice engine and measures Fish now, not on the first reply
     try:
         yield
     finally:
         task.cancel()
         qa_task.cancel()
+        fd_task.cancel()
 
 
 # ---------------------------------------------------------------- auth

@@ -2330,3 +2330,19 @@ class ChatFontSizeTests(unittest.TestCase):
         self.assertIn("jhacvis_chatfs", page)
         self.assertIn("Smaller chat text", page)
         self.assertIn("Larger chat text", page)
+
+
+class FileHandleTests(unittest.TestCase):
+    def test_voice_temp_files_do_not_leak_handles(self):
+        import os
+        import voice
+        n = len(os.listdir("/dev/fd"))
+        for _ in range(50):
+            voice._tmp(".wav", "jhacvis_test_").unlink()
+        self.assertLessEqual(len(os.listdir("/dev/fd")), n + 2)
+
+    def test_fd_use_reports_counts(self):
+        import webui
+        n, lim = webui._fd_use()
+        self.assertGreater(n, 0)
+        self.assertGreater(lim, n)
