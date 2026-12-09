@@ -2346,3 +2346,30 @@ class FileHandleTests(unittest.TestCase):
         n, lim = webui._fd_use()
         self.assertGreater(n, 0)
         self.assertGreater(lim, n)
+
+
+class SpotifyWebDeviceTests(unittest.TestCase):
+    def test_play_goes_to_the_page_device_when_there_is_one(self):
+        import spotify
+        import webui
+        spotify.set_web_device("a" * 40)
+        try:
+            h = webui.Hub.__new__(webui.Hub)
+            with mock.patch.object(spotify, "search", return_value=[{"uri": "spotify:track:" + "A" * 22, "name": "Song", "by": "Band"}]), \
+                 mock.patch.object(spotify, "control", return_value="ok") as ctl, mock.patch.object(webui.preview, "show") as shown:
+                reply = h._play_here("song")
+            ctl.assert_called_once()
+            shown.assert_not_called()
+            self.assertIn("in Jhacvis", reply)
+        finally:
+            spotify.set_web_device(None)
+
+    def test_play_falls_back_to_the_embed_without_a_page_device(self):
+        import spotify
+        import webui
+        spotify.set_web_device(None)
+        h = webui.Hub.__new__(webui.Hub)
+        with mock.patch.object(spotify, "search", return_value=[{"uri": "spotify:track:" + "A" * 22, "name": "Song", "by": ""}]), \
+             mock.patch.object(webui.preview, "show") as shown:
+            h._play_here("song")
+        shown.assert_called_once()

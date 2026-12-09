@@ -42,6 +42,10 @@ class SpotifyError(Exception):
 _web_device: str | None = None  # the Jhacvis page's own player, when one is open: used when no other app is awake
 
 
+def web_device() -> str | None:
+    return _web_device
+
+
 def set_web_device(did: str | None) -> None:
     global _web_device
     if did is not None and not DEVICE_RE.match(str(did)):

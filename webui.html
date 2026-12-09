@@ -2091,7 +2091,7 @@ function spEnablePlayer(){
   spPlayer.addListener('player_state_changed',()=>spLoad(true));
   spPlayer.activateElement(); // inside the tap: this is what lets an iPhone or iPad make sound
   spPlayer.connect().then(ok=>{if(!ok)spNote('Could not start the player in this browser.',1)})}
-const spPhone=()=>meRemote&&['Smartphone','Tablet'].includes(spLikely());   /* a phone or iPad cannot be a Spotify device, so its songs play as videos inside Jhacvis */
+const spPhone=()=>!spWebId&&meRemote&&['Smartphone','Tablet'].includes(spLikely());   /* a phone or iPad cannot be a Spotify device, so its songs play as videos inside Jhacvis */
 async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spWebId);
   const r=await post('/api/spotify/control',{action:'play',value:uri,device_id:(spWebId&&!other)?spWebId:undefined});spNote(r.ok?'Starting…':(r.error||'Spotify did not respond'),!r.ok);setTimeout(()=>spLoad(true),900)}
 (function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search music';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
@@ -2128,7 +2128,7 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
     const d=p.device;if(d&&d.volume!=null&&d.supports_volume!==false){const v=el('div','svol');v.append(ico('vol'));
       const r=document.createElement('input');r.type='range';r.min=0;r.max=100;r.value=d.volume;r.setAttribute('aria-label','Volume');r.onchange=()=>spCtl('volume',+r.value);v.append(r);B.append(v)}}
   /* the page's own player: Jhacvis plays the music itself, no other Spotify app needed (Premium) */
-  if(s.player===false){B.append(el('div','shelp','To play music inside this page, connect Spotify once more on the Mac. It adds one extra permission.'));
+  if(s.player===false){B.append(el('div','shelp',meRemote?'To get the player and controls on this device, open Jhacvis on the Mac once, go to Go, and press Connect again on the Spotify card (one extra permission). Until then songs play in the small embedded player.':'To play music inside this page, connect Spotify once more. It adds one extra permission.'));
     if(!meRemote){const b=el('button','btn','Connect again');b.type='button';b.onclick=async()=>{const r=await post('/api/spotify/login');if(r.url)window.open(r.url,'_blank','noopener')};B.append(b)}}
   else{spLoadSdk().catch(()=>{});
     if(spWebId)B.append(el('div','shelp','▶ This page can play music; Spotify lists it as a device named Jhacvis. Use Play here below, or search and press a ▶.'));

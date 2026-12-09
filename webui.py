@@ -268,6 +268,10 @@ def _media_hint(text: str, remote: bool) -> str:
     """On an iPhone/iPad nothing may hand off to another app: songs and videos play inside the Jhacvis window."""
     if not (remote and _PLAYISH.search(text)):
         return ""
+    if spotify.web_device() and re.search(r"\b(song|music|play|put on|listen)\b", text, re.I) and not re.search(r"\b(video|youtube|clip|mv|watch)\b", text, re.I):
+        return ("[The Jhacvis page is itself a Spotify device. For a song, album or playlist call get_spotify_search then "
+                "control_spotify_play with the best result's uri: it plays inside Jhacvis with the on-screen controller. "
+                "For a video use show_preview with its YouTube link. Never open another app.]\n")
     return ("[This request comes from an iPhone or iPad, which cannot see any other app. Play everything inside the Jhacvis "
             "window: for a song, album or playlist call get_spotify_search, then show_preview with the open.spotify.com link "
             "(or the spotify: uri) of the best result; for a video, find it on YouTube with WebSearch and show_preview its "
@@ -565,6 +569,12 @@ class Hub:
         res = spotify.search(query, "track")
         if not res:
             return f"I couldn't find \u201c{query}\u201d on Spotify."
+        if spotify.web_device():   # the Jhacvis page is a Spotify device: play there, so the card's controller works
+            try:
+                spotify.control("play", res[0]["uri"], spotify.web_device())
+                return f"Playing **{res[0]['name']}**" + (f" by {res[0]['by']}" if res[0]["by"] else "") + " in Jhacvis."
+            except spotify.SpotifyError:
+                pass                # the page went away: fall back to the embedded player below
         preview.show(src=res[0]["uri"], title=res[0]["name"])
         return f"Playing **{res[0]['name']}**" + (f" by {res[0]['by']}" if res[0]["by"] else "") + " here in Jhacvis."
 
