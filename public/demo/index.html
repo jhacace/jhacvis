@@ -866,7 +866,7 @@ html.tab .instile b{font-size:22px!important;line-height:1.1;white-space:nowrap}
 .emg .stop{width:100%;padding:14px 18px;font-size:13px;letter-spacing:.18em;background:linear-gradient(180deg,#d63a30,#a82219)!important;border:1px solid #ff8a80;color:#fff!important;box-shadow:0 8px 20px -10px rgba(255,60,50,.65)!important}
 .emg .stop:hover{filter:brightness(1.12)}.emg .stop:active{transform:scale(.98)}
 /* ===== iPad Go page: panels take the height their content needs (nothing cut off); the page scrolls when it is taller than the screen ===== */
-html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,auto);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
+html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(5,max-content);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.tab #app[data-p=media]>#right>.panel{display:flex!important;width:auto;margin:0}
 html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1/5!important}
 html.tab #app[data-p=media]>#right>#wazep{grid-column:2;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:2;grid-row:2!important}
@@ -883,27 +883,14 @@ html.tab #app[data-p=media]>#right>.emg .pb{overflow:visible!important;flex-dire
 html[data-m=listening] .orbchip .oc,html[data-m=thinking] .orbchip .oc,html[data-m=executing] .orbchip .oc,html[data-m=waiting] .orbchip .oc{animation-duration:1.1s}
 @keyframes ocb{50%{transform:scale(.82);opacity:.8}}
 @media(prefers-reduced-motion:reduce){.orbchip .oc{animation:none}}
-html.tab #app[data-p=media] #top .orbchip{display:inline-flex}
 /* iPad portrait: Last reply keeps its frame; a long reply scrolls inside it instead of being cut off */
 html.tab.pt #center #now{display:flex!important;flex-direction:column;min-height:0;overflow:hidden!important}
 html.tab.pt #center #nowt{display:block;-webkit-line-clamp:unset;-webkit-box-orient:unset;flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-right:4px}
 html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #nowt{font-size:14px;line-height:1.4}
 html.tab.pt #app:not([data-p=home]):not([data-p=chat])>#center #now{padding:10px 14px;gap:4px}
 /* iPad Go page uses the whole screen: the orb column steps aside (the Talk button stays), so the panels are not squeezed */
-html.tab #app[data-p=media]>#center{display:none!important}
-html.tab:not(.pt) #app[data-p=media]{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:auto minmax(0,1fr) auto!important;grid-template-areas:"top top" "page page" "bot dock"!important}
-html.tab.pt #app[data-p=media]{grid-template-rows:auto minmax(0,1fr) auto auto!important;grid-template-areas:"top" "page" "bot" "dock"!important}
-html.tab #app[data-p=media]>#right{grid-area:page!important}
-html.tab:not(.pt) #app[data-p=media]>#right{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(3,max-content)!important}
-html.tab:not(.pt) #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1!important;grid-row:1/3!important}
-html.tab:not(.pt) #app[data-p=media]>#right>#wazep{grid-column:2!important;grid-row:1!important}
-html.tab:not(.pt) #app[data-p=media]>#right>#favp{grid-column:2!important;grid-row:2!important}
-html.tab:not(.pt) #app[data-p=media]>#right>#insp{grid-column:3!important;grid-row:1!important}
-html.tab:not(.pt) #app[data-p=media]>#right>#tripsp{grid-column:3!important;grid-row:2!important}
-html.tab:not(.pt) #app[data-p=media]>#right>.emg{grid-column:1/-1!important;grid-row:3!important}
 html.tab #app[data-p=media]>#right>#insp{min-height:200px!important}
 html.tab #app[data-p=media]>#right>#wazep{min-height:max-content!important}
-html.tab:not(.pt) #app[data-p=media]>#right>#insp,html.tab:not(.pt) #app[data-p=media]>#right>#favp,html.tab:not(.pt) #app[data-p=media]>#right>#tripsp{align-self:stretch!important}
 html.tab.pt #app[data-p=media]>#right{grid-template-rows:repeat(4,max-content)!important}
 html.tab.pt #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1!important;grid-row:1!important}
 html.tab.pt #app[data-p=media]>#right>#wazep{grid-column:2!important;grid-row:1!important}
