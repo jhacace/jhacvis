@@ -178,7 +178,11 @@ def fish_enabled() -> bool:
 # Everything is spoken in the Fish voice you chose. In a live voice CONVERSATION (instant=True) each sentence gets a
 # short time budget: if Fish has not returned the clip within FISH_BUDGET seconds, that sentence is spoken by the
 # system voice (Daniel) instead, so a slow free Fish queue never leaves a gap. Any Fish error also falls back to it.
-FISH_BUDGET = float(os.environ.get("JHACVIS_FISH_BUDGET", "3.5"))
+FISH_BUDGET = float(os.environ.get("JHACVIS_FISH_BUDGET", "8"))
+# One voice at a time: after Fish is late or fails, the system voice speaks everything for this long, then Fish is tried
+# again. Switching voice from one sentence to the next is jarring, so it never alternates.
+FISH_COOLDOWN = 300.0
+_fish_down_until = 0.0
 
 
 TTS_CACHE = Path(__file__).parent / "state" / "tts_cache"
@@ -255,14 +259,16 @@ def _fish_fetch(text: str) -> Path:
 
 def _start_speech(clean: str) -> subprocess.Popen:
     """Start playing `clean`; Fish Audio if configured, else (or on any error) macOS say."""
-    if fish_enabled():
+    global _fish_down_until
+    if fish_enabled() and time.time() >= _fish_down_until:
         try:
             mp3 = _fish_audio(clean)
             proc = subprocess.Popen(["afplay", str(mp3)])
             proc.tmp_audio = mp3  # removed by _reap() once playback ends or is stopped
             return proc
         except Exception as e:  # bad key, no credit (402), network, 5xx
-            print(f"  (fish TTS failed: {type(e).__name__}; using say)")
+            _fish_down_until = time.time() + FISH_COOLDOWN
+            print(f"  (fish TTS failed: {type(e).__name__}; using say for {int(FISH_COOLDOWN)}s)")
     return subprocess.Popen(["say", "-v", VOICE, "-r", RATE, clean])
 
 
@@ -494,7 +500,8 @@ _fish_pool = concurrent.futures.ThreadPoolExecutor(max_workers=3, thread_name_pr
 def _prepare(clean: str, instant: bool = False):
     """Fetch stage. -> ('file', Path) for Fish audio, else ('say', text). instant=True (conversation) gives Fish only
     FISH_BUDGET seconds; a late clip is discarded (short ones still land in the cache for next time)."""
-    if fish_enabled():
+    global _fish_down_until
+    if fish_enabled() and time.time() >= _fish_down_until:
         try:
             if not instant:
                 return ("file", _fish_audio(clean))
@@ -503,9 +510,11 @@ def _prepare(clean: str, instant: bool = False):
                 return ("file", fut.result(timeout=FISH_BUDGET))
             except concurrent.futures.TimeoutError:
                 fut.add_done_callback(lambda f: f.exception() is None and Path(f.result()).unlink(missing_ok=True))
-                print(f"  (fish TTS slower than {FISH_BUDGET}s; using say for this sentence)")
+                _fish_down_until = time.time() + FISH_COOLDOWN
+                print(f"  (fish TTS slower than {FISH_BUDGET}s; using say for {int(FISH_COOLDOWN)}s)")
         except Exception as e:  # bad key, no credit (402), network, 5xx
-            print(f"  (fish TTS failed: {type(e).__name__}; using say)")
+            _fish_down_until = time.time() + FISH_COOLDOWN
+            print(f"  (fish TTS failed: {type(e).__name__}; using say for {int(FISH_COOLDOWN)}s)")
     return ("say", clean)
 
 

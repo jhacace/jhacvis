@@ -201,6 +201,7 @@ class VoiceTests(unittest.TestCase):
                  mock.patch("voice.subprocess.Popen") as popen:
                 voice._start_speech("hello")
                 self.assertEqual(popen.call_args[0][0][0], "say")  # fell back
+            voice._fish_down_until = 0.0                       # (the cooldown is covered by its own test)
             tmp = pathlib.Path(tempfile.mkstemp(suffix=".mp3")[1])
             with mock.patch("voice._fish_audio", return_value=tmp), mock.patch("voice.subprocess.Popen") as popen:
                 p = voice._start_speech("hello")
@@ -1143,13 +1144,33 @@ class VoiceSpeedTests(unittest.TestCase):
         with mock.patch.object(voice, "fish_enabled", lambda: True), mock.patch.object(voice, "_fish_audio", slow), \
                 mock.patch.object(voice, "FISH_BUDGET", 0.05):
             self.assertEqual(voice._prepare("Hello there.", instant=True), ("say", "Hello there."))   # too slow: system voice
+        voice._fish_down_until = 0.0
         with mock.patch.object(voice, "fish_enabled", lambda: True), mock.patch.object(voice, "_fish_audio", lambda t: fast), \
                 mock.patch.object(voice, "FISH_BUDGET", 2):
             self.assertEqual(voice._prepare("Hello there.", instant=True), ("file", fast))            # in time: Fish
         with mock.patch.object(voice, "fish_enabled", lambda: True), \
                 mock.patch.object(voice, "_fish_audio", mock.Mock(side_effect=RuntimeError("down"))):
             self.assertEqual(voice._prepare("Hello there.", instant=True)[0], "say")                  # error: system voice
+        voice._fish_down_until = 0.0
         fast.unlink(missing_ok=True)
+
+    def test_one_voice_at_a_time_after_fish_fails(self):
+        import time
+        calls = []
+        def fish(t):
+            calls.append(t)
+            raise RuntimeError("down")
+        try:
+            voice._fish_down_until = 0.0
+            with mock.patch.object(voice, "fish_enabled", lambda: True), mock.patch.object(voice, "_fish_audio", fish):
+                self.assertEqual(voice._prepare("One.", instant=True)[0], "say")
+                self.assertEqual(voice._prepare("Two.", instant=True)[0], "say")
+                self.assertEqual(calls, ["One."])                  # Fish is not even tried again during the cooldown: no flipping voices
+                voice._fish_down_until = time.time() - 1           # cooldown over
+                voice._prepare("Three.", instant=True)
+                self.assertEqual(calls, ["One.", "Three."])
+        finally:
+            voice._fish_down_until = 0.0
 
     def test_page_and_server_pass_the_conversation_flag(self):
         import webui

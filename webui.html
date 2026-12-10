@@ -1583,14 +1583,16 @@ function pickVoice(){try{if(voiceCache)return voiceCache;const v=(speechSynthesi
 function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else{u.lang='en-GB';u.pitch=.6}u.rate=1;u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
 function fetchBlob(t){return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(r=>{if(!r.ok)throw new Error('tts');return r.blob()})}
 function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();blobAbort=()=>{URL.revokeObjectURL(u);ok()};audioEl.onended=()=>{blobAbort=null;URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{blobAbort=null;URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
-const FISH_WAIT=()=>convo?3500:30000;   /* in a conversation a slow Fish clip is replaced by this device's voice */
+let fishDownUntil=0;   /* one voice at a time: if Fish really fails, the device voice speaks EVERYTHING for 5 minutes, then Fish is tried again; no flipping between the two */
+const fishUp=()=>serverVoice&&Date.now()>=fishDownUntil;
+const FISH_WAIT=()=>convo?9000:30000;   /* a slow clip is waited for, not swapped for another voice */
 async function aNext(){aBusy=true;const g=aGen;let cur=null;
   const fb=t=>Promise.race([fetchBlob(t),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),FISH_WAIT()))]);
-  const mk=it=>({t:it.t,p:it.p||((serverVoice&&it.fish)?fb(it.t):null)});                // Fish voice, with the device voice as the fallback
+  const mk=it=>({t:it.t,p:fishUp()?(it.p||(it.fish?fb(it.t):null)):null});                // Fish voice, with the device voice as the fallback
   while(aQueue.length||cur){if(g!==aGen)return;if(!cur)cur=mk(aQueue.shift());
     let nxt=null;if(aQueue.length)nxt=mk(aQueue.shift());                            // fetch the next sentence while this one plays
     curText=cur.t;nxtText=nxt?nxt.t:'';
-    try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){if(g!==aGen)return;try{await playDevice(cur.t)}catch(_){}}
+    try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){if(g!==aGen)return;if(cur.p)fishDownUntil=Date.now()+300000;try{await playDevice(cur.t)}catch(_){}}
     if(g!==aGen)return;
     cur=nxt}
   curText=nxtText='';aBusy=false}
@@ -1950,8 +1952,8 @@ const guide={step:-1,said:{},arrived:false,cache:new Map(),started:false};
 const guideOn=()=>{try{return localStorage.getItem('jhacvis_guide')!=='0'}catch(e){return true}};
 const sayDist=m=>m>=950?(Math.round(m/100)/10)+(Math.round(m/100)/10===1?' kilometre':' kilometres'):(Math.max(10,Math.round(m/50)*50))+' metres';
 const lcf=t=>t?t.charAt(0).toLowerCase()+t.slice(1):t;
-function guideClip(text){if(!serverVoice)return null;let p=guide.cache.get(text);if(!p){p=fetchBlob(text);p.catch(()=>{});guide.cache.set(text,p);if(guide.cache.size>12)guide.cache.delete(guide.cache.keys().next().value)}
-  return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),3500))])}   /* a slow Fish clip never delays a turn: the device voice takes over */
+function guideClip(text){if(!fishUp())return null;let p=guide.cache.get(text);if(!p){p=fetchBlob(text);p.catch(()=>{});guide.cache.set(text,p);if(guide.cache.size>12)guide.cache.delete(guide.cache.keys().next().value)}
+  return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),7000))])}   /* a clip still not ready after 7 s is replaced, and then the device voice keeps going for a while */
 function guideSay(text){if(!guideOn()||!text)return;text=cleanSpeech(text);if(!text)return;aQueue.unshift({t:text,fish:true,p:guideClip(text)});if(!aBusy)aNext()}
 function guidePhrases(i){if(!rt)return[];const st=rt.steps[i];if(!st)return[];const prev=(rt.steps[i-1]||{}).distance_m||0,out=[];
   [[1000,'In 1 kilometre, '+lcf(st.text)],[500,'In 500 metres, '+lcf(st.text)],[80,'Now, '+lcf(st.text)]].forEach(([th,t])=>{if(th===80||prev>th+100)out.push([th,cleanSpeech(t)])});return out}
