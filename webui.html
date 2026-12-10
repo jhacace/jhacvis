@@ -245,6 +245,10 @@ html.drv.scroll #center #core,html.drv.scroll #center #now{display:none!importan
 html.drv.tab.pt #app[data-p]>#center{display:flex!important;flex-direction:column}
 html.drv.scroll #app #center #stage{flex:none!important;height:clamp(320px,calc(100dvh - 330px),900px)!important;min-height:0!important}
 html.drv.tab.pt #center #stage{grid-column:auto;grid-row:auto}
+/* iPad portrait on any other page: the Jhacvis band grows into the map while driving, the page stays underneath */
+html.drv.tab.pt #app:not([data-p=home]){grid-template-rows:auto clamp(340px,56dvh,700px) minmax(0,1fr) auto auto!important}
+html.drv.tab.pt #app:not([data-p=home])>#center{display:flex!important;flex-direction:column}
+html.drv.tab.pt #app:not([data-p=home])>#center #stage{display:flex!important;flex:1 1 auto!important;height:auto!important;min-height:0!important}
 html.drv.tab.pt #app[data-p=home]>#mid{display:none!important}
 html.drv.tab.pt #app[data-p=home]{grid-template-rows:auto minmax(0,1fr) 0 auto auto!important}
 html.drv.tab.pt #app #center #stage{flex:1 1 auto!important;height:auto!important}
@@ -1273,7 +1277,7 @@ async function pvOpen(ev){
   if(ev.here&&ev.dest){const pos=await devicePos();   /* directions from where THIS device is */
     if(pos)ev=Object.assign({},ev,{url:'https://www.google.com/maps?saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&daddr='+encodeURIComponent(ev.dest)+'&dirflg='+(/^[dwrb]$/.test(ev.flag)?ev.flag:'d')+(ev.sat?'&t=k':'')+'&output=embed'});
     else ev=Object.assign({},ev,{title:ev.title+' (location is off on this device, showing the destination)'})}
-  earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(false);if(typeof pg==='function'&&$('#app').dataset.p!=='home')pg('home');   /* video plays inside the Jhacvis window, never full screen */pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=false;$('#pvf').textContent='Full screen';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
+  earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(false);if(typeof pg==='function'&&document.documentElement.classList.contains('mob')&&$('#app').dataset.p!=='home')pg('home');   /* only the iPhone changes page; Mac and iPad show it in the Jhacvis column right where you are */   /* video plays inside the Jhacvis window, never full screen */pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=false;$('#pvf').textContent='Full screen';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
   if(k==='image'){const i=document.createElement('img');i.alt=ev.title||'';i.src=ev.url;pvc.append(i)}
   else if(k==='html'||k==='pdf'){const f=document.createElement('iframe');f.title=ev.title||'Preview';f.referrerPolicy='no-referrer';
     f.setAttribute('sandbox','');f.src=ev.url;pvc.append(f)}
