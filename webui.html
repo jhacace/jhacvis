@@ -214,8 +214,13 @@ html.rsanim #stage,html.rsanim #app{transition:height .25s ease,grid-template-co
 body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-events:none}
 
 /* map dark mode: Google's embed has no dark theme, so the frame is inverted + hue-rotated (keeps roads and labels readable); not used for satellite */
-#pvc iframe.mapdark{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.92) saturate(.75);background:#0b1620}
+#pvc .gmbox.mapdark canvas.maplibregl-canvas{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.92) saturate(.75)}#pvc iframe.mapdark{filter:invert(.92) hue-rotate(180deg) brightness(.9) contrast(.92) saturate(.75);background:#0b1620}
 /* destination box on the map view */
+#pvc .gmbox{position:relative;flex:1 1 0;min-height:160px;overflow:hidden}.gmbox .maplibregl-ctrl-bottom-right,.gmbox .maplibregl-ctrl-bottom-left{bottom:62px!important}.gmbox .gmmap{position:absolute!important;inset:0;width:100%;height:100%}.gmarrow{filter:drop-shadow(0 2px 4px rgba(0,0,0,.6))}.gmbox iframe{width:100%;height:100%;border:0}
+.gmtop{position:absolute;top:8px;right:8px;z-index:3}.gmmute{background:rgba(2,12,26,.82);color:#dcecff;border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12px}
+.gmrc{position:absolute;right:10px;bottom:74px;z-index:3;background:#37a3ff;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.5)}
+.gmhud{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:14px;padding:8px 14px;border-radius:14px;background:rgba(2,12,26,.82);color:#dcecff;border:1px solid var(--line)}
+.gmspd{display:flex;align-items:baseline;gap:4px}.gmspd b{font-size:28px;font-variant-numeric:tabular-nums}.gmspd small,.gmeta small{opacity:.7;font-size:12px}.gmeta{margin-left:auto;text-align:right;display:flex;flex-direction:column}.gmeta b{font-size:18px}
 #pvc.mapv{flex-direction:column}#pvc.mapv iframe{flex:1 1 0;min-height:160px}
 .pvs{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
 .pvs input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:16px var(--sans);outline:0}
@@ -235,6 +240,17 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .pvs button{min-height:40px;padding:0 14px;border-radius:8px;border:1px solid var(--b2);background:rgba(79,216,255,.16);color:#fff;font:700 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
 /* inside the screen panel: tighter header buttons so the map keeps its room; while driving the panel takes the whole centre column */
 .pv:not(.full) #pvh{gap:6px;padding:6px 8px}.pv:not(.full) #pvh button,.pv:not(.full) #pvh a{min-height:32px;padding:0 8px;letter-spacing:.05em}
+/* phone and iPad portrait while driving: the map takes the screen height; the search box, long lists and extra buttons step aside (driving is looking, not typing) */
+html.drv.scroll #center #core,html.drv.scroll #center #now{display:none!important}
+html.drv.tab.pt #app[data-p]>#center{display:flex!important;flex-direction:column}
+html.drv.scroll #app #center #stage{flex:none!important;height:clamp(320px,calc(100dvh - 330px),900px)!important;min-height:0!important}
+html.drv.tab.pt #center #stage{grid-column:auto;grid-row:auto}
+html.drv.tab.pt #app[data-p=home]>#mid{display:none!important}
+html.drv.tab.pt #app[data-p=home]{grid-template-rows:auto minmax(0,1fr) 0 auto auto!important}
+html.drv.tab.pt #app #center #stage{flex:1 1 auto!important;height:auto!important}
+html.drv.scroll #pvc .pvs,html.drv.scroll #pvc .pvsug,html.drv.scroll .pvst.turn .nlist,html.drv.scroll #pvo,html.drv.scroll #pve{display:none!important}
+html.drv.scroll .pvst.turn{max-height:none}
+@media(pointer:coarse){.gmrc,.gmmute{min-height:44px;padding:0 18px}.gmrc{bottom:84px}.gmspd b{font-size:32px}}
 html.drv.tab:not(.pt) #center #core,html.drv.tab:not(.pt) #center #now{display:none}
 html.drv.tab:not(.pt) #app #center #stage{height:auto!important;flex:1 1 auto!important;min-height:0!important}
 /* video: widescreen 16:9 player, rounded, centered, filling the stage (cinema mode) */
@@ -1249,7 +1265,7 @@ function earthRect(){const r=pvc.getBoundingClientRect();return{x:Math.round(r.l
 function earthSync(){if(earthOn)nat(Object.assign({a:'earth_rect'},earthRect()))}
 function earthOff(){if(earthOn){earthOn=false;nat({a:'earth_close'})}}
 if(window.ResizeObserver)new ResizeObserver(earthSync).observe(pvc);addEventListener('resize',earthSync);
-function pvClose(){earthOff();document.documentElement.classList.remove('drv');const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
+function pvClose(){GM.drop();earthOff();document.documentElement.classList.remove('drv');const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
 /* this device's own position (the phone or iPad in your hand, not the Mac running the server) */
 async function devicePos(){if(lastPos&&Date.now()-lastPos.t<(lastPos.approx?3600000:120000))return[lastPos.lat,lastPos.lon];
   const c=await bestFix(8000,100);if(c){setFix(c);return[c.lat,c.lon]}return null}
@@ -1297,9 +1313,9 @@ async function pvOpen(ev){
             const pos=await gRoute(md.value);stt.textContent=pos?'':'Location is off on this device, so this shows the destination only.';
           }finally{go.disabled=false;go.textContent='Go'}};
         if(ev.live)md.hidden=true;bar.append(inp,md,go);pvc.append(bar,sug,stt);recents();if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>inp.focus(),400)}
-      pvc.append(f);
+      pvc.append(ev.live&&GM.key?GM.mount():f);
       if(!/[?&]t=k(&|$)/.test(ev.url||'')){const d=$('#pvd'),on=()=>{try{return localStorage.getItem('jhacvis_mapdark')!=='0'}catch(e){return true}};   /* dark by default, remembered */
-        f.classList.toggle('mapdark',on());d.hidden=false;d.textContent=on()?'Light':'Dark';d.onclick=()=>{try{localStorage.setItem('jhacvis_mapdark',on()?'0':'1')}catch(e){}f.classList.toggle('mapdark',on());d.textContent=on()?'Light':'Dark'}}
+        const tg=ev.live&&GM.key?GM.box:f;tg.classList.toggle('mapdark',on());d.hidden=false;d.textContent=on()?'Light':'Dark';d.onclick=()=>{try{localStorage.setItem('jhacvis_mapdark',on()?'0':'1')}catch(e){}tg.classList.toggle('mapdark',on());d.textContent=on()?'Light':'Dark'}}
       if(/^https:\/\/www\.google\.com\/maps\//.test(ev.href||'')){o.href=ev.href;o.textContent='Maps';o.setAttribute('aria-label','Open this in Google Maps');o.hidden=false}
       if(/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')){const e=$('#pve');e.href=ev.earth;e.textContent=k==='earth'?'Open Earth':'Earth';e.hidden=false}}}
   else if(k==='video'){if(!/^[A-Za-z0-9_-]{11}$/.test(ev.video||'')){pvc.append(el('div','pvt','Not a valid video.'))}
@@ -1934,7 +1950,7 @@ function guideClip(text){if(!serverVoice)return null;let p=guide.cache.get(text)
   return Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),3500))])}   /* a slow Fish clip never delays a turn: the device voice takes over */
 function guideSay(text){if(!guideOn()||!text)return;text=cleanSpeech(text);if(!text)return;aQueue.unshift({t:text,fish:true,p:guideClip(text)});if(!aBusy)aNext()}
 function guidePhrases(i){if(!rt)return[];const st=rt.steps[i];if(!st)return[];const prev=(rt.steps[i-1]||{}).distance_m||0,out=[];
-  [[1000,'In 1 kilometre, '+lcf(st.text)],[300,'In 300 metres, '+lcf(st.text)],[60,'Now, '+lcf(st.text)]].forEach(([th,t])=>{if(th===60||prev>th+100)out.push([th,cleanSpeech(t)])});return out}
+  [[1000,'In 1 kilometre, '+lcf(st.text)],[500,'In 500 metres, '+lcf(st.text)],[80,'Now, '+lcf(st.text)]].forEach(([th,t])=>{if(th===80||prev>th+100)out.push([th,cleanSpeech(t)])});return out}
 function guideStart(){if(!rt||!rt.destination)return;guide.step=-1;guide.said={};guide.arrived=false;guide.started=true;guide.cache.clear();
   const name=String(rt.destination.name||'your destination').split(',')[0],mins=Math.max(1,Math.round(rt.duration_s/60));
   guidePhrases(1).forEach(([,t])=>{if(guideOn()&&serverVoice)guideClip(t)});   /* start making the first turn's announcements now */
@@ -1945,16 +1961,65 @@ function guideTick(){if(!rt||watchId==null||!guideOn()||!guide.started||!rtPos)r
   const d=st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):null;if(d==null)return;
   if(i>=n-1){if(d<30&&!guide.arrived){guide.arrived=true;guideSay('You have arrived at '+String(rt.destination.name||'your destination').split(',')[0]+'.')}return}
   const ph=guidePhrases(i).filter(([th])=>d<=th&&!guide.said[th]);if(!ph.length)return;
-  const [th,t]=ph[ph.length-1];[1000,300,60].forEach(x=>{if(x>=th)guide.said[x]=1});   /* say the closest announcement, skip the ones already passed */
+  const [th,t]=ph[ph.length-1];[1000,500,80].forEach(x=>{if(x>=th)guide.said[x]=1});   /* say the closest announcement, skip the ones already passed */
   guideSay(t)}
 function guideBtn(){const b=el('button','btn','');b.type='button';const paint=()=>{b.textContent=guideOn()?'Voice on':'Voice off';b.setAttribute('aria-pressed',guideOn()?'true':'false')};paint();
   b.setAttribute('aria-label','Spoken directions');b.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();paint();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')};b.classList.add('gbtn');return b}
 
 /* ---- driving map on the Jhacvis screen: Google Maps directions from where you are, re-centred as you move ---- */
 const driveMap={on:false,t:0,pos:null};
+/* ---- live driving map: MapLibre GL + OpenFreeMap tiles (OpenStreetMap data). Free, no key, no account. One map for the whole drive, tilted and
+   turned to your heading, with speed and arrival time on top. No live-traffic colours (that data is Google's and paid): the Maps button opens the
+   Google Maps app for it. If the map library cannot load, the plain embedded map above is used. ---- */
+const GM={key:true,map:null,box:null,mk:null,load:null,cur:null,hd:0,hdShown:0,prev:null,spd:null,free:false,off:0,rr:0,anim:0,ready:false};
+GM.live=()=>!!(GM.map&&GM.box&&pvc.contains(GM.box));
+GM.drop=()=>{cancelAnimationFrame(GM.anim);try{GM.map&&GM.map.remove()}catch(e){}GM.map=null;GM.box=null;GM.mk=null;GM.cur=null;GM.prev=null;GM.spd=null;GM.ready=false};
+GM.api=()=>GM.load||(GM.load=new Promise((ok,no)=>{if(window.maplibregl)return ok();
+  const l=document.createElement('link');l.rel='stylesheet';l.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css';document.head.append(l);
+  const s=document.createElement('script');s.async=true;s.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js';s.onload=()=>ok();s.onerror=()=>no(new Error('load'));document.head.append(s)}).catch(e=>{GM.load=null;throw e}));
+GM.mount=()=>{const box=el('div','gmbox'),mapEl=el('div','gmmap'),hud=el('div','gmhud'),top=el('div','gmtop');GM.box=box;
+  GM.spd=el('b','','0');const sp=el('div','gmspd');sp.append(GM.spd,el('small','','km/h'));GM.etaEl=el('div','gmeta');hud.append(sp,GM.etaEl);
+  const mu=guideBtn();mu.className='gmmute gbtn';top.append(mu);
+  const rc=el('button','gmrc','Re-center');rc.type='button';rc.hidden=true;rc.onclick=()=>{GM.free=false;rc.hidden=true;GM.cam(GM.cur)};GM.rc=rc;
+  box.append(mapEl,top,rc,hud);
+  GM.api().then(()=>{if(GM.box!==box)return;const c=GM.cur||(rt&&rt.origin?[rt.origin.lat,rt.origin.lon]:[0,0]);
+    const m=GM.map=new maplibregl.Map({container:mapEl,style:'https://tiles.openfreemap.org/styles/liberty',center:[c[1],c[0]],zoom:17.5,pitch:60,bearing:0,maxPitch:70,attributionControl:{compact:true},dragRotate:true});
+    const ar=el('div','gmarrow');ar.innerHTML='<svg viewBox="-12 -16 24 32" width="30" height="40"><path d="M0-14L10 12 0 6-10 12z" fill="#37a3ff" stroke="#fff" stroke-width="2"/></svg>';
+    GM.mk=new maplibregl.Marker({element:ar,pitchAlignment:'viewport',rotationAlignment:'viewport'}).setLngLat([c[1],c[0]]).addTo(m);
+    m.on('dragstart',e=>{if(e.originalEvent){GM.free=true;rc.hidden=false}});
+    try{new ResizeObserver(()=>{try{m.resize()}catch(e){}}).observe(box)}catch(e){}
+    m.on('resize',()=>setTimeout(()=>{const a=box.querySelector('.maplibregl-ctrl-attrib');if(a)a.classList.remove('maplibregl-compact-show')},0));   /* keep the credit collapsed to its (i), clear of the speed bar */
+    m.on('load',()=>{GM.ready=true;{const at=box.querySelector('.maplibregl-ctrl-attrib');if(at)at.classList.remove('maplibregl-compact-show')}GM.route();GM.cam(GM.cur||c);GM.hud()});
+    m.on('error',e=>{if(!GM.ready&&e&&e.error&&/style|tiles/i.test(String(e.error.message||'')))GM.fallback(box)});
+    setTimeout(()=>{if(GM.box===box&&!GM.ready)GM.fallback(box)},9000)   /* style never loaded (offline): use the plain map */
+  }).catch(()=>GM.fallback(box));
+  return box};
+GM.fallback=box=>{if(GM.box!==box)return;GM.drop();const f=document.createElement('iframe');f.title='Map';f.referrerPolicy='no-referrer-when-downgrade';f.src=driveUrl(rtPos);f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-forms');box.replaceChildren(f)};
+GM.route=()=>{if(!GM.map||!GM.ready||!rt||!rt.path)return;const m=GM.map,data={type:'Feature',geometry:{type:'LineString',coordinates:rt.path.map(p=>[p[1],p[0]])}};
+  if(m.getSource('rt'))m.getSource('rt').setData(data);else{m.addSource('rt',{type:'geojson',data});
+    m.addLayer({id:'rt-c',type:'line',source:'rt',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0b3d91','line-width':12}});
+    m.addLayer({id:'rt-l',type:'line',source:'rt',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#37a3ff','line-width':7}})}};   /* the camera is never refitted to the route */
+const brg=(a,b,c,d)=>{const r=x=>x*Math.PI/180,y=Math.sin(r(d-b))*Math.cos(r(c)),x=Math.cos(r(a))*Math.sin(r(c))-Math.sin(r(a))*Math.cos(r(c))*Math.cos(r(d-b));return(Math.atan2(y,x)*180/Math.PI+360)%360};
+GM.fix=c=>{if(!GM.live())return;const now=Date.now(),to=[c.latitude,c.longitude],pv0=GM.prev;let v=c.speed;   /* m/s; null on some devices, so use distance over time */
+  if(v==null&&pv0)v=hav(pv0.p[0],pv0.p[1],to[0],to[1])/Math.max(.5,(now-pv0.t)/1000);
+  v=v==null||v<.8?0:v;if(GM.spd)GM.spd.textContent=Math.round(v*3.6);
+  if(c.heading!=null&&!isNaN(c.heading)&&v>1.5)GM.hd=c.heading;else if(pv0&&v>1.5&&hav(pv0.p[0],pv0.p[1],to[0],to[1])>4)GM.hd=brg(pv0.p[0],pv0.p[1],to[0],to[1]);   /* heading from GPS, else the bearing between fixes */
+  if(!pv0||hav(pv0.p[0],pv0.p[1],to[0],to[1])>4)GM.prev={p:to,t:now};
+  const from=GM.cur||to,h0=GM.hdShown,dh=((GM.hd-h0+540)%360)-180,t0=performance.now();GM.cur=to;cancelAnimationFrame(GM.anim);   /* glide to the new fix instead of jumping */
+  const step=t=>{const k=Math.min(1,(t-t0)/900),p=[from[0]+(to[0]-from[0])*k,from[1]+(to[1]-from[1])*k];GM.hdShown=(h0+dh*k+360)%360;GM.mk&&GM.mk.setLngLat([p[1],p[0]]);GM.cam(p);if(k<1)GM.anim=requestAnimationFrame(step)};GM.anim=requestAnimationFrame(step);
+  GM.offRoute(to);GM.hud()};
+GM.cam=p=>{if(!GM.map||!GM.ready||GM.free||!p)return;const h=GM.box.clientHeight||400;   /* padding pushes the arrow down into the lower third */
+  GM.map.jumpTo({center:[p[1],p[0]],bearing:GM.hdShown,pitch:60,zoom:17.5,padding:{top:Math.round(h*.38),bottom:0,left:0,right:0}})};
+GM.hud=()=>{if(!GM.etaEl||!rt)return;const rem=remain(),sec=rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)),at=new Date(Date.now()+sec*1000);
+  GM.etaEl.replaceChildren(el('b','',at.toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})),el('small','',minFmt(sec)+' · '+kmFmt(rem)))};
+GM.offRoute=pos=>{if(!rt||!rt.path||rt.path.length<2||rtFrom)return;let best=1e9;const kx=Math.cos(pos[0]*Math.PI/180)*111320,ky=110540;
+  for(let i=1;i<rt.path.length;i++){const a=rt.path[i-1],b=rt.path[i],ax=(a[1]-pos[1])*kx,ay=(a[0]-pos[0])*ky,bx=(b[1]-pos[1])*kx,by=(b[0]-pos[0])*ky,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0,d=Math.hypot(ax+t*dx,ay+t*dy);if(d<best)best=d}
+  GM.off=best>60?GM.off+1:0;if(GM.off<4||Date.now()-GM.rr<25000)return;GM.off=0;GM.rr=Date.now();GM.reroute(pos)};   /* 4 fixes in a row 60 m+ from the line, at most one reroute per 25 s */
+GM.reroute=async pos=>{const d=rt&&rt.destination;if(!d)return;try{const r=await fetch('/api/route?to='+d.lat+','+d.lon+'&label='+encodeURIComponent(String(d.name||'').slice(0,100))+'&lat='+pos[0].toFixed(5)+'&lon='+pos[1].toFixed(5)).then(x=>x.json());
+  if(!r.ok||!rt)return;const trip=rt.trip;rt=r;rt.trip=trip||r.trip;rtStep=1;guide.step=-1;guide.said={};GM.route();renderRoute();driveStatus();guideSay('Rerouting. '+(r.steps[0]?r.steps[0].text:''))}catch(e){}};
 function driveUrl(pos){const d=rt&&rt.destination;if(!d)return'';const o=pos||rtPos||(rt.origin?[rt.origin.lat,rt.origin.lon]:null);
   return 'https://www.google.com/maps?'+(o?'saddr='+o[0].toFixed(5)+','+o[1].toFixed(5)+'&':'')+'daddr='+d.lat.toFixed(5)+','+d.lon.toFixed(5)+'&dirflg=d&output=embed'}
-async function showDriveMap(){if(!rt||!rt.destination)return;const pos=rtPos;driveMap.t=Date.now();driveMap.pos=pos;
+async function showDriveMap(){if(!rt||!rt.destination)return;if(GM.live()){GM.route();renderRoute();driveStatus();return}const pos=rtPos;driveMap.t=Date.now();driveMap.pos=pos;
   await pvOpen({kind:'map',url:driveUrl(pos),href:rt.maps,earth:rt.map&&rt.map.earth,title:'Driving to '+String(rt.destination.name||'destination').split(',')[0],live:true});renderRoute();driveStatus()}
 /* turn-by-turn inside the map window: big next-turn card, "then", ETA, and the full list; refreshed on every GPS step */
 function driveStatus(){const t=$('#pvst');if(!t||!rt||!driveMap.on)return;
@@ -1968,7 +2033,7 @@ function driveStatus(){const t=$('#pvst');if(!t||!rt||!driveMap.on)return;
   R.icon.replaceChildren(turnIcon(st.text));R.dist.textContent=arrived?'Arrived':kmFmt(dist);R.what.textContent=st.text;
   R.eta.textContent=minFmt(rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m)))+' · '+kmFmt(rem);
   R.then.textContent=nx?'Then '+nx.text:'';[...R.ol.children].forEach((li,k)=>li.className=k===i?'on':'')}
-function driveMapTick(pos){if(!driveMap.on||pv.hidden||!pos||pvc.dataset.live!=='1')return;   /* only while the driving map itself is showing */const f=pvc.querySelector('iframe');if(!f)return;
+function driveMapTick(pos){if(GM.live())return;if(!driveMap.on||pv.hidden||!pos||pvc.dataset.live!=='1')return;   /* only while the driving map itself is showing */const f=pvc.querySelector('iframe');if(!f)return;
   if(Date.now()-driveMap.t<10000||(driveMap.pos&&hav(driveMap.pos[0],driveMap.pos[1],pos[0],pos[1])<40))return;   /* not more than every 10 s or 40 m: a reload flashes */
   driveMap.t=Date.now();driveMap.pos=pos;f.src=driveUrl(pos)}
 
@@ -2056,7 +2121,7 @@ async function keepAwake(on){try{if(on){if(navigator.wakeLock&&!wake){wake=await
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watchId!=null)keepAwake(true)});
 function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)return;keepAwake(true);
   watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
-    while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:3000})}
+    while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;GM.fix(p.coords);markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:5000})}
 function stopFollow(quiet){keepAwake(false);if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
 function endNav(){if(driveMap.on)pvClose();guide.started=false;vStop();stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Say “directions to …” or tap something near you.')}
 

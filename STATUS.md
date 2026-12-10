@@ -139,3 +139,5 @@ Each run that reaches the agent is a full session, so cost scales with frequency
 ## Safety notes
 - Anything outward-facing must stay behind typed approval interactively and be denied unattended.
 - `.gitignore` exists (venv, briefs, state, logs, memory, keys). There is no git repo yet.
+
+- **Live driving map (MapLibre GL 4.7.1 from jsDelivr + OpenFreeMap tiles; free, no key, no account; written 2026-12-10, not yet tried on a road):** one map for the whole drive in the Jhacvis panel: 3D tilt, heading-up, arrow in the lower third, smooth glide, speed, arrival time, Re-center after a drag, off-route reroute (60 m, 4 fixes, 25 s cooldown, free OSM route). Voice at 1 km / 500 m / 80 m. **No live-traffic colours** (Google's data is paid); the Maps button opens the Google Maps app for traffic. If the library or tiles cannot load (offline), the old embedded Google map is used.

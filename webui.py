@@ -765,9 +765,9 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 
 # ---------------------------------------------------------------- routes
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
-                "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline' https://sdk.scdn.co; "
-                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://ipwho.is; frame-src https://sdk.scdn.co https://open.spotify.com https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/; "
-                "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: https://i.scdn.co"}
+                "default-src 'self'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; script-src 'unsafe-inline' https://sdk.scdn.co https://cdn.jsdelivr.net; "
+                "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://ipwho.is https://tiles.openfreemap.org; frame-src https://sdk.scdn.co https://open.spotify.com https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/; "
+                "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: blob: https://i.scdn.co https://tiles.openfreemap.org; worker-src blob:"}
 
 
 async def brief_page(request):

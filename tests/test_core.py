@@ -946,7 +946,7 @@ class NavigationTests(unittest.TestCase):
     def test_page_security_policy_allows_only_what_it_needs(self):
         import webui
         csp = webui.PAGE_HEADERS["Content-Security-Policy"]
-        self.assertIn("script-src 'unsafe-inline' https://sdk.scdn.co;", csp)       # Spotify's player script, nothing else
+        self.assertIn("script-src 'unsafe-inline' https://sdk.scdn.co https://cdn.jsdelivr.net;", csp)       # Spotify's player + the pinned map library, nothing else
         self.assertIn("frame-src https://sdk.scdn.co https://open.spotify.com https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/;", csp)                          # the player's own frame; no map frames any more
         self.assertNotIn("waze.com", csp)
         self.assertNotIn("script-src *", csp)
@@ -1116,7 +1116,7 @@ class SpotifyEndpointTests(unittest.TestCase):
     def test_login_start_only_from_the_mac(self):
         with self.mock.patch.object(self.sp, "begin_login", lambda port: "https://accounts.spotify.com/authorize?x=1"):
             self.assertEqual(self.c.post("/api/spotify/login", headers=self.O).json()["url"][:8], "https://")
-        self.assertIn("img-src 'self' data: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
+        self.assertIn("img-src 'self' data: blob: https://i.scdn.co", self.w.PAGE_HEADERS["Content-Security-Policy"])
 
 
 class VoiceSpeedTests(unittest.TestCase):

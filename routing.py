@@ -222,7 +222,7 @@ def route(frm: tuple[float, float], to: tuple[float, float]) -> dict:
     for v in (lo1, lo2):
         if not -180 <= v <= 180:
             raise RouteError("that location is not valid")
-    data = _get(f"{OSRM}/{lo1:.6f},{la1:.6f};{lo2:.6f},{la2:.6f}", {"overview": "false", "steps": "true", "alternatives": "false"})
+    data = _get(f"{OSRM}/{lo1:.6f},{la1:.6f};{lo2:.6f},{la2:.6f}", {"overview": "full", "geometries": "geojson", "steps": "true", "alternatives": "false"})
     routes = data.get("routes") if isinstance(data, dict) else None
     if not routes:
         raise RouteError("no driving route found between those places")
@@ -233,8 +233,13 @@ def route(frm: tuple[float, float], to: tuple[float, float]) -> dict:
             loc = (st.get("maneuver") or {}).get("location") or [None, None]
             steps.append({"text": describe(st), "distance_m": round(float(st.get("distance", 0))),
                           "lon": loc[0], "lat": loc[1]})
+    pts = ((r.get("geometry") or {}).get("coordinates")) or []
+    k = max(1, len(pts) // 1500)                     # keep the drawn line light: at most ~1500 points, always the last one
+    path = [[round(c[1], 5), round(c[0], 5)] for c in pts[::k]]
+    if pts and path[-1] != [round(pts[-1][1], 5), round(pts[-1][0], 5)]:
+        path.append([round(pts[-1][1], 5), round(pts[-1][0], 5)])
     return {"distance_m": round(float(r.get("distance", 0))), "duration_s": round(float(r.get("duration", 0))),
-            "steps": steps[:MAX_STEPS], "truncated": len(steps) > MAX_STEPS}
+            "steps": steps[:MAX_STEPS], "truncated": len(steps) > MAX_STEPS, "path": path}
 
 
 def directions(destination: str, frm: tuple[float, float] | None = None, from_place: str | None = None, nearby: bool = False) -> dict:
