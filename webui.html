@@ -234,7 +234,9 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .qrow{padding:9px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}.qrow:last-of-type{border-bottom:0}
 .qtop{display:flex;gap:10px;align-items:baseline;min-width:0}.qk{flex:none;font:700 12px var(--mono);letter-spacing:.04em;color:var(--cy2);text-decoration:none}a.qk:hover{text-decoration:underline}
 .qs{min-width:0;font-size:13.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.qt{display:flex;flex-wrap:wrap;gap:5px}.qstrip .qchip{flex:none}html.mob .qstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}html.mob .qstrip::-webkit-scrollbar{display:none}
+.qt{display:flex;flex-wrap:wrap;gap:5px}.qstrip{flex:none;flex-wrap:nowrap!important;overflow-x:auto;overflow-y:hidden;gap:6px;padding:0 0 7px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent)}
+.qstrip::-webkit-scrollbar{display:none}.qstrip .qchip{flex:none;line-height:1;height:26px;padding:0 10px;box-sizing:border-box;display:inline-flex;align-items:center}
+.qstrip .qall{position:sticky;left:0;z-index:1;background:#0b1a2b}.qstrip .qall.on{background:#14405c}
 button.qf{font-family:inherit;cursor:pointer}button.qf:hover{border-color:var(--cy2)}.qchip.on{background:rgba(var(--acc),.28);border-color:var(--cy2);color:#fff}.qchip.qall b{letter-spacing:.04em}
 @media(pointer:coarse){button.qf{min-height:34px;padding:0 12px}}
 .qt .qchip{font-size:11.5px;padding:0 8px;line-height:1.55;font-weight:400;text-transform:none;letter-spacing:0}.qstrip .qchip{font-size:11.5px;padding:0 8px;text-transform:none;letter-spacing:0}.qage{padding:8px 0 2px;color:var(--mute);font-size:12px}
@@ -1923,11 +1925,12 @@ function renderQAList(B,C,all,none,key){if(!B)return;const d=qaData;B.replaceChi
   const strip=el('div','qstrip');strip.setAttribute('role','group');strip.setAttribute('aria-label','Filter by tester');
   const chip=(label,n,cnt,on,cls)=>{const b=el('button','qchip qf'+(on?' on':'')+(cls?' '+cls:''));b.type='button';b.setAttribute('aria-pressed',on?'true':'false');b.append(el('b','',label),document.createTextNode(' '+cnt));if(n!=null)b.title=n;b.onclick=()=>pick(n);return b};
   const ab=chip('All',null,all.length,!sel,'qall');ab.onclick=()=>{qaFilter[key]=null;renderQA()};strip.append(ab);
-  Object.entries(by).sort((a,b)=>b[1]-a[1]).forEach(([n,c])=>strip.append(chip(n===NT?NT:n.split(' ')[0],n,c,sel===n,n===NT?'none':'')));B.append(strip);
+  Object.entries(by).sort((a,b)=>b[1]-a[1]).forEach(([n,c])=>strip.append(chip(n===NT?NT:n.split(' ')[0],n,c,sel===n,n===NT?'none':'')));B.append(strip);{const on=strip.querySelector('.qchip.on:not(.qall)');if(on)requestAnimationFrame(()=>{strip.scrollLeft=Math.max(0,on.offsetLeft-90)})}
   items.forEach(t=>{const r=el('div','qrow'),a=el(t.link?'a':'b','qk',t.key);if(t.link){a.href=t.link;a.target='_blank';a.rel='noopener'}
     const sm=el('div','qs',t.summary),tt=el('div','qt');names(t).forEach(n=>{const c=el('button','qchip qf'+(n===NT?' none':'')+(sel===n?' on':''),n);c.type='button';c.title='Show only '+n;c.onclick=()=>pick(n);tt.append(c)});
     const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
   B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
+document.addEventListener('wheel',e=>{const t=e.target.closest&&e.target.closest('.qstrip');if(t&&Math.abs(e.deltaY)>Math.abs(e.deltaX)&&t.scrollWidth>t.clientWidth){t.scrollLeft+=e.deltaY;e.preventDefault()}},{passive:false});
 function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.','qa');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.','prod')}
 async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA();renderBanner()}}catch(e){}}
 document.querySelectorAll('.qrf').forEach(b=>b.onclick=async()=>{const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
