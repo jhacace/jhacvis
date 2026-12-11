@@ -44,8 +44,21 @@ HUSH = re.compile(r"^(?:stop talking|stop speaking|be quiet|quiet|shush|shh+|hus
 PLAY_Q = re.compile(r"^play (?:some |the |me )?(.{2,100}?)(?: on spotify)?$")
 
 
+LINK_VERB = re.compile(r"^(?:(?:please )?(?:(?:start |begin )?(?:driving|drive|head(?:ing)?)(?: me)?(?: to)?|navigate(?: to)?|take me to|get me to|directions(?: to)?|route to|go to))?$")
+
+
+def _gmaps_link(text: str):
+    import routing
+    return routing.find_gmaps_link(text)
+
+
 def route(text: str, spotify_connected: bool = False) -> dict | None:
     """Return an instant command for clear, whole-sentence phrases; None means 'ask the AI'."""
+    if len(text) < 800 and (link := _gmaps_link(text)):     # a pasted Google Maps link (with at most "drive to" / "navigate"): its own coordinates, no AI
+        rest = _norm(text.replace(link, " "))
+        if LINK_VERB.match(rest):
+            return {"kind": "drive", "value": link}
+        return None
     t = _norm(text)
     if not t or len(t) > 160:
         return None

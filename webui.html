@@ -1151,7 +1151,7 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
   <div class="col" id="right">
     <div class="panel" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></i>Spotify<small id="spstat"></small></div><div class="pb"><div id="spb"><div class="mute">Loading…</div></div><div id="spx" style="display:none"></div></div></div>
     <div class="panel" id="wazep" style="flex:1 1 0;min-height:260px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 3L3 11l7 3 3 7z"/></svg></i>Navigation<small id="navsm">turn by turn</small></div><div class="pb" style="display:flex;flex-direction:column;gap:8px">
-      <form id="wzform" style="display:none"><input id="wzq" maxlength="120" aria-label="Destination"><input id="wzfrom" maxlength="120" aria-label="Starting point"></form>
+      <form id="wzform" style="display:none"><input id="wzq" maxlength="700" aria-label="Destination"><input id="wzfrom" maxlength="120" aria-label="Starting point"></form>
       <div id="wzchips" class="wzchips"></div>
       <div class="dres" id="dres"><div class="mute">Say or type “directions to …”, or tap something near you. Jhacvis then shows each turn as you go.</div></div></div></div>
     <div class="panel" id="favp" style="flex:none"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/></svg></i>Favorite places<small id="favc"></small></div><div class="pb"><div id="favs" class="favs"></div></div></div>
@@ -1290,7 +1290,7 @@ async function pvOpen(ev){
     else{const f=document.createElement('iframe');f.title=ev.title||'Map';f.src=ev.url;f.referrerPolicy='no-referrer-when-downgrade';f.allow='fullscreen';
       f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-forms');
       {pvc.className='mapv';const bar=el('form','pvs'),inp=document.createElement('input'),md=document.createElement('select'),go=el('button','','Go');
-        inp.type='search';inp.maxLength=120;inp.placeholder=ev.live?'New destination…':'Where to? Type a destination';inp.setAttribute('aria-label','Destination');inp.autocomplete='off';inp.enterKeyHint='go';inp.value=ev.dest||'';
+        inp.type='search';inp.maxLength=700;inp.placeholder=ev.live?'New destination…':'Where to? Type a destination';inp.setAttribute('aria-label','Destination');inp.autocomplete='off';inp.enterKeyHint='go';inp.value=ev.dest||'';
         [['d','Drive'],['w','Walk'],['r','Transit'],['b','Bike']].forEach(([v,t])=>{const o2=document.createElement('option');o2.value=v;o2.textContent=t;md.append(o2)});md.setAttribute('aria-label','Travel mode');go.type='submit';
         const stt=el('div','pvst');stt.id='pvst';stt.setAttribute('aria-live','polite');
         const sug=el('div','pvsug');let pick=null,tmr=0;
@@ -1301,7 +1301,7 @@ async function pvOpen(ev){
           tmr=setTimeout(async()=>{try{const b0=lastPos?'&lat='+lastPos.lat.toFixed(3)+'&lon='+lastPos.lon.toFixed(3):'';const r=await fetch('/api/places?q='+encodeURIComponent(v)+b0).then(x=>x.json());
             if(inp.value.trim()!==v)return;sug.replaceChildren();(r.places||[]).forEach(pl=>{const parts=String(pl.name).split(', '),b2=el('button','pvsg');b2.type='button';b2.append(el('b','',parts[0]),el('small','',parts.slice(1,4).join(', ')));b2.onclick=()=>choose(pl,false);sug.append(b2)})}catch(e){}},650)};
         inp.onfocus=()=>{if(!inp.value.trim())recents()};
-        bar.onsubmit=async e=>{e.preventDefault();const dest=inp.value.trim().slice(0,120);if(!dest)return;inp.blur();sug.replaceChildren();const useP=pick&&inp.value.trim()===pick.label,q=useP?pick.lat.toFixed(5)+','+pick.lon.toFixed(5):dest;
+        bar.onsubmit=async e=>{e.preventDefault();const dest=inp.value.trim().slice(0,/^https?:/i.test(inp.value.trim())?700:120);if(!dest)return;inp.blur();sug.replaceChildren();const useP=pick&&inp.value.trim()===pick.label,q=useP?pick.lat.toFixed(5)+','+pick.lon.toFixed(5):dest;
           go.disabled=true;go.textContent='…';stt.textContent='Finding your location…';
           try{
             const gRoute=async fl=>{const pos=await devicePos(),tm={d:'driving',w:'walking',r:'transit',b:'bicycling'}[fl];   /* Google's own search and route */
@@ -1326,6 +1326,10 @@ async function pvOpen(ev){
     w.append(el('div','nft','Jhacvis could not find \u201c'+String(ev.dest||'').slice(0,90)+'\u201d exactly.'),el('div','mute',(ev.cands||[]).length?'These are the closest places it does know. Pick the one you mean and the live driving map starts from where you are.':'It does not know that place or anything near it. Try a nearby landmark, mall or street.'));
     (ev.cands||[]).forEach(pl=>{const parts=String(pl.name).split(', '),bt=el('button','pvsg');bt.type='button';bt.append(el('b','',parts[0]),el('small','',parts.slice(1,4).join(', ')+(pl.km!=null?' \u00b7 '+pl.km+' km from you':'')));
       bt.onclick=async()=>{bt.disabled=true;await getRoute(pl.lat.toFixed(5)+','+pl.lon.toFixed(5),{label:parts[0]+(parts[1]?', '+parts[1]:'')});if(rt)await showDriveMap();else bt.disabled=false};w.append(bt)});
+    {const fm=el('form','pvs'),li=document.createElement('input'),gb=el('button','','Drive');li.type='text';li.maxLength=700;li.placeholder='Or paste a Google Maps link (Share \u203a Copy link) or coordinates';li.setAttribute('aria-label','Google Maps link or coordinates');li.autocomplete='off';gb.type='submit';
+      const msg=el('div','mute');msg.style.padding='0 14px';
+      fm.onsubmit=async e=>{e.preventDefault();const v=li.value.trim();if(!v)return;gb.disabled=true;gb.textContent='\u2026';msg.textContent='';await getRoute(v);if(rt){await showDriveMap()}else{msg.textContent=(($('#dres')||{}).textContent||'Could not read that.').slice(0,200);gb.disabled=false;gb.textContent='Drive'}};
+      fm.append(li,gb);w.append(fm,msg)}
     const ma=el('a','wzgo sm','Open the exact place in the Google Maps app');ma.href=ev.href;ma.target='_blank';ma.rel='noopener';w.append(ma);pvc.append(w)}
   else if(k==='video'){if(!/^[A-Za-z0-9_-]{11}$/.test(ev.video||'')){pvc.append(el('div','pvt','Not a valid video.'))}
     else{pvc.className='vid';const w=el('div','vplay'),f=document.createElement('iframe');f.title=ev.title||'Video';f.src='https://www.youtube-nocookie.com/embed/'+ev.video+'?rel=0&modestbranding=1&playsinline=1&fs=0&autoplay=1';
@@ -2095,7 +2099,7 @@ async function locCard(err){const st=await locState(),D=$('#dres');D.replaceChil
   const go=el('button','btn','Start from here');go.type='button';const doIt=()=>{const v=f.value.trim().slice(0,120);if(!v)return;$('#wzfrom').value=v;retry()};go.onclick=doIt;f.onkeydown=e=>{if(e.key==='Enter')doIt()};
   const r2=el('div','srow');r2.append(f,go);w.append(r2);D.append(w)}
 async function getRoute(to,opt){
-  to=(to||'').trim().slice(0,120);const k=to.toLowerCase();if((k==='home'||k==='work')&&!(opt&&opt.nearby)){const a=savedPlace(k);if(!a){askAddr(k);return}to=a}
+  to=(to||'').trim();to=to.slice(0,/^https?:/i.test(to)?700:120);const k=to.toLowerCase();if((k==='home'||k==='work')&&!(opt&&opt.nearby)){const a=savedPlace(k);if(!a){askAddr(k);return}to=a}
   if(!to)return;routeArgs=[to,opt];stopFollow(true);rt=null;navShow(false);dMsg('Finding the way…');
   const from=($('#wzfrom').value||'').trim().slice(0,120),qs=new URLSearchParams({to});
   if(opt&&opt.label)qs.set('label',String(opt.label).slice(0,120));

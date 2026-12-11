@@ -242,6 +242,80 @@ def route(frm: tuple[float, float], to: tuple[float, float]) -> dict:
             "steps": steps[:MAX_STEPS], "truncated": len(steps) > MAX_STEPS, "path": path}
 
 
+_URL = __import__("re").compile(r"https?://[^\s<>\"')]+", __import__("re").I)
+
+
+def _gmaps_host(host: str, path: str = "") -> bool:
+    """Only Google Maps links are ever read or followed: google.<tld>/maps..., maps.app.goo.gl, goo.gl/maps."""
+    import re
+    host = host.lower().rstrip(".")
+    if host == "maps.app.goo.gl":
+        return True
+    if host in ("goo.gl", "www.goo.gl"):
+        return path.startswith("/maps")
+    return bool(re.fullmatch(r"(?:www\.|maps\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?", host)) and (host.startswith("maps.") or path.startswith("/maps"))
+
+
+def find_gmaps_link(text: str) -> str | None:
+    from urllib.parse import urlsplit
+    for m in _URL.finditer(str(text)):
+        u = urlsplit(m.group(0))
+        if _gmaps_host(u.hostname or "", u.path):
+            return m.group(0)
+    return None
+
+
+def _coords_in(url: str):
+    """Coordinates written in a Google Maps URL: the exact pin (!3d..!4d) first, then the map centre (@lat,lng), then ?q=/ll=/destination=."""
+    import re
+    from urllib.parse import unquote
+    u = unquote(url)
+    for pat in (r"!3d(-?\d{1,2}(?:\.\d+)?)!4d(-?\d{1,3}(?:\.\d+)?)",
+                r"/@(-?\d{1,2}\.\d+),(-?\d{1,3}\.\d+)",
+                r"[?&](?:q|ll|query|destination|daddr|center)=(-?\d{1,2}\.\d+)[, +]+(-?\d{1,3}\.\d+)",
+                r"/(?:place|search|dir/[^/]*)/(-?\d{1,2}\.\d+)[, +]+(-?\d{1,3}\.\d+)"):
+        m = re.search(pat, u)
+        if m:
+            la, lo = float(m.group(1)), float(m.group(2))
+            if -90 <= la <= 90 and -180 <= lo <= 180:
+                return la, lo
+    return None
+
+
+def place_from_link(text: str) -> dict:
+    """A Google Maps link the person shared (Share > Copy link) -> {'name','lat','lon'}, read from the link itself. Short links are
+    resolved by following the redirect only (never beyond Google Maps hosts); no page is scraped and no search is run."""
+    import re
+    from urllib.parse import urlsplit, unquote_plus
+    import httpx
+    url = find_gmaps_link(text)
+    if not url:
+        raise RouteError("that is not a Google Maps link")
+    for _ in range(6):
+        c = _coords_in(url)
+        u = urlsplit(url)
+        if c:
+            nm = re.search(r"/maps/place/([^/@?]+)", u.path)
+            name = unquote_plus(nm.group(1)).strip() if nm else ""
+            if not name or _COORD.match(name):
+                name = f"{c[0]:.5f}, {c[1]:.5f}"
+            return {"name": name[:120], "lat": c[0], "lon": c[1]}
+        if not _gmaps_host(u.hostname or "", u.path):
+            break
+        try:
+            r = httpx.get(url, headers={"User-Agent": UA}, timeout=10, follow_redirects=False)
+        except httpx.HTTPError as e:
+            raise RouteError(f"could not open that link ({type(e).__name__})") from None
+        loc = r.headers.get("location")
+        if r.status_code not in (301, 302, 303, 307, 308) or not loc:
+            break
+        url = str(httpx.URL(url).join(loc))
+        h = urlsplit(url)
+        if not _gmaps_host(h.hostname or "", h.path) and "consent.google" not in (h.hostname or ""):
+            break
+    raise RouteError("I could not read a place out of that link. In Google Maps open the place, tap Share, Copy link, and paste that.")
+
+
 def similar_places(text: str, bias: tuple[float, float] | None = None, limit: int = 5) -> list[dict]:
     """For an address the map data does not hold whole ("Tireshakk, Valley Fair Town Center, Ortigas Extension, Taytay"): the closest
     things it does know, from the name alone, the street/area part, and the locality, each with its distance from `bias`. The

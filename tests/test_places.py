@@ -119,3 +119,48 @@ class SimilarPlacesTests(unittest.TestCase):
         self.assertIn("Tireshakk, Makati", names)                   # other branches are offered, never chosen silently
         self.assertTrue(all(p["km"] is not None for p in out))
         self.assertLess(out[0]["km"], out[-1]["km"])
+
+
+class GoogleLinkTests(unittest.TestCase):
+    PIN = "https://www.google.com/maps/place/Tireshakk+Taytay+Branch/@14.5790,121.1379,17z/data=!3m1!4b1!8m2!3d14.57911!4d121.13805"
+
+    def test_pin_in_a_shared_link_is_exact_and_named(self):
+        p = routing.place_from_link("drive to " + self.PIN)
+        self.assertEqual((p["lat"], p["lon"], p["name"]), (14.57911, 121.13805, "Tireshakk Taytay Branch"))   # the !3d!4d pin, not the map centre
+
+    def test_other_google_link_shapes(self):
+        for u in ("https://www.google.com/maps?q=14.5790,121.1379",
+                  "https://www.google.com/maps/dir/?api=1&destination=14.5790%2C121.1379&travelmode=driving",
+                  "https://www.google.com.ph/maps/@14.5790,121.1379,15z"):
+            p = routing.place_from_link(u)
+            self.assertEqual((p["lat"], p["lon"]), (14.579, 121.1379), u)
+
+    def test_only_google_maps_links_are_read(self):
+        for u in ("https://evil.com/maps/@14.5,121.1,17z", "https://google.com.evil.com/maps/@14.5,121.1,17z",
+                  "https://www.google.com/search?q=14.5,121.1", "http://localhost/maps/@1.0,2.0,3z"):
+            self.assertIsNone(routing.find_gmaps_link(u), u)
+            with self.assertRaises(routing.RouteError):
+                routing.place_from_link(u)
+
+    def test_short_link_follows_redirects_only_inside_google(self):
+        import httpx
+        calls = []
+
+        def fake_get(url, **kw):
+            calls.append(url)
+            if "maps.app.goo.gl" in url:
+                return httpx.Response(302, headers={"location": self.PIN})
+            return httpx.Response(200)
+        with mock.patch("httpx.get", fake_get):
+            p = routing.place_from_link("https://maps.app.goo.gl/abc123")
+        self.assertEqual((p["lat"], p["lon"]), (14.57911, 121.13805))
+        self.assertEqual(calls, ["https://maps.app.goo.gl/abc123"])
+        def to_evil(url, **kw):
+            return httpx.Response(302, headers={"location": "https://evil.com/x"})
+        with mock.patch("httpx.get", to_evil), self.assertRaises(routing.RouteError):
+            routing.place_from_link("https://maps.app.goo.gl/abc123")           # a redirect out of Google is never followed
+
+    def test_chat_with_a_link_starts_the_drive_without_the_ai(self):
+        self.assertEqual(quick.route("drive to " + self.PIN), {"kind": "drive", "value": self.PIN})
+        self.assertEqual(quick.route(self.PIN)["kind"], "drive")
+        self.assertIsNone(quick.route("is " + self.PIN + " open now?"))           # a question about it still goes to the AI

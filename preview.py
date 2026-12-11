@@ -279,7 +279,7 @@ async def show_earth(args: dict) -> dict:
       "unsure what place they mean, call get_place first and confirm.",
       {"destination": str})
 async def start_drive(args: dict) -> dict:
-    dest = _clean(args.get("destination", ""), 120)
+    dest = _clean(args.get("destination", ""), 700 if "http" in str(args.get("destination", ""))[:8] else 120)
     if not dest:
         return _err("give a destination")
     if _emit:

@@ -576,7 +576,7 @@ class Hub:
                 self.emit({"type": "assistant", "text": "Okay, quiet.", "via": "local"})
                 return
             if cmd["kind"] in ("directions", "drive"):  # the page searches the place and starts the route (it knows where you are)
-                self.emit({"type": "directions", "to": cmd["value"][:120]})
+                self.emit({"type": "directions", "to": cmd["value"][:700]})
             if cmd["kind"] == "spotify_search_play":
                 reply = await asyncio.to_thread(self._play_here, cmd["value"])   # every device plays it inside the Jhacvis window
             else:
@@ -1123,7 +1123,15 @@ async def route_endpoint(request):
     if (err := _guard(request, admin=True)):
         return err
     q = request.query_params
-    to = q.get("to", "").strip()[:120]
+    to = q.get("to", "").strip()[:700]
+    link_name = ""
+    if routing.find_gmaps_link(to):                    # a Google Maps link the person pasted: its own coordinates, no search
+        try:
+            pl = await asyncio.to_thread(routing.place_from_link, to)
+        except routing.RouteError as e:
+            return JSONResponse({"ok": False, "error": str(e)}, status_code=400)
+        to, link_name = f"{pl['lat']:.6f},{pl['lon']:.6f}", pl["name"]
+    to = to[:120]
     if not to:
         return JSONResponse({"ok": False, "error": "where to?"}, status_code=400)
     frm = None
@@ -1132,7 +1140,7 @@ async def route_endpoint(request):
     except (KeyError, ValueError):
         pass
     nearby = q.get("nearby") == "1" and frm is not None
-    label = q.get("label", "").strip()[:120]            # a friendly name for a destination the page already picked (coordinates)
+    label = (q.get("label", "").strip() or link_name)[:120]            # a friendly name for a destination the page already picked (coordinates)
     res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None, nearby)
     if res["ok"] and label:
         res["destination"]["name"] = label
