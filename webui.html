@@ -903,8 +903,8 @@ html.tab .instile b{font-size:22px!important;line-height:1.1;white-space:nowrap}
 /* ===== iPad Go page: panels take the height their content needs (nothing cut off); the page scrolls when it is taller than the screen ===== */
 html.tab #app[data-p=media]>#right{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,max-content);column-gap:16px;row-gap:14px;align-content:start;align-items:start;height:100%!important;overflow-y:auto!important;overflow-x:hidden!important;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding-bottom:14px}
 html.tab #app[data-p=media]>#right>.panel{display:flex!important;width:auto;margin:0}
-html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1;grid-row:1!important}
-html.tab #app[data-p=media]>#right>#wazep{grid-column:2;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:1;grid-row:3!important}
+html.tab #app[data-p=media]>#right>.panel:nth-child(1){grid-column:2;grid-row:1!important}
+html.tab #app[data-p=media]>#right>#wazep{grid-column:1;grid-row:1!important}html.tab #app[data-p=media]>#right>#favp{grid-column:1;grid-row:3!important}
 html.tab #app[data-p=media]>#right>#insp{grid-column:1;grid-row:2!important}html.tab #app[data-p=media]>#right>#tripsp{grid-column:2;grid-row:2!important}
 html.tab #app[data-p=media]>#right>.emg{grid-column:2;grid-row:3!important}
 html.tab #app[data-p=media]>#right>.panel{align-self:stretch!important;height:auto!important;overflow:visible!important;min-height:0!important}
@@ -932,8 +932,8 @@ html.tab #app[data-p=today]>#left #ovl,html.tab #app[data-p=today]>#left #ovl *{
 html.tab #app[data-p=media]>#right>#insp{min-height:200px!important}
 html.tab #app[data-p=media]>#right>#wazep{min-height:max-content!important}
 html.tab.pt #app[data-p=media]>#right{grid-template-rows:repeat(4,max-content)!important}
-html.tab.pt #app[data-p=media]>#right>.panel:nth-child(1){grid-column:1!important;grid-row:1!important}
-html.tab.pt #app[data-p=media]>#right>#wazep{grid-column:2!important;grid-row:1!important}
+html.tab.pt #app[data-p=media]>#right>.panel:nth-child(1){grid-column:2!important;grid-row:1!important}
+html.tab.pt #app[data-p=media]>#right>#wazep{grid-column:1!important;grid-row:1!important}
 html.tab.pt #app[data-p=media]>#right>#insp{grid-column:1!important;grid-row:2!important}
 html.tab.pt #app[data-p=media]>#right>#tripsp{grid-column:2!important;grid-row:2!important}
 html.tab.pt #app[data-p=media]>#right>#favp{grid-column:1/-1!important;grid-row:3!important}
@@ -965,25 +965,9 @@ html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:none}
 .al.info.mnow b{color:#fff}.al.info.mnow span{color:#ffe9b8}.al.info.mnow>.ico{color:var(--gold,#ffb81c)}
 
 /* ---- Live ticker banner in the header: meetings in progress, soon, Slack and system alerts scroll right to left ---- */
-.bnr{flex:1 1 0;min-width:0;height:34px;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(120,215,255,.05);display:flex;align-items:center;-webkit-mask-image:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 22px,#000 calc(100% - 22px),transparent)}
+.bnr{flex:1 1 0;min-width:0;min-height:34px;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(120,215,255,.05);display:flex;align-items:center}
 .bnr[hidden]{display:none}
-.bt{display:flex;align-items:center;gap:44px;white-space:nowrap;will-change:transform;animation:bscroll var(--bd,30s) linear infinite;padding-left:var(--bf,100%);font:600 13px var(--mono);letter-spacing:.06em;color:var(--text)}
-.bnr:hover .bt,.bnr:focus-within .bt{animation-play-state:paused}
-@keyframes bscroll{from{transform:translateX(0)}to{transform:translateX(var(--bx,-100%))}}
-.bi2{display:inline-flex;align-items:center;gap:8px}
-.bi2 em{font-style:normal;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px;padding:2px 7px;border-radius:5px;border:1px solid var(--b2);color:var(--cy2)}
-.bi2.now em{color:#1a1000;background:var(--amber,#ffb81c);border-color:var(--amber,#ffb81c);animation:mblink 1.1s ease-in-out infinite}
-.bi2.now b{color:#ffd37a}
-.bi2.soon em{color:#ffd37a;border-color:rgba(255,184,28,.6)}
-.bi2.slack em{color:#ff9aa2;border-color:rgba(255,90,78,.6)}
-.bi2.bad em{color:#fff;background:rgba(255,77,94,.7);border-color:var(--bad)}
-.bi2.ok em{color:var(--ok);border-color:rgba(52,211,153,.55)}
-.bi2 span{color:var(--mute)}
-html.scroll .bnr{order:5;flex:1 1 100%;height:30px}html.tab #top{flex-wrap:wrap}html.tab #top>.sysok{margin-left:0}html.scroll .strip{order:6}
-html.mob .bnr .bt,html.tab .bnr .bt{font-size:12.5px}
-.bi2{position:relative}.bi2.lnk{cursor:pointer}.bi2.lnk:hover b{text-decoration:underline}
-.bi2.now::after{content:"";position:absolute;left:0;bottom:-5px;height:2px;width:var(--pg,0%);background:linear-gradient(90deg,#ffb81c,#ffd37a);border-radius:2px;box-shadow:0 0 6px rgba(255,184,28,.7)}
-.bi2.wx em{color:var(--cy2)}
+html.scroll .bnr{order:5;flex:1 1 100%;min-height:36px}html.tab #top{flex-wrap:wrap}html.tab #top>.sysok{margin-left:0}html.scroll .strip{order:6}
 .bnr.flash{animation:bflash 1.6s ease-out 1}@keyframes bflash{0%,40%{border-color:#ff5a4e;box-shadow:0 0 18px rgba(255,90,78,.75);background:rgba(255,90,78,.2)}100%{box-shadow:none}}
 html.tab #top .who:not(:empty){display:none}html.tab #top{row-gap:8px}html.tab #top>.sysok{margin-left:auto}
 html.mob:not(.pt) .bnr{display:none}   /* a sideways phone is only ~390px tall: keep the orb, skip the ticker */
@@ -1114,6 +1098,32 @@ html.mob #app[data-p=today]>#left>#qap,html.mob #app[data-p=today]>#left>#prodp{
 html.mob #app[data-p=today]>#left>#qap{order:3!important}html.mob #app[data-p=today]>#left>#prodp{order:4!important}
 html.mob #app[data-p=today]>#left>#mtgp{order:5!important}html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:6!important}html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:7!important}
 html.mob #qap>.pb,html.mob #prodp>.pb{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
+/* status strip: what is next (meeting countdown, or the turn while driving) and tappable counts; still unless something happens */
+.bs{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:3px 8px 3px 10px;font:600 12.5px var(--mono);letter-spacing:.04em;color:var(--text)}
+.bm,.bdr{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto;position:relative}.bm[hidden],.bdr[hidden]{display:none}
+.bm em,.bdr em{flex:none;font-style:normal;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px;padding:2px 7px;border-radius:5px;border:1px solid var(--b2);color:var(--cy2)}
+.bm b,.bdw{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.bm .bx,.bdr .bx{flex:none;color:var(--mute);white-space:nowrap}
+.bm.now em{color:#1a1000;background:var(--amber,#ffb81c);border-color:var(--amber,#ffb81c)}.bm.now b{color:#ffd37a}
+.bm.soon em{color:#ffd37a;border-color:rgba(255,184,28,.6)}.bm.hot em{color:#1a1000;background:var(--amber,#ffb81c);border-color:var(--amber,#ffb81c);animation:bpulse 1.4s ease-in-out infinite}
+.bm.ok em{color:var(--ok);border-color:rgba(52,211,153,.55)}.bm.lnk{cursor:pointer}.bm.lnk:hover b{text-decoration:underline}
+.bprog{position:absolute;left:0;bottom:-4px;height:2px;width:var(--pg,0%);background:linear-gradient(90deg,#ffb81c,#ffd37a);border-radius:2px;box-shadow:0 0 6px rgba(255,184,28,.7);transition:width 1s linear}.bm:not(.now) .bprog{display:none}
+.bdr{cursor:pointer}.bdr .narr{width:30px;height:30px;flex:none}.bdr .narr svg{width:18px;height:18px}
+.bdd{flex:none;font:700 15px var(--mono);color:#fff;min-width:5ch;font-variant-numeric:tabular-nums}.bdr.pop .narr,.bdr.pop .bdw{animation:bpop .55s ease-out}.bdr.pop .bdd{animation:bpop .55s ease-out}
+.bc{display:flex;gap:6px;flex:none}
+.bch{display:inline-flex;align-items:baseline;gap:5px;padding:2px 10px;min-height:26px;box-sizing:border-box;align-items:center;border-radius:999px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:600 12px var(--mono);letter-spacing:.04em;cursor:pointer;white-space:nowrap}
+.bch b{display:inline-block;min-width:1ch;text-align:right;font-size:13px}.bch.zero{opacity:.55}.bch.hot{border-color:rgba(255,90,78,.65);color:#ff9aa2}
+.bch.bump b{animation:bbump .65s cubic-bezier(.2,.9,.3,1.4)}.bch.bump{animation:bchip .9s ease-out}
+.hlp{animation:hlp 1.6s ease-out 1}
+@keyframes bpulse{0%,100%{box-shadow:0 0 0 0 rgba(255,184,28,.6)}50%{box-shadow:0 0 0 6px rgba(255,184,28,0)}}
+@keyframes bbump{0%{transform:translateY(-70%) scale(1.6);opacity:0}60%{transform:translateY(0) scale(1.25);opacity:1}100%{transform:none}}
+@keyframes bchip{0%,40%{border-color:#ff5a4e;box-shadow:0 0 12px rgba(255,90,78,.7)}100%{box-shadow:none}}
+@keyframes bpop{from{transform:translateY(-9px);opacity:0}to{transform:none;opacity:1}}
+@keyframes hlp{0%,35%{box-shadow:0 0 0 2px rgba(var(--acc),.85),0 0 26px rgba(var(--acc),.45)}100%{box-shadow:none}}
+html.mob .bs{gap:8px;font-size:12px}html.mob .bch{padding:2px 8px;gap:4px}.bch .s{display:none}html.mob .bch .l{display:none}html.mob .bch .s{display:inline}html.mob .bdr .bx{display:none}
+@media(pointer:coarse){.bch{min-height:32px}}
+@media(prefers-reduced-motion:reduce){.bnr *,.bnr,.hlp{animation:none!important;transition:none!important}}
+/* Go page: Navigation takes the first place, Spotify the second (iPhone: Navigation on top) */
+html.mob #app[data-p=media]>#right>#wazep{order:-1}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -1124,7 +1134,7 @@ html.mob #qap>.pb,html.mob #prodp>.pb{flex:1 1 0;min-height:0;max-height:none;ov
     <nav><button data-t="chat" class="on">Command center</button><button data-t="mem">Memory</button><button data-t="aud">Activity</button></nav>
     <button class="bell" id="bell" type="button" title="Slack alerts for DMs and @mentions: tap to cycle: mute 1 hour, mute until tomorrow, off until you tap again, then back on"><span class="bi"><svg class="bon" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15zM10 21h4"/></svg><svg class="boff" viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 9-5.2M18 11v6l1.5 2H8M10 21h4M4 4l16 16"/></svg></span><span class="bl">Slack alerts on</span></button>
     <button class="stop2" id="stop2" type="button" title="Emergency stop"><svg viewBox="0 0 24 24" aria-hidden="true" class="sico"><path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/></svg>Stop</button>
-    <div class="bnr" id="bnr" role="marquee" aria-label="Live ticker: meetings and alerts" hidden><div class="bt" id="bt"></div></div>
+    <div class="bnr" id="bnr" role="status" aria-label="Next meeting, driving directions and counts" hidden></div>
     <div class="who" id="who"></div><button class="signout" id="signout" type="button" hidden>Sign out</button>
     <div class="sysok" id="sysok"><span class="led"></span><div><span id="sysst">All systems operational</span><small id="syssub">connecting</small></div></div>
     <div class="strip" id="strip"><span id="sdt"></span><span id="swx" hidden></span></div>
@@ -1852,34 +1862,41 @@ function meetingsOf(s){if(!s||!s.briefs)return null;
     if(on&&/^(?:[-•]|\*\s)/.test(l))rows.push(l.replace(/^(?:[-•]|\*)\s*/,'').replace(/\*\*/g,'').trim())}
   return {name:b.name,rows}}
 let calData=null;
-/* ---- Header ticker: builds items from meetings (now / soon), Slack alerts and urgent system alerts ---- */
-let sysAlertList=[],bnrNew=0;
+/* ---- Header status strip: the next meeting (countdown, progress), or the next turn while driving, plus tappable counts. Still unless something happens. ---- */
+let sysAlertList=[],bnrB=null;
 const left=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m>=60?Math.floor(m/60)+'h '+(m%60?m%60+'m':''):m+' min'};
-function tickBanner(){const now=Date.now();document.querySelectorAll('#bt [data-end]').forEach(i=>{const s=+i.dataset.start,e=+i.dataset.end;
-    i.querySelector('.bx').textContent=hm(new Date(e))+' \u00b7 '+left(e-now)+' left';i.style.setProperty('--pg',Math.min(100,Math.max(0,(now-s)/(e-s)*100))+'%')});
-  document.querySelectorAll('#bt [data-next]').forEach(i=>{i.querySelector('.bx').textContent=hm(new Date(+i.dataset.next))+' \u00b7 in '+left(i.dataset.next-now)})}
-function renderBanner(){const B=$('#bnr'),T=$('#bt');if(!B||!T)return;const items=[],now=Date.now();
-  const live=liveRows();
-  if(live){(calData.items||[]).forEach(x=>{const s=new Date(x.start),e=new Date(x.end||x.start);if(isNaN(s))return;
-    if(s<=now&&e>now)items.push({k:'now',tag:'In progress',a:x.title,s:+s,e:+e,link:x.link});
-    else if(s>now&&s-now<=30*6e4)items.push({k:'soon',tag:'Starting soon',a:x.title,next:+s,link:x.link})})}
-  slackAlerts.slice(0,6).forEach(a=>items.push({k:'slack',tag:'Slack',a:(a.from||'')+' \u00b7 '+(a.where||''),b:a.summary||''}));
-  sysAlertList.forEach(([c,t,s2])=>{if(c==='bad'||c==='')items.push({k:'bad',tag:'Alert',a:t,b:s2})});
-  if(live&&!items.some(i=>i.k==='soon')){const nx=calData.items.map(x=>({...x,s:new Date(x.start)})).filter(x=>x.s>now).sort((p,q)=>p.s-q.s)[0];
-    if(nx)items.push({k:'ok',tag:'Next',a:nx.title,next:+nx.s,link:nx.link})}
-  const wt=$('#wxt');if(wt&&wt.textContent&&!$('#wx').hidden)items.push({k:'wx',tag:'Weather',a:wt.textContent,b:($('#wxs')||{}).textContent||''});
-  if(!items.some(i=>i.k==='slack'||i.k==='bad'||i.k==='now'||i.k==='soon')&&live)items.unshift({k:'ok',tag:'All clear',a:'Nothing needs you right now'});
-  if(!items.length){B.hidden=true;T.replaceChildren();T.dataset.sig='';return}
-  const sig=JSON.stringify(items.map(i=>[i.k,i.a,i.b,i.link]));if(T.dataset.sig===sig&&!B.hidden){tickBanner();return}
-  const fresh=T.dataset.sig&&items.filter(i=>i.k==='slack').length>(T.dataset.slack|0);T.dataset.slack=items.filter(i=>i.k==='slack').length;T.dataset.sig=sig;B.hidden=false;
-  T.replaceChildren();items.forEach(it=>{const i=el('span','bi2 '+it.k);i.append(el('em','',it.tag),el('b','',it.a));
-    if(it.s){i.dataset.start=it.s;i.dataset.end=it.e}if(it.next)i.dataset.next=it.next;
-    if(it.s||it.next||it.b)i.append(el('span','bx',it.b||''));
-    if(it.link){i.classList.add('lnk');i.title='Open meeting';i.onclick=()=>window.open(it.link,'_blank','noopener')}T.append(i)});
-  tickBanner();
-  T.style.removeProperty('--bd');T.style.removeProperty('--bx');T.style.removeProperty('--bf');
-  B.classList.remove('flash');if(fresh){void B.offsetWidth;B.classList.add('flash')}
-  requestAnimationFrame(()=>{const cw=B.clientWidth,tw=T.scrollWidth;T.style.setProperty('--bf',cw+'px');T.style.setProperty('--bx',-tw+'px');T.style.setProperty('--bd',Math.max(14,(tw+cw)/70)+'s')})}
+function bnrJump(fn){pg('today');setTimeout(()=>{const p=fn();if(!p)return;try{p.scrollIntoView({block:'nearest',behavior:'smooth'})}catch(e){}p.classList.remove('hlp');void p.offsetWidth;p.classList.add('hlp')},140)}
+function bnrBuild(){const B=$('#bnr');if(bnrB===B)return bnrB;bnrB=B;B.replaceChildren();const R={};
+  const s=el('div','bs'),m=el('div','bm');R.m=m;R.tag=el('em');R.title=el('b');R.when=el('span','bx');R.prog=el('div','bprog');m.append(R.tag,R.title,R.when,R.prog);
+  const d=el('div','bdr');d.hidden=true;R.d=d;R.dicon=el('span');R.dd=el('span','bdd');R.dw=el('span','bdw');R.de=el('span','bx');d.append(R.dicon,R.dd,R.dw,R.de);d.title='Open the driving map';d.onclick=()=>{if(rt&&!driveMap.on)showDriveMap()};
+  const c=el('div','bc');R.chips={};
+  [['alerts','Alerts',()=>{const a=$('#alerts');return a&&a.closest('.panel')}],['qa','In QA',()=>$('#qap')],['prod','In Prod',()=>$('#prodp')]].forEach(([k,t,fn])=>{
+    const b=el('button','bch zero');b.type='button';b.setAttribute('aria-label',t);const n=el('b','','0'),l=el('span','l',t),sh=el('span','s',k==='alerts'?'\uD83D\uDD14':k==='qa'?'QA':'Prod');b.append(n,l,sh);b.onclick=()=>bnrJump(fn);R.chips[k]={b,n,v:-1};c.append(b)});
+  s.append(m,d,c);B.append(s);B._r=R;return B}
+function bnrDrive(){if(!(rt&&rt.steps&&rt.steps.length&&watchId!=null&&!rtFrom))return null;const n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i],
+  dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m),rem=remain();
+  return{i,st,dist,arr:i>=n-1&&dist<30,rem,sec:rt.duration_s*Math.min(1,rem/Math.max(1,rt.distance_m))}}
+const MOBN=()=>document.documentElement.classList.contains('mob');
+function bnrMeeting(){const now=Date.now();if(!calData||!calData.updated)return null;
+  const rows=(calData.items||[]).map(x=>({x,s:+new Date(x.start),e:+new Date(x.end||x.start)})).filter(r=>!isNaN(r.s)&&(isNaN(r.e)?r.s:r.e)>now).sort((a,b)=>a.s-b.s);
+  const cur=rows.find(r=>r.s<=now),nx=rows.find(r=>r.s>now);
+  if(cur)return{k:'now',tag:'In progress',t:cur.x.title,w:(MOBN()?'':'until '+hm(new Date(cur.e))+' \u00b7 ')+left(cur.e-now)+' left',pg:Math.min(100,Math.max(0,(now-cur.s)/Math.max(1,cur.e-cur.s)*100)),link:cur.x.link};
+  if(nx){const d=nx.s-now;return{k:d<=5*6e4?'soon hot':d<=30*6e4?'soon':'ok',tag:d<=30*6e4?'Starting soon':'Next',t:nx.x.title,w:(MOBN()?'':hm(new Date(nx.s))+' \u00b7 ')+'in '+left(d),link:nx.x.link}}
+  return{k:'ok',tag:'All clear',t:'No meetings coming up',w:''}}
+function tickBanner(){renderBanner()}
+function renderBanner(){const B=$('#bnr');if(!B)return;bnrBuild();const R=B._r;B.hidden=false;
+  /* counts: they roll up and the strip flashes when the alerts go up */
+  const nA=parseInt(($('#alc')||{}).textContent)||0,d=qaData||{};
+  [['alerts',nA,true],['qa',(d.qa||d.items||[]).length,!!d.updated],['prod',(d.prod||[]).length,!!d.updated]].forEach(([k,v,show])=>{const c=R.chips[k];c.b.hidden=!show;if(!show)return;
+    if(c.v!==v){const up=c.v>=0&&v>c.v;c.n.textContent=v;if(up){c.b.classList.remove('bump');void c.b.offsetWidth;c.b.classList.add('bump');if(k==='alerts'){B.classList.remove('flash');void B.offsetWidth;B.classList.add('flash')}}c.v=v}
+    c.b.classList.toggle('zero',!v);c.b.classList.toggle('hot',k==='alerts'&&v>0)});
+  const dv=bnrDrive();R.d.hidden=!dv;R.m.hidden=!!dv;
+  if(dv){const key=dv.i+':'+dv.arr;if(R.dkey!==key){R.dkey=key;R.dicon.replaceChildren(turnIcon(dv.st.text));R.d.classList.remove('pop');void R.d.offsetWidth;R.d.classList.add('pop')}
+    R.dd.textContent=dv.arr?'Arrived':kmFmt(dv.dist);R.dw.textContent=dv.st.text;R.de.textContent=hm(new Date(Date.now()+dv.sec*1000))+' \u00b7 '+minFmt(dv.sec)+' \u00b7 '+kmFmt(dv.rem);return}
+  R.dkey=null;const m=bnrMeeting();
+  if(!m){R.m.className='bm ok';R.tag.textContent='Jhacvis';R.title.textContent='Ready';R.when.textContent='';R.prog.style.removeProperty('--pg');R.m.onclick=null;return}
+  R.m.className='bm '+m.k+(m.link?' lnk':'');R.tag.textContent=m.tag;R.title.textContent=m.t;R.when.textContent=m.w;m.pg!=null?R.prog.style.setProperty('--pg',m.pg+'%'):R.prog.style.removeProperty('--pg');
+  R.m.onclick=m.link?()=>window.open(m.link,'_blank','noopener'):null;R.m.title=m.link?'Open meeting':''}
 
 const hm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now(),t0=new Date();t0.setHours(0,0,0,0);
@@ -1900,7 +1917,7 @@ function renderQAList(B,C,items,none){if(!B)return;const d=qaData;B.replaceChild
     const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
   B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
 function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.')}
-async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA()}}catch(e){}}
+async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA();renderBanner()}}catch(e){}}
 document.querySelectorAll('.qrf').forEach(b=>b.onclick=async()=>{const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
   try{await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
   for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,5000));await loadQA();if(qaData&&qaData.updated>was)break}all.forEach(x=>{x.disabled=false;x.textContent='Refresh'})});
@@ -2176,7 +2193,7 @@ async function getRoute(to,opt){
   let r;try{r=await fetch('/api/route?'+qs).then(x=>x.json())}catch(e){dMsg('Could not reach Jhacvis.','smsg');return}
   if(!r.ok){lastFail={notfound:!!r.notfound,dest:to};dMsg(r.error||'No route found.','smsg');return}
   lastFail=null;rtFrom=!!from;
-  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();loadTrips();
+  rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();renderBanner();loadTrips();
   if(!from)guideStart();                                   /* only when following your position: a typed start point is just a preview */
   if(!from&&innerWidth>=700)showDriveMap()}   /* wide screens (Mac, iPad): the map opens on the Jhacvis screen; phones use the Map button */
 let rtPos=null;
@@ -2195,7 +2212,7 @@ function renderRoute(){const D=$('#dres');D.replaceChildren();if(!rt)return;
   const dt=document.createElement('details');dt.className='nlist';dt.append(el('summary','','All turns'));
   const ol=el('ol','dsteps');rt.steps.forEach((s2,k)=>{const li=el('li',k===i?'on':'');li.append(el('span','',s2.text),el('em','',s2.distance_m?kmFmt(s2.distance_m):''));ol.append(li)});dt.append(ol);box.append(dt,el('div','dattr','Directions © OpenStreetMap contributors. Free-flow times, no live traffic.'));
   D.append(box)}
-function markStep(pos){rtPos=pos||rtPos;renderRoute();driveMapTick(rtPos);driveStatus();guideTick()}
+function markStep(pos){rtPos=pos||rtPos;renderRoute();renderBanner();driveMapTick(rtPos);driveStatus();guideTick()}
 let wake=null;
 async function keepAwake(on){try{if(on){if(navigator.wakeLock&&!wake){wake=await navigator.wakeLock.request('screen');wake.addEventListener('release',()=>{wake=null})}}else if(wake){await wake.release();wake=null}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&watchId!=null)keepAwake(true)});
@@ -2203,7 +2220,7 @@ function startFollow(){if(!navigator.geolocation||!rt)return;if(watchId!=null)re
   watchId=navigator.geolocation.watchPosition(p=>{const a=p.coords.latitude,b=p.coords.longitude,n=rt.steps.length;
     while(rtStep<n-1&&rt.steps[rtStep].lat!=null&&hav(a,b,rt.steps[rtStep].lat,rt.steps[rtStep].lon)<50)rtStep++;GM.fix(p.coords);markStep([a,b])},()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:5000})}
 function stopFollow(quiet){keepAwake(false);if(watchId!=null&&navigator.geolocation)navigator.geolocation.clearWatch(watchId);watchId=null}
-function endNav(){if(driveMap.on)pvClose();guide.started=false;vStop();stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Say “directions to …” or tap something near you.')}
+function endNav(){setTimeout(renderBanner,0);if(driveMap.on)pvClose();guide.started=false;vStop();stopFollow(true);rt=null;rtPos=null;navShow(false);$('#wzq').value='';dMsg('Navigation ended. Say “directions to …” or tap something near you.')}
 
 const savedPlace=k=>{try{return localStorage.getItem('jhacvis_'+k)||''}catch(e){return''}};
 function askAddr(k){navShow(true);$('#wzchips').style.display='none';const D=$('#dres');D.replaceChildren();
