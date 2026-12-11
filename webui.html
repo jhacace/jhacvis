@@ -1128,6 +1128,16 @@ html.mob .bs{gap:8px;font-size:12px}html.mob .bch{padding:2px 8px;gap:4px}.bch .
 @media(prefers-reduced-motion:reduce){.bnr *,.bnr,.hlp{animation:none!important;transition:none!important}}
 /* Go page: Navigation takes the first place, Spotify the second (iPhone: Navigation on top) */
 html.mob #app[data-p=media]>#right>#wazep{order:-1}
+/* Today page on iPad landscape and Mac (portrait keeps its two-column page): column 1 Today + In QA, column 2 Alerts + In Prod, column 3 (narrower) Meetings, Overview, Services stacked */
+html.tab:not(.pt) #app[data-p=today]>#left{grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,.76fr)!important;grid-template-rows:repeat(6,minmax(0,1fr))!important}
+html.tab:not(.pt) #app[data-p=today]>#left>.panel:nth-child(3){grid-column:1!important;grid-row:1/4!important}
+html.tab:not(.pt) #app[data-p=today]>#left>#qap{grid-column:1!important;grid-row:4/7!important}
+html.tab:not(.pt) #app[data-p=today]>#left>.panel:nth-child(4){grid-column:2!important;grid-row:1/4!important}
+html.tab:not(.pt) #app[data-p=today]>#left>#prodp{grid-column:2!important;grid-row:4/7!important}
+html.tab:not(.pt) #app[data-p=today]>#left>#mtgp{grid-column:3!important;grid-row:1/3!important}
+html.tab:not(.pt) #app[data-p=today]>#left>.panel:nth-child(1){grid-column:3!important;grid-row:3/5!important}
+html.tab:not(.pt) #app[data-p=today]>#left>.panel:nth-child(2){grid-column:3!important;grid-row:5/7!important}
+html.tab:not(.pt) #app[data-p=today]>#left>.panel:nth-child(1) .seg button{padding:0 8px;font-size:10px;letter-spacing:.03em}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
