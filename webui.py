@@ -552,6 +552,14 @@ class Hub:
             pass
         self.emit({"type": "hush"})
 
+    def skip(self) -> None:
+        """Skip what this Mac's voice is saying now and go on to the next statement (a page skips its own voice itself)."""
+        try:
+            import voice
+            voice.skip()
+        except Exception:  # noqa: BLE001
+            pass
+
     def cancel_listen(self) -> None:
         """Stop the mic now and throw away what it heard (tap the mic again, or Esc)."""
         self._cancelled = True
@@ -1533,6 +1541,14 @@ async def note_endpoint(request):
     return JSONResponse({"ok": True})
 
 
+async def skip_endpoint(request):
+    """Skip the statement the Mac's voice is on; the next one plays. Admin only."""
+    if (err := _guard(request, post=True, admin=True)):
+        return err
+    hub.skip()
+    return JSONResponse({"ok": True})
+
+
 async def hush_endpoint(request):
     """Stop speaking right now. Admin only; the task itself keeps running (use Emergency stop to cancel it)."""
     if (err := _guard(request, post=True, admin=True)):
@@ -1776,7 +1792,7 @@ app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]), Route("/api/upload", upload, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/skip", skip_endpoint, methods=["POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),

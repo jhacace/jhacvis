@@ -2436,3 +2436,32 @@ class RerouteIsNotANewTripTests(unittest.TestCase):
             self.assertEqual(c.get("/api/route?to=1,2&lat=3&lon=4").json()["trip"], "t1")        # a drive you start is recorded
             self.assertNotIn("trip", c.get("/api/route?to=1,2&lat=3&lon=4&reroute=1").json())   # its automatic reroutes are not
             self.assertEqual(rec.call_count, 1)
+
+
+class SkipSpeechTests(unittest.TestCase):
+    def test_skip_stops_only_the_current_sentence_hush_drops_the_rest(self):
+        import voice
+        from unittest import mock
+        with mock.patch.object(voice, "stop_speaking") as stop, mock.patch.object(voice, "_gen", 5), \
+                mock.patch.object(voice, "_hushed", False):
+            voice.skip()
+            stop.assert_called_once()
+            self.assertEqual(voice._gen, 5)                    # nothing queued is invalidated: the next statement plays
+            self.assertFalse(voice._hushed)
+
+    def test_skip_endpoint_needs_login_and_asks_the_mac_voice_to_skip(self):
+        import webui
+        from unittest import mock
+        from starlette.testclient import TestClient
+        base = f"http://127.0.0.1:{webui.PORT}"
+        c = TestClient(webui.app, base_url=base, follow_redirects=False)
+        self.assertEqual(c.post("/api/skip", json={}, headers={"origin": base}).status_code, 401)
+        c.get(f"/?token={webui.TOKEN}")
+        with mock.patch("voice.skip") as sk:
+            self.assertEqual(c.post("/api/skip", json={}, headers={"origin": base}).status_code, 200)
+            sk.assert_called_once()
+
+    def test_page_has_skip_and_tap_to_reread(self):
+        import webui
+        for needle in ('id="skip"', "function vSkip()", "function reread(", "m.onclick=e=>{if(e.target.closest('a,button"):
+            self.assertIn(needle, webui.PAGE)

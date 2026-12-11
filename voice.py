@@ -609,6 +609,12 @@ def hush(mute: bool = False) -> None:
     stop_speaking()
 
 
+def skip() -> None:
+    """Skip the sentence being spoken: its player is stopped and the play worker moves straight on to the next queued one.
+    Nothing queued is dropped (that is hush)."""
+    stop_speaking()
+
+
 def wait_until_quiet() -> None:
     while _speaking():
         time.sleep(0.05)
