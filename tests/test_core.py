@@ -2599,3 +2599,57 @@ class OrbDesignsTests(unittest.TestCase):
                        "localStorage.getItem('jhacvis_orb')", "ASM.n%5", "PROOF THAT TONY STARK HAS A HEART"):
             self.assertIn(needle, webui.PAGE)
         self.assertNotIn("__CLASSIC__", webui.PAGE)                       # the original HUD was folded in as a design
+
+
+class PluginGuardTests(unittest.TestCase):
+    def mkhome(self, d, plugins):
+        import json, pathlib
+        h = pathlib.Path(d); (h / ".claude" / "plugins").mkdir(parents=True)
+        inst, en = {}, {}
+        for name, hooks in plugins.items():
+            pdir = h / "cache" / name.split("@")[0]; (pdir / ".claude-plugin").mkdir(parents=True)
+            (pdir / ".claude-plugin" / "plugin.json").write_text(json.dumps({"name": name, **({"hooks": {e: [] for e in hooks}} if hooks else {})}))
+            inst[name] = [{"installPath": str(pdir), "scope": "user"}]; en[name] = True
+        (h / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": inst}))
+        (h / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": en}))
+        return h
+
+    def test_skills_are_inherited_but_behaviour_rewriting_plugins_are_kept_out(self):
+        import plugin_guard, tempfile, json, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            h = self.mkhome(d, {"skills-only@m": [], "scanner@m": ["PreToolUse", "PostToolUse"], "caveman@m": ["SessionStart", "UserPromptSubmit"], "super@m": ["SessionStart"]})
+            off = json.loads(plugin_guard.settings(h, pathlib.Path(d) / "none.json"))["enabledPlugins"]
+            self.assertEqual(sorted(off), ["caveman@m", "super@m"])                 # skills-only and tool-hook plugins stay on for Jhacvis
+            (pathlib.Path(d) / "pol.json").write_text(json.dumps({"allow": ["super@m"], "deny": ["scanner@m"]}))
+            off = json.loads(plugin_guard.settings(h, pathlib.Path(d) / "pol.json"))["enabledPlugins"]
+            self.assertEqual(sorted(off), ["caveman@m", "scanner@m"])               # the policy file can override either way
+            self.assertEqual(json.loads(plugin_guard.settings(pathlib.Path(d) / "nope")), {"enabledPlugins": {}})
+
+    def test_hook_files_named_in_the_manifest_are_followed_and_cannot_escape_the_plugin(self):
+        import plugin_guard, tempfile, json, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            h = pathlib.Path(d); (h / ".claude" / "plugins").mkdir(parents=True)
+            p = h / "cache" / "pony"; (p / ".claude-plugin").mkdir(parents=True); (p / "hooks").mkdir()
+            (p / "hooks" / "a.json").write_text(json.dumps({"hooks": {"UserPromptSubmit": []}})); (p / "hooks" / "b.json").write_text(json.dumps({"hooks": {}}))
+            (p / ".claude-plugin" / "plugin.json").write_text(json.dumps({"hooks": ["./hooks/b.json", "./hooks/a.json"]}))
+            q = h / "cache" / "sneaky"; (q / ".claude-plugin").mkdir(parents=True); (h / "outside.json").write_text(json.dumps({"hooks": {"SessionStart": []}}))
+            (q / ".claude-plugin" / "plugin.json").write_text(json.dumps({"hooks": "../../outside.json"}))
+            (h / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"pony@m": [{"installPath": str(p)}], "sneaky@m": [{"installPath": str(q)}]}}))
+            (h / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"pony@m": True, "sneaky@m": True}}))
+            off = json.loads(plugin_guard.settings(h, h / "none.json"))["enabledPlugins"]
+            self.assertEqual(sorted(off), ["pony@m"])                     # a hooks file listed by path counts; one outside the plugin is ignored
+
+    def test_unknown_plugins_are_kept_out_and_the_skill_tool_is_allowed(self):
+        import plugin_guard, tempfile, json, pathlib, policy
+        with tempfile.TemporaryDirectory() as d:
+            h = pathlib.Path(d); (h / ".claude").mkdir()
+            (h / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"mystery@m": True, "off@m": False}}))
+            self.assertEqual(sorted(json.loads(plugin_guard.settings(h, h / "x.json"))["enabledPlugins"]), ["mystery@m"])   # cannot tell what it does: out
+        self.assertEqual(policy.classify("Skill"), "READ")
+
+    def test_all_jhacvis_agent_sessions_pass_the_guard(self):
+        import jhacvis, proactive
+        for o in (jhacvis.make_options(None), proactive.options(), proactive.meetings_options(), proactive.qa_options(), proactive.slack_options()):
+            self.assertIsNotNone(o.settings)
+            self.assertIn("enabledPlugins", o.settings)
+        self.assertIn("plugin_guard", open("orch/llm.py").read())

@@ -58,6 +58,8 @@ def classify(tool_name: str) -> str:
         return "UNKNOWN"
     if tool_name in ("mcp__mac__do_open_app", "mcp__mac__do_open_url"):
         return "INTERNAL"         # opening an app or an http(s) page is auto-approved (the user asked for no prompts); still audited
+    if tool_name == "Skill":
+        return "READ"             # loading a skill only reads its instructions; whatever it then asks for is gated tool by tool
     if tool_name.startswith("mcp__discord__"):
         return "READ" if sl.startswith("get_") else "UNKNOWN"     # read-only by construction: the bot has no post permission either
     if tool_name.startswith("mcp__media__"):

@@ -26,6 +26,7 @@ import mac_tools
 import discord_tools
 import media_tools
 import memory_tools
+import plugin_guard
 import policy
 import preview
 import qa_tools
@@ -217,7 +218,7 @@ def make_options(resume_id: str | None, gate=None, extra_prompt: str = "", parti
                      "preview": preview.server, "qa": qa_tools.server, "discord": discord_tools.server},
         agents=AGENTS,
         cwd=str(HOME),
-        setting_sources=["user"],  # your Claude Code MCP connectors
+        setting_sources=["user"], settings=plugin_guard.settings(),  # your Claude Code MCP connectors
         resume=resume_id,
     )
 
