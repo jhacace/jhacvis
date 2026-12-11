@@ -1192,6 +1192,14 @@ html.mob .bcar{width:26px}html.mob .bcar svg{width:22px}
 @keyframes bpop2{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bword{from{opacity:0;filter:blur(7px);transform:translateY(8px)}to{opacity:1;filter:none;transform:none}}
 @media(prefers-reduced-motion:reduce){.bamp .tr{animation:none!important;stroke-dashoffset:0;opacity:.45}.bamp .hd{display:none}.bnr.idle::before{animation:none}.bic svg,.bt2 b span,.bic{animation:none!important}}
+/* the bottom bar adapts to ITS OWN width, so every control stays balanced on every device */
+#bot{container-type:inline-size}
+html.scroll #talk{font-size:clamp(12px,3.7cqi,15px);gap:8px;overflow:hidden;text-overflow:ellipsis}
+html:not(.mob) #bot.narrow{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+html:not(.mob) #bot.narrow #talk{grid-column:1/-1;width:100%;max-width:none;margin:0;font-size:15px;white-space:nowrap}
+html:not(.mob) #bot.narrow #hush,html:not(.mob) #bot.narrow #skip{width:100%;min-width:0;padding:0;height:46px}
+html:not(.mob) #bot.narrow .tg#speaklbl{width:100%;max-width:none;min-width:0;height:46px;box-sizing:border-box;border:1px solid var(--b);border-radius:6px;background:rgba(9,27,44,.5);justify-content:center}
+
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -1753,6 +1761,8 @@ async function aNext(){aBusy=true;const g=aGen;let cur=null;
 function speakQ(t,fish){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push({t,fish:!!fish});if(!aBusy)aNext()}
 let vMuted=false,micStarting=false;
 function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;narrClear();vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
+/* the bottom bar tags itself "narrow" when its column is too slim for four controls in one row (iPad and Mac side column): Talk gets its own row, the rest sit below as equal tiles */
+try{new ResizeObserver(es=>{for(const e of es)e.target.classList.toggle('narrow',e.contentRect.width<=430)}).observe($('#bot'))}catch(e){}
 $('#hush').onclick=quiet;
 /* Skip: end the statement being spoken and go straight on to the next one in the queue (Quiet drops them all) */
 function vSkip(){try{if(audioEl)audioEl.pause()}catch(e){}if(blobAbort){const f=blobAbort;blobAbort=null;f()}try{speechSynthesis.cancel()}catch(e){}}
