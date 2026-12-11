@@ -1200,6 +1200,17 @@ html:not(.mob) #bot.narrow #talk{grid-column:1/-1;width:100%;max-width:none;marg
 html:not(.mob) #bot.narrow #hush,html:not(.mob) #bot.narrow #skip{width:100%;min-width:0;padding:0;height:46px}
 html:not(.mob) #bot.narrow .tg#speaklbl{width:100%;max-width:none;min-width:0;height:46px;box-sizing:border-box;border:1px solid var(--b);border-radius:6px;background:rgba(9,27,44,.5);justify-content:center}
 
+#orbsel{position:absolute;top:8px;right:8px;z-index:4;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid var(--b);background:rgba(6,20,34,.62);color:var(--cy2);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.5;transition:opacity .2s,box-shadow .2s}
+#orbsel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}#orbsel:hover,#orbsel:focus-visible,#stage:hover #orbsel{opacity:1}#orbsel:hover{box-shadow:0 0 14px rgba(var(--acc),.5)}
+@media(pointer:coarse){#orbsel{width:40px;height:40px;opacity:.75}}#stage.pv #orbsel{display:none}
+#orbpick{position:fixed;inset:0;z-index:250;background:rgba(1,6,14,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px 14px}
+.opw{width:min(880px,100%);max-height:100%;overflow:auto;border:1px solid rgba(var(--acc),.5);border-radius:14px;background:linear-gradient(180deg,rgba(8,26,44,.96),rgba(3,12,22,.98));box-shadow:0 30px 80px -20px rgba(0,0,0,.9),0 0 40px rgba(var(--acc),.18);padding:16px}
+.oph{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}.oph b{font:700 13px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#fff}.oph small{color:var(--mute);font-size:12.5px;flex:1 1 220px}
+.opx{margin-left:auto;width:38px;height:38px;border-radius:50%;border:1px solid var(--b);background:rgba(120,215,255,.08);color:var(--text);font:400 24px/1 var(--sans);cursor:pointer}
+.opg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px}
+.opc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border-radius:12px;border:1px solid var(--b);background:rgba(4,16,28,.7);color:var(--text);cursor:pointer;text-align:center;font:inherit;transition:transform .15s,border-color .2s,box-shadow .2s}
+.opc:hover{transform:translateY(-2px);border-color:rgba(var(--acc),.8);box-shadow:0 12px 30px -14px rgba(var(--acc),.6)}.opc.on{border-color:var(--cy2);box-shadow:0 0 0 1px var(--cy2),0 0 24px -6px rgba(var(--acc),.7)}
+.opc .opt{width:100%;aspect-ratio:1;max-width:170px;border-radius:10px;background:radial-gradient(circle at 50% 45%,rgba(var(--acc),.12),transparent 70%)}.opc b{font:700 12.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#fff;margin-top:4px}.opc small{color:var(--mute);font-size:12px;line-height:1.3}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -1230,6 +1241,7 @@ html:not(.mob) #bot.narrow .tg#speaklbl{width:100%;max-width:none;min-width:0;he
 
   <div class="col" id="center">
     <div class="panel" id="stage">
+      <button id="orbsel" type="button" aria-label="Choose the orb design" title="Orb design"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
       <canvas id="orb"></canvas>
       <div id="cs"><h3>CORE STATUS</h3><div id="csd">DIAGNOSTICS</div><div id="csl"></div></div>
       <div id="title"><h1>JHACVIS</h1><small id="tsub">awaiting instruction</small></div>
@@ -1763,6 +1775,7 @@ let vMuted=false,micStarting=false;
 function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;narrClear();vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
 /* the bottom bar tags itself "narrow" when its column is too slim for four controls in one row (iPad and Mac side column): Talk gets its own row, the rest sit below as equal tiles */
 try{new ResizeObserver(es=>{for(const e of es)e.target.classList.toggle('narrow',e.contentRect.width<=430)}).observe($('#bot'))}catch(e){}
+$('#orbsel').onclick=orbPicker;
 $('#hush').onclick=quiet;
 /* Skip: end the statement being spoken and go straight on to the next one in the queue (Quiet drops them all) */
 function vSkip(){try{if(audioEl)audioEl.pause()}catch(e){}if(blobAbort){const f=blobAbort;blobAbort=null;f()}try{speechSynthesis.cancel()}catch(e){}}
@@ -2123,17 +2136,126 @@ async function loadState(){
   renderCore();renderAlerts();renderMeetings()}
 
 /* ---- orb ---- */
-const cv=$('#orb'),cx=cv.getContext('2d');let W=0,H=0,dpr=1;
+const cv=$('#orb');let cx=cv.getContext('2d');let W=0,H=0,dpr=1;
 function size(){dpr=Math.min(devicePixelRatio||1,2);const r=cv.getBoundingClientRect();W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0)}
-const pal={idle:[55,200,255],busy:[150,235,255],think:[130,195,255],alert:[255,177,61],listen:[56,232,160]};
 const GL='0123456789ABCDEF<>/\\|+-:';let ph=0,speed=1,glow=1,lvl=0;const lbuf=new Uint8Array(2048);
 function micLvl(){if(typeof convo!=='undefined'&&convo&&cAn){try{cAn.getByteTimeDomainData(lbuf);let q=0;for(let i=0;i<cAn.fftSize;i++){const v=(lbuf[i]-128)/128;q+=v*v}return Math.min(1,Math.sqrt(q/cAn.fftSize)*6)}catch(e){}}return 0}
 function ring(x,y,r,a0,a1,w,al,col){cx.beginPath();cx.arc(x,y,r,a0,a1);cx.lineWidth=w;cx.strokeStyle=`rgba(${col},${al})`;cx.stroke()}
-function frame(){
-  const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':m==='thinking'?'think':(m==='idle'?'idle':'busy');
-  const tl=(typeof speakingNow==='function'&&speakingNow())?.32+.22*Math.sin(ph*16):micLvl();lvl+=(tl-lvl)*.22;
-  const tS=m==='idle'?1:m==='waiting'?1.5:3,tG=m==='idle'?1:1.45;speed+=(tS-speed)*.05;glow+=(tG-glow)*.05;ph+=.012*speed;
-  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.max(24,Math.min((H*.5-12)/1.74,W*.5/1.72))*(1+lvl*.06),col=pal[key].join(',');
+/* ================= Jhacvis orb: a family of designs that assemble and disassemble =================
+   Every design is draw(m, x, y, R, k1, k2, e): e is the assembly (0 = scattered parts, 1 = fully built). Idle builds, breaks apart and
+   rebuilds itself; listening holds it together; thinking and working fly it into an exploded view. The effects layer (orbFx) sits on top. */
+const pal={idle:[56,214,255],busy:[120,185,255],think:[165,112,255],alert:[255,177,61],listen:[56,232,160]};
+const pal2={idle:[255,76,206],busy:[255,170,66],think:[255,92,214],alert:[255,72,140],listen:[90,170,255]};   /* the second colour: hot magenta beside the cyan, shifting with the state */
+let C1=pal.idle.slice(),C2=pal2.idle.slice();
+const mixc=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',');
+const rY=(v,a)=>{const c=Math.cos(a),s=Math.sin(a);return[v[0]*c+v[2]*s,v[1],-v[0]*s+v[2]*c]},rX=(v,a)=>{const c=Math.cos(a),s=Math.sin(a);return[v[0],v[1]*c-v[2]*s,v[1]*s+v[2]*c]},rZ=(v,a)=>{const c=Math.cos(a),s=Math.sin(a);return[v[0]*c-v[1]*s,v[0]*s+v[1]*c,v[2]]};
+const rnd=(()=>{let s=20261211;return()=>(s=(s*16807)%2147483647)/2147483647})();
+const lerp=(a,b,t)=>a+(b-a)*t,sstep=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)},TAU=6.283185;
+const scatterVec=(r0,r1)=>{const u=rnd()*2-1,a=rnd()*TAU,s=Math.sqrt(1-u*u),m=r0+rnd()*(r1-r0);return[s*Math.cos(a)*m,u*m,s*Math.sin(a)*m]};
+const CAMP=(x,y,Rs,yaw,tilt)=>{const f=.16;return v=>{const w=rX(rY(v,yaw),tilt),s=1/(1-w[2]/Rs*f);return[x+w[0]*s,y+w[1]*s,w[2]/Rs,s]}};
+const plasma=(x,y,r,k1,k2,mid)=>{const g=cx.createRadialGradient(x,y,0,x,y,r*3);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.14,`rgba(${mixc(C1,[255,255,255],.5)},.8)`);g.addColorStop(.42,`rgba(${k1},${.34*mid})`);g.addColorStop(.72,`rgba(${k2},${.14*mid})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.beginPath();cx.arc(x,y,r*3,0,TAU);cx.fill()};
+const aura=(x,y,R,k1,k2,a)=>{const g=cx.createRadialGradient(x,y,0,x,y,R*2.05);g.addColorStop(0,`rgba(${k1},${(.30+lvl*.3)*glow*a})`);g.addColorStop(.42,`rgba(${mixc(C1,C2,.5)},${.10*glow*a})`);g.addColorStop(.7,`rgba(${k2},${.05*glow*a})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H)};
+const base=(x,y,R,k1,k2,a)=>{const by=y+R*1.5;cx.save();cx.globalAlpha=a;const cone=cx.createLinearGradient(0,by,0,y+R*.5);cone.addColorStop(0,`rgba(${k1},.20)`);cone.addColorStop(1,`rgba(${k1},0)`);cx.fillStyle=cone;cx.beginPath();cx.moveTo(x-R*.95,by);cx.lineTo(x-R*.34,y+R*.5);cx.lineTo(x+R*.34,y+R*.5);cx.lineTo(x+R*.95,by);cx.closePath();cx.fill();
+  for(let q=0;q<4;q++){cx.beginPath();cx.ellipse(x,by,R*(1.05-q*.2),R*(.2-q*.04),0,0,TAU);cx.lineWidth=q?1:1.6;cx.strokeStyle=`rgba(${q%2?k2:k1},${.62-q*.12})`;cx.stroke()}
+  for(let i=0;i<48;i++){const an=i/48*TAU+ph*.6,c=Math.cos(an),sn=Math.sin(an),rr=R*1.05,l=i%6?4:9;cx.beginPath();cx.moveTo(x+c*rr,by+sn*rr*.19);cx.lineTo(x+c*(rr+l),by+sn*(rr+l)*.19);cx.lineWidth=1;cx.strokeStyle=`rgba(${k1},${sn>0?.55:.22})`;cx.stroke()}cx.restore()};
+const hudRing=(x,y,R,k1,k2)=>{cx.save();cx.translate(x,y);cx.rotate(-ph*.12);cx.beginPath();for(let i=0;i<120;i++){const a=i/120*TAU,l=i%10?3:8,r0=R*1.6;cx.moveTo(Math.cos(a)*r0,Math.sin(a)*r0);cx.lineTo(Math.cos(a)*(r0+l),Math.sin(a)*(r0+l))}cx.lineWidth=1;cx.strokeStyle=`rgba(${k1},.28)`;cx.stroke();
+  for(let i=0;i<6;i++){const a=i/6*TAU+ph*.3;cx.beginPath();cx.arc(0,0,R*1.52,a,a+.62);cx.lineWidth=2.2;cx.strokeStyle=`rgba(${i%2?k2:k1},${.35+.25*Math.sin(ph*2+i)})`;cx.stroke()}cx.restore()};
+const sideStroke=(pts,back,col,al,lw)=>{cx.beginPath();let pen=-2;for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i],bk=(a[2]+b[2])/2<0;if(bk!==back){pen=-2;continue}if(pen!==i-1)cx.moveTo(a[0],a[1]);cx.lineTo(b[0],b[1]);pen=i}cx.lineWidth=lw;cx.strokeStyle=`rgba(${col},${al})`;cx.stroke()};
+const ORB={};
+
+/* ---- 1. Gyro Sphere: 520 particles form a globe inside a gyroscope of three rings ---- */
+const SPH=Array.from({length:520},(_,i)=>{const yy=1-2*(i+.5)/520,r=Math.sqrt(1-yy*yy),th=i*2.39996;return[Math.cos(th)*r,yy,Math.sin(th)*r]});
+const GY_SC=SPH.map(()=>scatterVec(1.8,3.3));
+const GYRO=[{rr:1.30,tx:.35,sp:1.0,ps:.30},{rr:1.46,tx:1.15,sp:-.7,ps:-.22},{rr:1.20,tx:.8,sp:1.5,ps:.18}];
+ORB.gyro={name:'Gyro Sphere',tag:'A globe of particles inside a gyroscope',draw(m,x,y,R,k1,k2,e){
+  const Rs=R*.86,yaw=ph*.5,tilt=.42+.07*Math.sin(ph*.4),P=CAMP(x,y,Rs,yaw,tilt),mc=mixc;
+  aura(x,y,R,k1,k2,.35+.65*e);base(x,y,R,k1,k2,e);hudRing(x,y,R,k1,k2);
+  const wf=[];for(let i=-4;i<=4;i++){const lat=i/5,rr=Math.sqrt(1-lat*lat),pts=[];for(let j=0;j<=48;j++){const a=j/48*TAU;pts.push(P([Math.cos(a)*rr*Rs,lat*Rs,Math.sin(a)*rr*Rs]))}wf.push([pts,mc(C1,C2,(lat+1)/2)])}
+  for(let i=0;i<8;i++){const pts=[],ml=i/8*Math.PI;for(let j=0;j<=48;j++){const a=j/48*TAU;pts.push(P(rY([Math.cos(a)*Rs,Math.sin(a)*Rs,0],ml)))}wf.push([pts,mc(C1,C2,i/8)])}
+  const we=e*e;for(const [pts,c] of wf)sideStroke(pts,true,c,.14*we,1);
+  const dots=SPH.map((v,i)=>{const sc=rY(GY_SC[i],(1-e)*2.6);return P([lerp(sc[0],v[0],e)*Rs,lerp(sc[1],v[1],e)*Rs,lerp(sc[2],v[2],e)*Rs]).concat([(v[1]+1)/2])});
+  for(const d of dots){if(d[2]>=0)continue;cx.fillStyle=`rgba(${mc(C1,C2,d[4])},${.14+.2*(d[2]+1)})`;cx.fillRect(d[0]-.6,d[1]-.6,1.2,1.2)}
+  const rp=GYRO.map((g,gi)=>{const tx=g.tx+.12*Math.sin(ph*.7+gi)+(1-e)*1.5,ay=ph*g.ps*3+gi*2,rr=R*g.rr*(.4+.6*e),pts=[];for(let j=0;j<=96;j++){const a=j/96*TAU;pts.push(P(rY(rX([Math.cos(a)*rr,0,Math.sin(a)*rr],tx),ay)))}return{pts,tx,ay,g,rr}});
+  rp.forEach((r,gi)=>sideStroke(r.pts,true,mc(C1,C2,gi/2),.2*e,1.4));
+  const gl=cx.createRadialGradient(x-Rs*.34,y-Rs*.42,Rs*.05,x,y,Rs);gl.addColorStop(0,`rgba(255,255,255,${.13*e})`);gl.addColorStop(.35,`rgba(${k1},${.07*e})`);gl.addColorStop(.8,`rgba(2,10,24,${.28*e})`);gl.addColorStop(1,`rgba(${k2},${.22*e})`);cx.fillStyle=gl;cx.beginPath();cx.arc(x,y,Rs,0,TAU);cx.fill();
+  const rim=cx.createRadialGradient(x,y,Rs*.86,x,y,Rs*1.06);rim.addColorStop(0,'rgba(0,0,0,0)');rim.addColorStop(.62,`rgba(${k1},${.38*e})`);rim.addColorStop(.8,`rgba(${k2},${.22*e})`);rim.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=rim;cx.beginPath();cx.arc(x,y,Rs*1.06,0,TAU);cx.fill();
+  plasma(x,y,R*.30*(.3+.7*e)*(1+.1*Math.sin(ph*3)+lvl*.6),k1,k2,1);
+  for(const [pts,c] of wf)sideStroke(pts,false,c,.5*we,1.1);
+  for(const d of dots){if(d[2]<0)continue;const z=d[2],sz=.8+1.7*z*d[3];cx.fillStyle=`rgba(${mc(C1,C2,d[4])},${.3+.65*z})`;cx.fillRect(d[0]-sz/2,d[1]-sz/2,sz,sz)}
+  {const sy=Math.sin(ph*1.2)*Rs*.88,rr=Math.sqrt(Math.max(0,Rs*Rs-sy*sy));cx.save();cx.globalAlpha=e;cx.beginPath();cx.ellipse(x,y+sy*Math.cos(tilt),rr,rr*Math.sin(tilt),0,0,TAU);cx.lineWidth=1.8;cx.strokeStyle=`rgba(${k2},.85)`;cx.shadowColor=`rgb(${k2})`;cx.shadowBlur=14;cx.stroke();cx.shadowBlur=0;cx.fillStyle=`rgba(${k2},.07)`;cx.fill();cx.restore()}
+  rp.forEach((r,gi)=>{const c=mc(C1,C2,gi/2);sideStroke(r.pts,false,c,.9*e+.1,2);
+    for(let j=0;j<24;j++){const a=j/24*TAU,a0=P(rY(rX([Math.cos(a)*r.rr*.965,0,Math.sin(a)*r.rr*.965],r.tx),r.ay)),a1=P(rY(rX([Math.cos(a)*r.rr*1.03,0,Math.sin(a)*r.rr*1.03],r.tx),r.ay));if(a0[2]<0)continue;cx.beginPath();cx.moveTo(a0[0],a0[1]);cx.lineTo(a1[0],a1[1]);cx.lineWidth=1;cx.strokeStyle=`rgba(${c},${.7*e})`;cx.stroke()}
+    for(let t=0;t<16;t++){const a=ph*r.g.sp*1.6+gi*2.1-t*.05*Math.sign(r.g.sp),pp=P(rY(rX([Math.cos(a)*r.rr,0,Math.sin(a)*r.rr],r.tx),r.ay));if(pp[2]<-.15)continue;
+      cx.beginPath();cx.arc(pp[0],pp[1],Math.max(.5,(3.4-t*.2)*pp[3]),0,TAU);cx.fillStyle=t?`rgba(${c},${(1-t/16)*.6})`:'#fff';if(!t){cx.shadowColor=`rgb(${c})`;cx.shadowBlur=14}cx.fill();cx.shadowBlur=0}});
+  const fl=cx.createLinearGradient(x-R*1.5,0,x+R*1.5,0);fl.addColorStop(0,'rgba(0,0,0,0)');fl.addColorStop(.5,`rgba(${k2},${(.5+lvl*.3)*e})`);fl.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=fl;cx.fillRect(x-R*1.5,y-1,R*3,2);
+  if(e>.9&&Math.sin(ph*7.3)*Math.sin(ph*3.1)>.965){cx.lineWidth=1.4;cx.strokeStyle=`rgba(${k1},.7)`;cx.beginPath();cx.arc(x-2.5,y,Rs,0,TAU);cx.stroke();cx.strokeStyle=`rgba(${k2},.7)`;cx.beginPath();cx.arc(x+2.5,y,Rs,0,TAU);cx.stroke()}}};
+
+/* ---- 2. Hex Armor: 80 plates fly in, tumble and snap onto a plasma core, with a flash as each locks ---- */
+const ICOT=(()=>{const t=(1+Math.sqrt(5))/2,V=[[-1,t,0],[1,t,0],[-1,-t,0],[1,-t,0],[0,-1,t],[0,1,t],[0,-1,-t],[0,1,-t],[t,0,-1],[t,0,1],[-t,0,-1],[-t,0,1]].map(v=>{const l=Math.hypot(v[0],v[1],v[2]);return v.map(c=>c/l)}),
+  F=[[0,11,5],[0,5,1],[0,1,7],[0,7,10],[0,10,11],[1,5,9],[5,11,4],[11,10,2],[10,7,6],[7,1,8],[3,9,4],[3,4,2],[3,2,6],[3,6,8],[3,8,9],[4,9,5],[2,4,11],[6,2,10],[8,6,7],[9,8,1]],
+  mid=(a,b)=>{const m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2],l=Math.hypot(m[0],m[1],m[2]);return m.map(c=>c/l)},T=[];
+  for(const [a,b,c] of F){const A=V[a],B=V[b],C=V[c],ab=mid(A,B),bc=mid(B,C),ca=mid(C,A);T.push([A,ab,ca],[B,bc,ab],[C,ca,bc],[ab,bc,ca])}return T})();
+const HEXP=ICOT.map(tri=>{const c=[0,1,2].map(k=>(tri[0][k]+tri[1][k]+tri[2][k])/3),l=Math.hypot(c[0],c[1],c[2]);return{tri,c,n:c.map(v=>v/l),sc:scatterVec(1.9,3.6),sp:3+rnd()*6,dl:rnd()*.45}});
+ORB.hex={name:'Hex Armor',tag:'Armor plates tumble in and snap onto the core',draw(m,x,y,R,k1,k2,e){
+  const Rs=R*.92,yaw=ph*.45,tilt=.38,P=CAMP(x,y,Rs,yaw,tilt);
+  aura(x,y,R,k1,k2,.5+.5*e);base(x,y,R,k1,k2,e);
+  plasma(x,y,R*.34*(1+.1*Math.sin(ph*3)+lvl*.6),k1,k2,1);
+  const out=[];
+  for(const p of HEXP){const le=sstep((e-p.dl)/.55),inv=1-le,pts=p.tri.map(v=>{let d=[(v[0]-p.n[0])*.9,(v[1]-p.n[1])*.9,(v[2]-p.n[2])*.9];d=rX(rY(d,inv*p.sp),inv*p.sp*.7);
+      return P([(p.n[0]+d[0]+p.sc[0]*Math.pow(inv,1.5)*(1+.0))*Rs,(p.n[1]+d[1]+p.sc[1]*Math.pow(inv,1.5))*Rs,(p.n[2]+d[2]+p.sc[2]*Math.pow(inv,1.5))*Rs])});
+    const nn=rX(rY(p.n,yaw),tilt),lum=Math.max(0,nn[0]*-.35+nn[1]*-.55+nn[2]*.75),z=(pts[0][2]+pts[1][2]+pts[2][2])/3;out.push({pts,lum,z,le,ny:p.n[1],front:nn[2]>-.1})}
+  out.sort((a,b)=>a.z-b.z);
+  for(const q of out){const a=(q.front?1:.42)*(.35+.65*q.le);cx.beginPath();cx.moveTo(q.pts[0][0],q.pts[0][1]);cx.lineTo(q.pts[1][0],q.pts[1][1]);cx.lineTo(q.pts[2][0],q.pts[2][1]);cx.closePath();
+    cx.fillStyle=`rgba(${mixc(C1,C2,(q.ny+1)/2)},${(.1+.5*q.lum)*a})`;cx.fill();const fl=q.le>.9&&q.le<1?(1-(q.le-.9)/.1):0;
+    cx.lineWidth=1;cx.strokeStyle=fl>0?`rgba(255,255,255,${.9*fl})`:`rgba(${k1},${(.3+.5*q.lum)*a})`;if(fl>0){cx.shadowColor='#fff';cx.shadowBlur=10}cx.stroke();cx.shadowBlur=0}
+  cx.save();cx.globalAlpha=e;cx.translate(x,y);cx.scale(1,Math.sin(tilt)+.2);cx.rotate(ph*.5);for(let i=0;i<72;i++){const a=i/72*TAU,l=i%6?3:8;cx.beginPath();cx.moveTo(Math.cos(a)*Rs*1.3,Math.sin(a)*Rs*1.3);cx.lineTo(Math.cos(a)*(Rs*1.3+l),Math.sin(a)*(Rs*1.3+l));cx.strokeStyle=`rgba(${i%12?k1:k2},.6)`;cx.lineWidth=1;cx.stroke()}cx.restore()}};
+
+/* ---- 3. Arc Reactor: 83 curved segments fly out of the depth and lock into rotating rings around a bright heart ---- */
+const REACT=[[.30,3,7],[.48,6,6],[.68,10,5],[.90,14,5],[1.12,20,4],[1.36,30,3.4]].map(([r,n,w])=>({r,n,w,seg:Array.from({length:n},(_,i)=>({a0:i/n*TAU,len:TAU/n*.72,sc:scatterVec(1.2,2.6),sa:(rnd()-.5)*5,dl:rnd()*.42}))}));
+ORB.reactor={name:'Arc Reactor',tag:'Segments lock into counter-rotating rings',draw(m,x,y,R,k1,k2,e){
+  const yaw=Math.sin(ph*.35)*.5,tilt=.5+.12*Math.sin(ph*.5),P=CAMP(x,y,R*1.4,yaw,tilt);
+  aura(x,y,R,k1,k2,.4+.6*e);base(x,y,R,k1,k2,e);plasma(x,y,R*.2*(.4+.6*e)*(1+.12*Math.sin(ph*3)+lvl*.7),k1,k2,1);
+  REACT.forEach((q,ri)=>{const dir=ri%2?-1:1,spin=ph*dir*(.45+ri*.13),col=mixc(C1,C2,ri/5);
+    for(const s of q.seg){const le=sstep((e-s.dl)/.58),inv=1-le;cx.beginPath();for(let j=0;j<=8;j++){const a=s.a0+spin*le+s.len*j/8+(inv*s.sa),rr=q.r*R*(1+inv*.6);let v=[Math.cos(a)*rr,Math.sin(a)*rr,0];v=[v[0]+s.sc[0]*R*inv*inv,v[1]+s.sc[1]*R*inv*inv,v[2]+s.sc[2]*R*inv*inv*1.2];const p=P(v);if(j)cx.lineTo(p[0],p[1]);else cx.moveTo(p[0],p[1])}
+      cx.lineCap='round';cx.lineWidth=q.w*(.55+.45*le);cx.strokeStyle=`rgba(${col},${.2+.75*le})`;if(le>.92){cx.shadowColor=`rgb(${col})`;cx.shadowBlur=9}cx.stroke();cx.shadowBlur=0}
+  });
+  cx.save();cx.globalAlpha=e;for(let i=0;i<12;i++){const a=i/12*TAU+ph*.2,p0=P([Math.cos(a)*R*.36,Math.sin(a)*R*.36,0]),p1=P([Math.cos(a)*R*.62,Math.sin(a)*R*.62,0]);cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.lineWidth=1;cx.strokeStyle=`rgba(${k1},.5)`;cx.stroke()}
+  for(let i=0;i<3;i++){const a=ph*1.6+i*TAU/3;cx.beginPath();for(let j=0;j<3;j++){const b=a+j*TAU/3,p=P([Math.cos(b)*R*.17,Math.sin(b)*R*.17,R*.04]);j?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1])}cx.closePath();cx.fillStyle=`rgba(${k2},.22)`;cx.fill()}cx.restore();
+  hudRing(x,y,R,k1,k2)}};
+
+/* ---- 4. Morph Cloud: 700 particles dissolve and re-form as a sphere, torus, double helix, cube and spiral galaxy ---- */
+const MN=700,MS=(()=>{const S=[[],[],[],[],[]];for(let i=0;i<MN;i++){const yy=1-2*(i+.5)/MN,r=Math.sqrt(1-yy*yy),th=i*2.39996;S[0].push([Math.cos(th)*r,yy,Math.sin(th)*r]);
+  const u=i/MN*TAU*23,v=i*2.39996;S[1].push([(1+.38*Math.cos(v))*Math.cos(u)*.72,.38*Math.sin(v)*.72*1.4,(1+.38*Math.cos(v))*Math.sin(u)*.72]);
+  const t=i/MN,st=i%2,ha=t*TAU*4+st*Math.PI;S[2].push([Math.cos(ha)*.5,(t*2-1)*.95,Math.sin(ha)*.5]);
+  const f=i%6,A=((i*.618)%1)*2-1,B=((i*.381+.3)%1)*2-1,q=.72;S[3].push(f<2?[(f?1:-1)*q,A*q,B*q]:f<4?[A*q,(f%2?1:-1)*q,B*q]:[A*q,B*q,(f%2?1:-1)*q]);
+  const gr=Math.pow(i/MN,.6)*1.05,ga=gr*9+(i%3)*2.094;S[4].push([Math.cos(ga)*gr,(rnd()-.5)*.1,Math.sin(ga)*gr])}return S})();
+const MSC=MS[0].map(()=>scatterVec(1.8,3.4)),MORPH={cur:0,nxt:0,mp:1,last:performance.now()};
+ORB.morph={name:'Morph Cloud',tag:'A swarm that becomes a sphere, torus, helix, cube and galaxy',draw(m,x,y,R,k1,k2,e){
+  const now=performance.now(),dt=Math.min(.1,(now-MORPH.last)/1000);MORPH.last=now;
+  const want=m==='listening'?0:m==='thinking'?4:m==='executing'?1:m==='waiting'?3:(ASM.n%5);
+  if(MORPH.mp>=1&&want!==MORPH.cur){MORPH.nxt=want;MORPH.mp=0}if(MORPH.mp<1){MORPH.mp+=dt/1.5;if(MORPH.mp>=1){MORPH.mp=1;MORPH.cur=MORPH.nxt}}
+  const Rs=R*.95,P=CAMP(x,y,Rs,ph*.5,.45),mp=sstep(MORPH.mp),A=MS[MORPH.cur],B=MS[MORPH.nxt];
+  aura(x,y,R,k1,k2,.4+.6*e);base(x,y,R,k1,k2,e);plasma(x,y,R*.16*(.4+.6*e)*(1+lvl*.6),k1,k2,.8);
+  for(let i=0;i<MN;i++){const a=A[i],b=B[i];let v=[lerp(a[0],b[0],mp),lerp(a[1],b[1],mp),lerp(a[2],b[2],mp)];const sw=Math.sin(Math.PI*MORPH.mp)*2.4*((i%7)/7);if(sw)v=rY(v,sw);
+    const inv=Math.pow(1-e,1.3),sc=MSC[i];const p=P([(v[0]+sc[0]*inv)*Rs,(v[1]+sc[1]*inv)*Rs,(v[2]+sc[2]*inv)*Rs]),z=p[2],sz=.7+1.6*Math.max(0,z+.4)*p[3];
+    cx.fillStyle=`rgba(${mixc(C1,C2,(v[1]+1)/2)},${.25+.6*Math.max(0,(z+1)/2)})`;cx.fillRect(p[0]-sz/2,p[1]-sz/2,sz,sz)}
+  hudRing(x,y,R,k1,k2)}};
+
+/* ---- 5. Tesseract: a rotating four-dimensional hypercube inside another, joined at every corner ---- */
+const TV=Array.from({length:16},(_,i)=>[i&1?1:-1,i&2?1:-1,i&4?1:-1,i&8?1:-1]),TE=[];for(let i=0;i<16;i++)for(let b=0;b<4;b++){const j=i^(1<<b);if(j>i)TE.push([i,j])}
+const TSC=TV.map(()=>scatterVec(1.4,3)),TSC2=TV.map(()=>scatterVec(1.2,2.6));
+const r4=(v,a,b,c)=>{let[x,y,z,w]=v,ca=Math.cos(a),sa=Math.sin(a);[x,w]=[x*ca-w*sa,x*sa+w*ca];ca=Math.cos(b);sa=Math.sin(b);[z,w]=[z*ca-w*sa,z*sa+w*ca];ca=Math.cos(c);sa=Math.sin(c);[x,y]=[x*ca-y*sa,x*sa+y*ca];return[x,y,z,w]};
+ORB.tesseract={name:'Tesseract',tag:'A hypercube turning through the fourth dimension',draw(m,x,y,R,k1,k2,e){
+  const Rs=R*.78,P=CAMP(x,y,Rs,ph*.35,.45);aura(x,y,R,k1,k2,.4+.6*e);base(x,y,R,k1,k2,e);plasma(x,y,R*.14*(.4+.6*e)*(1+lvl*.6),k1,k2,.7);
+  const shell=(scale,dir,sc,al,off)=>{const pts=TV.map((v,i)=>{const q=r4(v,ph*.6*dir+off,ph*.4*dir,ph*.25),s4=1/(3.4-q[3])*1.55,h=[q[0]*s4*scale*Rs,q[1]*s4*scale*Rs,q[2]*s4*scale*Rs],inv=Math.pow(1-e,1.2);return{p:P([h[0]+sc[i][0]*Rs*inv,h[1]+sc[i][1]*Rs*inv,h[2]+sc[i][2]*Rs*inv]),w:(q[3]+1)/2}});
+    cx.lineCap='round';for(const [a,b] of TE){const A=pts[a],B=pts[b],t=(A.w+B.w)/2,z=(A.p[2]+B.p[2])/2;cx.beginPath();cx.moveTo(A.p[0],A.p[1]);cx.lineTo(B.p[0],B.p[1]);cx.lineWidth=1.2+1.2*Math.max(0,z);cx.strokeStyle=`rgba(${mixc(C1,C2,t)},${al*(.2+.65*Math.max(0,(z+1)/2))*(.25+.75*e)})`;cx.stroke()}
+    for(const q of pts){cx.beginPath();cx.arc(q.p[0],q.p[1],1.4+2*Math.max(0,q.p[2]+.5),0,TAU);cx.fillStyle=`rgba(${mixc(C1,C2,q.w)},${al})`;cx.shadowColor=`rgb(${k1})`;cx.shadowBlur=8;cx.fill();cx.shadowBlur=0}return pts};
+  const o=shell(1,1,TSC,1,0),n=shell(.5,-1,TSC2,.85,1.2);
+  for(let i=0;i<16;i++){cx.beginPath();cx.moveTo(o[i].p[0],o[i].p[1]);cx.lineTo(n[i].p[0],n[i].p[1]);cx.lineWidth=1;cx.strokeStyle=`rgba(${k2},${.22*e})`;cx.stroke()}
+  hudRing(x,y,R,k1,k2)}};
+
+/* ---- 6. Classic HUD: the original flat design (it scales and fades in as it assembles) ---- */
+ORB.classic={name:'Classic HUD',tag:'The original flat HUD with rings and radar',draw(m,x,y,R,k1,k2,e){const col=k1;cx.save();cx.globalAlpha=.2+.8*e;const sc=.55+.45*e;cx.translate(x,y);cx.scale(sc,sc);cx.translate(-x,-y);
   const g=cx.createRadialGradient(x,y,0,x,y,R*2);g.addColorStop(0,`rgba(${col},${(.30+lvl*.35)*glow})`);g.addColorStop(.5,`rgba(${col},${.09*glow})`);g.addColorStop(1,'rgba(0,0,0,0)');cx.fillStyle=g;cx.fillRect(0,0,W,H);
   cx.lineCap='round';
   for(let k=0;k<2;k++){cx.save();cx.translate(x,y);cx.rotate(-.5+k*1.1+ph*.15*(k?-1:1));cx.beginPath();cx.ellipse(0,0,R*1.55,R*.5,0,0,Math.PI*2);cx.strokeStyle=k?'rgba(255,177,61,.55)':`rgba(${col},.6)`;cx.lineWidth=1.6;cx.shadowColor=k?'#ffb13d':`rgb(${col})`;cx.shadowBlur=10;cx.stroke();cx.restore()}
@@ -2155,8 +2277,159 @@ function frame(){
     for(let t=0;t<16;t++){const a=ph*sp*1.3+k*2.1-t*.035*dir;cx.beginPath();cx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.94,Math.max(.5,2.6-t*.15),0,7);cx.fillStyle=`rgba(${k===1?'255,177,61':col},${(1-t/16)*.8})`;cx.fill()}
     const a=ph*sp*1.3+k*2.1;cx.shadowColor=k===1?'#ffb13d':`rgb(${col})`;cx.shadowBlur=14;cx.beginPath();cx.arc(x+Math.cos(a)*rr,y+Math.sin(a)*rr*.94,3.4,0,7);cx.fillStyle='#fff';cx.fill();cx.shadowBlur=0}
   for(let i=0;i<12;i++){const a=i/12*Math.PI*2+ph*.2;ring(x,y,R*1.66,a,a+.38,2.2,.38+.25*Math.sin(ph*2+i),col)}
-  requestAnimationFrame(frame)}
+cx.restore()}};
 
+/* ================= Iron Man arc reactors: each era is its own design, built from parts that fly in and lock together ================= */
+const COP='196,120,62',COPH='255,198,122',STEEL='122,142,162',CHR='214,230,246';
+const rface=(x,y,R)=>CAMP(x,y,R*1.5,Math.sin(ph*.4)*.42,.2+.1*Math.sin(ph*.3));
+const mkXf=(sc,sa,inv,R)=>v=>{if(inv<=0)return v;const w=rZ(v,inv*sa);return[w[0]+sc[0]*R*inv*inv,w[1]+sc[1]*R*inv*inv,w[2]+sc[2]*R*inv*inv*1.3]};
+const sector=(P,a0,a1,r0,r1,z,fill,stroke,lw,xf)=>{const pts=[],n=Math.max(2,Math.ceil((a1-a0)/.12));
+  for(let j=0;j<=n;j++){const a=a0+(a1-a0)*j/n;pts.push([Math.cos(a)*r1,Math.sin(a)*r1,z])}for(let j=n;j>=0;j--){const a=a0+(a1-a0)*j/n;pts.push([Math.cos(a)*r0,Math.sin(a)*r0,z])}
+  cx.beginPath();pts.forEach((v,i)=>{const p=P(xf?xf(v):v);i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1])});cx.closePath();if(fill){cx.fillStyle=fill;cx.fill()}if(stroke){cx.lineWidth=lw||1;cx.strokeStyle=stroke;cx.stroke()}};
+const poly3=(P,pts,close)=>{cx.beginPath();pts.forEach((v,i)=>{const p=P(v);i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1])});if(close)cx.closePath()};
+const discBack=(P,r,z,al)=>{cx.beginPath();for(let j=0;j<=48;j++){const a=j/48*TAU,p=P([Math.cos(a)*r,Math.sin(a)*r,z]);j?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1])}cx.closePath();cx.fillStyle=`rgba(6,16,28,${al})`;cx.fill()};
+const glowRing=(P,r,z,w,col,al,blur)=>{cx.save();poly3(P,Array.from({length:49},(_,j)=>{const a=j/48*TAU;return[Math.cos(a)*r,Math.sin(a)*r,z]}),true);cx.lineWidth=w;cx.strokeStyle=`rgba(${col},${al})`;cx.shadowColor=`rgb(${col})`;cx.shadowBlur=blur||10;cx.stroke();cx.restore()};
+const mkParts=(n,w,fn)=>Array.from({length:n},(_,i)=>Object.assign({a0:i/n*TAU,len:TAU/n*w,sc:scatterVec(1.2,2.8),sa:(rnd()-.5)*4.5,dl:rnd()*.45},fn?fn(i):{}));
+const flick=()=>1+.08*Math.sin(ph*23)*Math.sin(ph*7)+lvl*.7;
+
+/* ---- Mark II: the iconic ring of ten copper coils in a chrome housing around a palladium core ---- */
+const M2H=mkParts(10,.82),M2C=mkParts(10,.74);
+ORB.mk2={name:'Mark II · Palladium',tag:'Ten copper coils around a palladium core',draw(m,x,y,R,k1,k2,e){
+  const P=rface(x,y,R);aura(x,y,R,k1,k2,.5+.5*e);discBack(P,R*1.48*(.5+.5*e),-R*.2,.9*e);glowRing(P,R*.83,-R*.05,R*.42,k1,.22*e,18);
+  for(const p of M2H){const le=sstep((e-p.dl)/.5),inv=1-le,xf=mkXf(p.sc,p.sa,inv,R),a=.25+.75*le;sector(P,p.a0,p.a0+p.len,R*1.2,R*1.47,0,`rgba(${STEEL},${.9*a})`,`rgba(${CHR},${.8*a})`,1.2,xf);sector(P,p.a0+p.len*.1,p.a0+p.len*.9,R*1.3,R*1.37,R*.02,`rgba(255,255,255,${.1*a})`,null,0,xf)}
+  for(const p of M2C){const le=sstep((e-p.dl)/.5),inv=1-le,xf=mkXf(p.sc,p.sa,inv,R),a=.25+.75*le,fl=.8+.2*Math.sin(ph*5+p.a0*3);
+    sector(P,p.a0,p.a0+p.len,R*.62,R*1.04,-R*.07,`rgba(70,40,20,${.9*a})`,null,0,xf);sector(P,p.a0,p.a0+p.len,R*.62,R*1.04,R*.05,`rgba(${COP},${.92*a*fl})`,`rgba(${COPH},${.85*a})`,1.2,xf);
+    for(let w=1;w<6;w++){const aa=p.a0+p.len*w/6;poly3(P,[[Math.cos(aa)*R*.65,Math.sin(aa)*R*.65,R*.06],[Math.cos(aa)*R*1.0,Math.sin(aa)*R*1.0,R*.06]].map(xf),false);cx.lineWidth=1;cx.strokeStyle=`rgba(${COPH},${.35*a})`;cx.stroke()}}
+  glowRing(P,R*.5,R*.04,5,k1,.9*e,14);for(let i=0;i<3;i++){const a=i*TAU/3+ph*.3;sector(P,a-.12,a+.12,R*.44,R*.58,R*.06,`rgba(${CHR},${.7*e})`,null,0)}
+  plasma(x,y,R*.28*(.3+.7*e)*flick(),k1,k2,1);cx.save();cx.globalAlpha=e;poly3(P,Array.from({length:7},(_,j)=>{const a=j/6*TAU+ph*.4;return[Math.cos(a)*R*.2,Math.sin(a)*R*.2,R*.1]}),true);cx.lineWidth=1.4;cx.strokeStyle='rgba(255,255,255,.85)';cx.stroke();cx.restore();hudRing(x,y,R,k1,k2)}};
+
+/* ---- Mark I: the hand-built cave original, with riveted plates, wound copper and arcing wires ---- */
+const M1P=mkParts(9,.84,()=>({r:rnd()})),M1C=Array.from({length:88},(_,i)=>({a:i/88*TAU,sc:scatterVec(1.2,2.8),sa:(rnd()-.5)*5,dl:rnd()*.5})),M1W=Array.from({length:4},(_,i)=>({a:(i+.5)/4*TAU+.3,sag:.25+rnd()*.35,sc:scatterVec(1.4,2.6),dl:.5+rnd()*.4}));
+ORB.mk1={name:'Mark I · Cave',tag:'The hand-built original: bolts, windings, arcing wires',draw(m,x,y,R,k1,k2,e){
+  const P=rface(x,y,R);aura(x,y,R,k1,k2,.45+.55*e);discBack(P,R*1.4*(.5+.5*e),-R*.2,.92*e);
+  for(const p of M1P){const le=sstep((e-p.dl)/.5),inv=1-le,xf=mkXf(p.sc,p.sa,inv,R),a=.25+.75*le,r1=R*(1.33+.06*p.r);sector(P,p.a0,p.a0+p.len,R*1.02,r1,0,`rgba(${STEEL},${.82*a})`,`rgba(${CHR},${.55*a})`,1.1,xf);
+    for(let k=0;k<3;k++){const aa=p.a0+p.len*(k+.5)/3,v=xf([Math.cos(aa)*R*1.18,Math.sin(aa)*R*1.18,R*.03]),q=P(v);cx.beginPath();cx.arc(q[0],q[1],Math.max(1,R*.022*q[3]),0,TAU);cx.fillStyle=`rgba(${CHR},${.75*a})`;cx.fill()}}
+  glowRing(P,R*.8,-R*.04,R*.3,k1,.2*e,16);
+  for(const c of M1C){const le=sstep((e-c.dl)/.5),inv=1-le,xf=mkXf(c.sc,c.sa,inv,R),a=.2+.8*le,fl=.75+.25*Math.sin(ph*31+c.a*5),v0=xf([Math.cos(c.a)*R*.64,Math.sin(c.a)*R*.64,R*.03]),v1=xf([Math.cos(c.a+.11)*R*.98,Math.sin(c.a+.11)*R*.98,R*.03]),p0=P(v0),p1=P(v1);
+    cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.lineCap='round';cx.lineWidth=Math.max(1.5,R*.05);cx.strokeStyle=`rgba(${COP},${.95*a*fl})`;cx.stroke();cx.lineWidth=Math.max(.8,R*.016);cx.strokeStyle=`rgba(${COPH},${.8*a})`;cx.stroke()}
+  for(const w of M1W){const le=sstep((e-w.dl)/.4);if(le<=0)continue;const a0=Math.cos(w.a),a1=Math.sin(w.a),A=P([a0*R*1.3,a1*R*1.3,R*.02]),B=P([a0*R*1.75,a1*R*1.75+R*w.sag,R*.1]),Cc=P([a0*R*1.5,a1*R*1.5+R*w.sag*2.2+Math.sin(ph*2+w.a)*R*.05,R*.05]);
+    cx.beginPath();cx.moveTo(A[0],A[1]);cx.quadraticCurveTo(Cc[0],Cc[1],B[0],B[1]);cx.lineWidth=Math.max(1.4,R*.03);cx.strokeStyle=`rgba(${COP},${.9*le})`;cx.stroke()}
+  cx.save();cx.globalAlpha=e;cx.lineWidth=1.3;cx.shadowColor=`rgb(${k1})`;cx.shadowBlur=10;for(let i=0;i<4;i++){const a=Math.random()*TAU;cx.beginPath();for(let k=0;k<=7;k++){const rr=R*(.26+.38*k/7),j=k&&k<7?(Math.random()-.5)*R*.09:0,pp=P([Math.cos(a)*rr-Math.sin(a)*j,Math.sin(a)*rr+Math.cos(a)*j,R*.08]);k?cx.lineTo(pp[0],pp[1]):cx.moveTo(pp[0],pp[1])}cx.strokeStyle=`rgba(225,245,255,${.35+Math.random()*.45})`;cx.stroke()}cx.restore();
+  plasma(x,y,R*.27*(.3+.7*e)*flick(),k1,k2,1)}};
+
+/* ---- Mark VI: a triangle of new element, with a real 3D prism turning inside it ---- */
+const M6S=mkParts(10,.7);
+ORB.mk6={name:'Mark VI · New Element',tag:'A turning prism of new element inside the triangle',draw(m,x,y,R,k1,k2,e){
+  const P=rface(x,y,R);aura(x,y,R,k1,k2,.5+.5*e);discBack(P,R*1.48*(.5+.5*e),-R*.2,.9*e);
+  for(const p of M6S){const le=sstep((e-p.dl)/.5),inv=1-le,xf=mkXf(p.sc,p.sa,inv,R),a=.25+.75*le;sector(P,p.a0,p.a0+p.len,R*1.22,R*1.47,0,`rgba(${STEEL},${.9*a})`,`rgba(${CHR},${.8*a})`,1.2,xf);sector(P,p.a0+.04,p.a0+p.len*.8,R*1.02,R*1.16,R*.03,`rgba(${COP},${.9*a})`,`rgba(${COPH},${.7*a})`,1,xf)}
+  const tri=(r,rot,z)=>[0,1,2,3].map(k=>{const a=-Math.PI/2+k*TAU/3+rot;return[Math.cos(a)*r,Math.sin(a)*r,z]});
+  const te=sstep((e-.15)/.7),ti=1-te,rot=ph*.18+ti*3;cx.save();cx.globalAlpha=Math.max(0,te);
+  poly3(P,tri(R*(.62+.3*ti),rot,-R*.05),true);cx.fillStyle=`rgba(${k1},.12)`;cx.fill();
+  for(let w=0;w<3;w++){poly3(P,tri(R*(.92-w*.07+.3*ti),rot,R*.03*w),true);cx.lineWidth=w?2:9-w*2;cx.strokeStyle=w?`rgba(255,255,255,.9)`:`rgba(${k1},.9)`;cx.shadowColor=`rgb(${k1})`;cx.shadowBlur=w?4:16;cx.stroke()}cx.shadowBlur=0;cx.restore();
+  const hh=R*.26,rr=R*.36*(.3+.7*e),sp=ph*1.2,top=[],bot=[];for(let k=0;k<3;k++){const a=sp+k*TAU/3,c=Math.cos(a)*rr,s=Math.sin(a)*rr;top.push(P(rX(rY([c,-hh,s],0),0)));bot.push(P([c,hh,s]))}
+  const faces=[];for(let k=0;k<3;k++){const k2_=(k+1)%3,nz=(top[k][2]+top[k2_][2]+bot[k][2]+bot[k2_][2])/4;faces.push({q:[top[k],top[k2_],bot[k2_],bot[k]],z:nz,t:k/3})}
+  faces.sort((a,b)=>a.z-b.z);cx.save();cx.globalAlpha=e;for(const f of faces){cx.beginPath();f.q.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.fillStyle=`rgba(${mixc(C1,C2,f.t)},${.28+.4*(f.z+1)/2})`;cx.fill();cx.lineWidth=1.3;cx.strokeStyle='rgba(255,255,255,.8)';cx.stroke()}
+  cx.beginPath();top.forEach((p,i)=>i?cx.lineTo(p[0],p[1]):cx.moveTo(p[0],p[1]));cx.closePath();cx.fillStyle='rgba(255,255,255,.35)';cx.fill();cx.restore();
+  plasma(x,y,R*.2*(.3+.7*e)*flick(),k1,k2,.9);hudRing(x,y,R,k1,k2)}};
+
+/* ---- Mark 50: nanotech. 640 nano-blocks stream around a torus and build the ring ---- */
+const NN=Array.from({length:640},()=>({u:rnd()*TAU,v:rnd()*TAU,s:.5+rnd(),sc:scatterVec(1.4,3.2),dl:rnd()*.5,sp:(.3+rnd()*.7)*(rnd()<.5?-1:1),g:rnd()<.22}));
+ORB.nano={name:'Mark 50 · Nano',tag:'A swarm of nanoparticles that builds the ring',draw(m,x,y,R,k1,k2,e){
+  const P=rface(x,y,R*1.1);aura(x,y,R,k1,k2,.5+.5*e);const Rm=R*(1.02+.05*Math.sin(ph*1.3)),Rn=R*.2;
+  glowRing(P,Rm,0,R*.12,k1,.18*e,22);plasma(x,y,R*.22*(.3+.7*e)*flick(),k1,k2,1);
+  cx.save();cx.globalAlpha=e;for(let i=0;i<24;i++){const a=i/24*TAU+ph*.2,p0=P([Math.cos(a)*R*.3,Math.sin(a)*R*.3,0]),p1=P([Math.cos(a)*(Rm-Rn),Math.sin(a)*(Rm-Rn),0]);cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.lineWidth=.8;cx.strokeStyle=`rgba(255,214,140,.22)`;cx.stroke()}cx.restore();
+  for(const n of NN){const le=sstep((e-n.dl)/.5),inv=1-le,u=n.u+ph*n.sp*.55,rr=Rm+Rn*Math.cos(n.v),hx=Math.cos(u)*rr,hy=Math.sin(u)*rr,hz=Rn*Math.sin(n.v)*1.3;
+    const q=P([hx+n.sc[0]*R*inv*inv,hy+n.sc[1]*R*inv*inv,hz+n.sc[2]*R*inv*inv*1.3]),sz=(1.4+2.2*n.s)*q[3]*(.6+.6*Math.max(0,q[2]+.5));
+    cx.fillStyle=n.g?`rgba(255,206,130,${.35+.5*le})`:`rgba(${mixc(C1,[255,255,255],.25+.5*Math.max(0,q[2]))},${.25+.6*le*Math.max(.3,(q[2]+1)/2)})`;cx.fillRect(q[0]-sz/2,q[1]-sz/2,sz,sz)}
+  hudRing(x,y,R,k1,k2)}};
+
+/* ---- Stark Tower: a broad ring of panels with a beam of light rising from the core ---- */
+const TWO=mkParts(24,.8),TWI=mkParts(12,.66);
+ORB.tower={name:'Stark Tower',tag:'The tower reactor, a beam of light rising from its core',draw(m,x,y,R,k1,k2,e){
+  const P=CAMP(x,y,R*1.5,Math.sin(ph*.3)*.3,.62+.06*Math.sin(ph*.4));aura(x,y,R,k1,k2,.5+.5*e);
+  const top=y-R*1.65*e,bw=R*(.2+lvl*.12),bg=cx.createLinearGradient(0,y,0,top);bg.addColorStop(0,`rgba(${k1},${.55*e})`);bg.addColorStop(.6,`rgba(${k1},${.18*e})`);bg.addColorStop(1,`rgba(${k2},0)`);cx.fillStyle=bg;cx.beginPath();cx.moveTo(x-bw,y);cx.lineTo(x-bw*.35,top);cx.lineTo(x+bw*.35,top);cx.lineTo(x+bw,y);cx.closePath();cx.fill();
+  for(let i=0;i<4;i++){const f=((ph*.5+i/4)%1),yy=y-f*R*1.6*e,w=bw*(1-f*.6);cx.beginPath();cx.ellipse(x,yy,w*1.1,w*.35,0,0,TAU);cx.lineWidth=1.5;cx.strokeStyle=`rgba(${i%2?k2:k1},${(1-f)*.7*e})`;cx.stroke()}
+  discBack(P,R*1.42*(.5+.5*e),-R*.12,.9*e);
+  for(const p of TWO){const le=sstep((e-p.dl)/.5),inv=1-le,xf=mkXf(p.sc,p.sa,inv,R),a=.25+.75*le;sector(P,p.a0,p.a0+p.len,R*1.08,R*1.4,0,`rgba(${p.a0>3?STEEL:'96,116,136'},${.9*a})`,`rgba(${CHR},${.6*a})`,1,xf)}
+  for(const p of TWI){const le=sstep((e-p.dl)/.5),inv=1-le,xf=mkXf(p.sc,p.sa,inv,R),a=.25+.75*le,c=mixc(C1,C2,(Math.sin(p.a0*2+ph)+1)/2);sector(P,p.a0,p.a0+p.len,R*.5,R*.9,R*.04,`rgba(${c},${.5*a})`,`rgba(255,255,255,${.7*a})`,1.1,xf)}
+  plasma(x,y,R*.24*(.3+.7*e)*flick(),k1,k2,1);
+  for(let i=0;i<10;i++){const f=((ph*.8+i*.173)%1),a=i*2.4,xx=x+Math.cos(a)*R*.3*(1-f)*e,yy=y-f*R*1.5*e;cx.fillStyle=`rgba(${k1},${(1-f)*.8*e})`;cx.fillRect(xx-1,yy-1,2,2)}}};
+
+/* ---- Proof of Heart: the engraved ring; every letter flies in to take its place ---- */
+const HT='PROOF THAT TONY STARK HAS A HEART · ',HL=Array.from(HT).map((ch,i)=>({ch,sc:scatterVec(1.4,2.8),dl:rnd()*.5,sa:(rnd()-.5)*6}));
+ORB.heart={name:'Proof of Heart',tag:'The engraved ring: letters fly in to spell it',draw(m,x,y,R,k1,k2,e){
+  const P=rface(x,y,R);aura(x,y,R,k1,k2,.5+.5*e);discBack(P,R*1.36*(.5+.5*e),-R*.15,.88*e);
+  glowRing(P,R*.98,0,2,k1,.9*e,12);glowRing(P,R*1.28,0,1.5,k2,.7*e,10);glowRing(P,R*.62,R*.03,4,k1,.9*e,14);
+  cx.save();cx.font=`700 ${Math.max(8,R*.14)}px ui-monospace,Menlo,monospace`;cx.textAlign='center';cx.textBaseline='middle';const n=HL.length,st=TAU/n;
+  HL.forEach((c,i)=>{const le=sstep((e-c.dl)/.5),inv=1-le,a=i*st-ph*.12+inv*c.sa,r=R*1.13*(1+inv*.5),v=[Math.cos(a)*r+c.sc[0]*R*inv*inv,Math.sin(a)*r+c.sc[1]*R*inv*inv,c.sc[2]*R*inv*inv],p=P(v);if(c.ch===' ')return;
+    cx.save();cx.translate(p[0],p[1]);cx.rotate(a+Math.PI/2);cx.fillStyle=`rgba(${mixc(C1,[255,255,255],.35)},${.2+.8*le})`;cx.shadowColor=`rgb(${k1})`;cx.shadowBlur=le>.95?8:0;cx.fillText(c.ch,0,0);cx.restore()});cx.restore();
+  for(let i=0;i<12;i++){const a=i/12*TAU-ph*.3,p0=P([Math.cos(a)*R*.66,Math.sin(a)*R*.66,0]),p1=P([Math.cos(a)*R*(i%3?.74:.82),Math.sin(a)*R*(i%3?.74:.82),0]);cx.beginPath();cx.moveTo(p0[0],p0[1]);cx.lineTo(p1[0],p1[1]);cx.lineWidth=1.3;cx.strokeStyle=`rgba(${k1},${.6*e})`;cx.stroke()}
+  plasma(x,y,R*.3*(.3+.7*e)*flick(),k1,k2,1);hudRing(x,y,R,k1,k2)}};
+const ORDER=['mk2','mk1','mk6','nano','tower','heart','gyro','hex','morph','tesseract','classic'];
+
+/* ---- the assembly controller: build, hold, break apart, rebuild ---- */
+let orbId='mk2';try{const q=localStorage.getItem('jhacvis_orb');if(q&&ORB[q])orbId=q}catch(e){}
+const ASM={v:0,cyc:0,n:0,sc:false,hold:null,last:performance.now()};
+function asmE(m,sp){const now=performance.now(),dt=Math.min(.1,(now-ASM.last)/1000);ASM.last=now;if(RM_ORB){ASM.v=1;return 1}
+  if(ASM.hold!=null){ASM.v=ASM.hold;return sstep(ASM.v)}
+  let tg;if(m==='idle'&&!sp){ASM.cyc+=dt;const c=ASM.cyc%20,sc=c>=13&&c<16.2;tg=sc?0:1;if(sc&&!ASM.sc)ASM.n++;ASM.sc=sc}
+  else{ASM.sc=false;tg=m==='listening'||m==='idle'?1:m==='waiting'?.82+.08*Math.sin(ph*5):m==='thinking'?.5+.1*Math.sin(ph*3):.68+.1*Math.sin(ph*7)}
+  ASM.v+=(tg-ASM.v)*(1-Math.exp(-dt*(tg>ASM.v?1.7:2.6)));return sstep(ASM.v)}
+function setOrb(id){if(!ORB[id])return;orbId=id;try{localStorage.setItem('jhacvis_orb',id)}catch(e){}ASM.v=0;ASM.cyc=0;MORPH.cur=MORPH.nxt=0;MORPH.mp=1}
+function frame(){
+  const m=mode(),key=m==='waiting'?'alert':m==='listening'?'listen':m==='thinking'?'think':(m==='idle'?'idle':'busy'),sp=typeof speakingNow==='function'&&speakingNow();
+  const tl=sp?.32+.22*Math.sin(ph*16):micLvl();lvl+=(tl-lvl)*.22;
+  const tS=m==='idle'?1:m==='waiting'?1.5:3,tG=m==='idle'?1:1.45;speed+=(tS-speed)*.05;glow+=(tG-glow)*.05;if(!RM_ORB)ph+=.012*speed;
+  for(let i=0;i<3;i++){C1[i]+=(pal[key][i]-C1[i])*.07;C2[i]+=(pal2[key][i]-C2[i])*.07}   /* the colours glide between states */
+  cx.clearRect(0,0,W,H);const x=W/2,y=H*.5,R=Math.max(24,Math.min((H*.5-12)/1.74,W*.5/1.72))*(1+lvl*.06),k1=C1.map(Math.round).join(','),k2=C2.map(Math.round).join(','),e=asmE(m,sp);
+  (ORB[orbId]||ORB.mk2).draw(m,x,y,R,k1,k2,e);
+  orbFx(m,sp,x,y,R,k1,k2);
+  requestAnimationFrame(frame)}
+/* ---- the design picker: a small button on the Jhacvis screen opens a sheet with a live thumbnail of every design ---- */
+function orbThumb(id,c){const g=c.getContext('2d'),s=Math.min(devicePixelRatio||1,2),S=c.clientWidth||132;c.width=S*s;c.height=S*s;
+  const sv={cx,W,H,ph,lvl,glow,C1:C1.slice(),C2:C2.slice()};cx=g;W=H=S;g.setTransform(s,0,0,s,0,0);ph=1.9;lvl=0;glow=1;C1=pal.idle.slice();C2=pal2.idle.slice();
+  try{const R=Math.max(20,Math.min((S*.5-8)/1.74,S*.5/1.72));ORB[id].draw('idle',S/2,S*.5,R,pal.idle.join(','),pal2.idle.join(','),1)}catch(e){}
+  cx=sv.cx;W=sv.W;H=sv.H;ph=sv.ph;lvl=sv.lvl;glow=sv.glow;C1=sv.C1;C2=sv.C2}
+function orbPicker(){const old=$('#orbpick');if(old){old.remove();return}
+  const w=el('div');w.id='orbpick';w.setAttribute('role','dialog');w.setAttribute('aria-label','Choose the Jhacvis orb design');
+  const card=el('div','opw'),hd=el('div','oph');hd.append(el('b','','Choose the Jhacvis orb'),el('small','','Every design builds itself, breaks apart while it works, and rebuilds'));const x=el('button','opx','×');x.type='button';x.setAttribute('aria-label','Close');x.onclick=()=>w.remove();hd.append(x);
+  const grid=el('div','opg');ORDER.map(id=>[id,ORB[id]]).forEach(([id,d])=>{const b=el('button','opc'+(id===orbId?' on':''));b.type='button';const c=document.createElement('canvas');c.className='opt';b.append(c,el('b','',d.name),el('small','',d.tag));b.onclick=()=>{setOrb(id);w.remove()};grid.append(b)});
+  card.append(hd,grid);w.append(card);w.onclick=e=>{if(e.target===w)w.remove()};document.body.append(w);
+  requestAnimationFrame(()=>grid.querySelectorAll('canvas').forEach((c,i)=>orbThumb(ORDER[i],c)))}
+addEventListener('keydown',e=>{if(e.key==='Escape'){const p=$('#orbpick');if(p)p.remove()}});
+
+/* ---- orb effects: life when idle, and a distinct behaviour for listening, speaking, thinking, working and waiting ---- */
+const RM_ORB=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const FX={m:'idle',last:performance.now(),shock:0,rip:[],ripT:1.2,sparks:[],spT:0,
+  motes:Array.from({length:36},()=>({a:Math.random()*6.283,r:.25+Math.random()*1.25,s:(.15+Math.random()*.45)*(Math.random()<.5?-1:1),p:Math.random()*6.283,z:.6+Math.random()*.8}))};
+function orbFx(m,sp,x,y,R,col,col2){col2=col2||col;if(RM_ORB)return;const now=performance.now(),dt=Math.min(.1,(now-FX.last)/1000);FX.last=now;const T=now/1000,st=sp&&m==='idle'?'speaking':m,TAU=6.283;
+  if(st!==FX.m){FX.m=st;FX.shock=1}
+  cx.save();cx.lineCap='round';
+  if(FX.shock>0){ring(x,y,R*(.9+(1-FX.shock)*1.0),0,TAU,1+3*FX.shock,.65*FX.shock,col);ring(x,y,R*(.8+(1-FX.shock)*1.25),0,TAU,1+2*FX.shock,.4*FX.shock,col2);FX.shock=Math.max(0,FX.shock-dt*1.4)}   /* a shockwave on every change of state */
+  for(const p of FX.motes){p.a+=p.s*dt*(st==='thinking'?2.2:st==='executing'?1.7:1);if(st==='thinking'){p.r-=dt*.22;if(p.r<.18)p.r=1.45}   /* motes drift; while thinking they spiral into the core */
+    const tw=.5+.5*Math.sin(T*(1.2+p.z)+p.p);cx.beginPath();cx.arc(x+Math.cos(p.a)*R*p.r,y+Math.sin(p.a)*R*p.r*.92,.7*p.z+tw*.8,0,TAU);cx.fillStyle=`rgba(${col},${.1+.42*tw})`;cx.fill()}
+  if(st==='idle'||st==='speaking'){const b=Math.sin(T*1.4);ring(x,y,R*1.02+b*R*.02,0,TAU,1.2,.1+.06*b,col)}                      /* a breathing halo */
+  FX.ripT-=dt;if(st==='idle'&&FX.ripT<=0){FX.rip.push({t:0,s:.35});FX.ripT=3.8}                                                   /* idle: a slow sonar ripple */
+  if((st==='listening'||st==='speaking')&&lvl>.1&&FX.ripT<=0){FX.rip.push({t:0,s:lvl});FX.ripT=.22}                              /* voice: a ripple per burst */
+  for(let i=FX.rip.length-1;i>=0;i--){const q=FX.rip[i];ring(x,y,R*(.95+q.t*.75),0,TAU,1.4+q.s*2,(1-q.t)*(.15+.4*q.s),col);q.t+=dt*.55;if(q.t>=1)FX.rip.splice(i,1)}
+  if(st==='listening'||st==='speaking'){const c=st==='speaking'?'190,240,255':col,r0=R*1.1;cx.lineWidth=2;                      /* radial equaliser around the sphere */
+    for(let i=0;i<72;i++){const a=i/72*TAU-1.5708,nz=.5+.5*Math.sin(T*9+i*.9)*Math.sin(i*.37+T*3.1),len=2+lvl*30*nz+2.5*nz;
+      cx.beginPath();cx.moveTo(x+Math.cos(a)*r0,y+Math.sin(a)*r0);cx.lineTo(x+Math.cos(a)*(r0+len),y+Math.sin(a)*(r0+len));cx.strokeStyle=`rgba(${i%3===0?col2:c},${.3+.55*nz})`;cx.stroke()}}
+  if(st==='thinking'){const N=16,Rn=R*.74,tilt=.5,ct=Math.cos(tilt),stl=Math.sin(tilt),P=[];                                       /* a neural constellation: links that carry light */
+    for(let i=0;i<N;i++){const yy=1-2*(i+.5)/N,rad=Math.sqrt(1-yy*yy),th=i*2.39996+T*.5,X=Math.cos(th)*rad,Z=Math.sin(th)*rad;P.push([x+X*Rn,y+(yy*ct-Z*stl)*Rn,(yy*stl+Z*ct+1)/2])}
+    cx.lineWidth=1;for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){const dx=P[i][0]-P[j][0],dy=P[i][1]-P[j][1];if(dx*dx+dy*dy>Rn*Rn*.9)continue;
+      cx.beginPath();cx.moveTo(P[i][0],P[i][1]);cx.lineTo(P[j][0],P[j][1]);cx.strokeStyle=`rgba(${col},${.1+.18*(P[i][2]+P[j][2])/2})`;cx.stroke();
+      const f=(T*.8+(i*7+j*3)*.13)%1;cx.beginPath();cx.arc(P[i][0]+(P[j][0]-P[i][0])*f,P[i][1]+(P[j][1]-P[i][1])*f,1.4,0,TAU);cx.fillStyle='rgba(255,255,255,.85)';cx.fill()}
+    for(const q of P){cx.beginPath();cx.arc(q[0],q[1],1.4+1.8*q[2],0,TAU);cx.fillStyle=`rgba(${col},${.35+.55*q[2]})`;cx.fill()}
+    cx.setLineDash([5,9]);cx.lineDashOffset=-T*38;ring(x,y,R*1.27,0,TAU,1.4,.6,col);cx.setLineDash([])}
+  if(st==='executing'){FX.spT-=dt;if(FX.spT<=0){FX.sparks.push({a:Math.random()*TAU,t:0,w:Math.random()});FX.spT=.08+Math.random()*.12}                  /* working: sparks from the core, a spinning gear ring, an activity arc */
+    for(let i=FX.sparks.length-1;i>=0;i--){const q=FX.sparks[i];cx.beginPath();for(let k=0;k<=6;k++){const rr=R*(.3+(.75+.2*q.w)*k/6),j=k&&k<6?(Math.random()-.5)*R*.12:0;cx.lineTo(x+Math.cos(q.a)*rr-Math.sin(q.a)*j,y+Math.sin(q.a)*rr+Math.cos(q.a)*j)}
+      cx.lineWidth=1.6;cx.strokeStyle=`rgba(210,235,255,${(1-q.t)*.9})`;cx.shadowColor=`rgb(${col2})`;cx.shadowBlur=10;cx.stroke();cx.shadowBlur=0;q.t+=dt*3.5;if(q.t>=1)FX.sparks.splice(i,1)}
+    for(let i=0;i<8;i++){const a=T*1.5+i*TAU/8;cx.fillStyle=`rgba(${col},.75)`;cx.save();cx.translate(x+Math.cos(a)*R*1.22,y+Math.sin(a)*R*1.22);cx.rotate(a);cx.fillRect(-2.5,-2.5,5,5);cx.restore()}
+    const n=Math.min(tools.length,24);if(n)ring(x,y,R*1.52,-1.5708,-1.5708+TAU*((n-1)%12+1)/12,2.2,.85,col)}
+  if(st==='waiting'){const b=Math.pow(Math.max(0,Math.sin(T*3)),8)+.6*Math.pow(Math.max(0,Math.sin(T*3-1)),8);                          /* waiting for you: an amber double heartbeat and hazard ticks */
+    ring(x,y,R*(1.05+.12*b),0,TAU,2+4*b,.2+.5*b,col);for(let i=0;i<12;i++){const a=i/12*TAU+T*.3;ring(x,y,R*1.58,a,a+.16,2.6,i%2?.75:.3,col)}}
+  cx.restore()}
 /* ---- waveform (a state indicator, not a live audio level) ---- */
 const wv=$('#wave'),wx=wv.getContext('2d');let ww=0,wh=0;
 function wsize(){const r=wv.getBoundingClientRect(),p=Math.min(devicePixelRatio||1,2);ww=r.width;wh=r.height;wv.width=ww*p;wv.height=wh*p;wx.setTransform(p,0,0,p,0,0)}

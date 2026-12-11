@@ -2589,3 +2589,13 @@ class BannerIdleTests(unittest.TestCase):
                        ".bnr.idle::after", ".bnr.idle::after{animation:none!important;opacity:0}",
                        "@keyframes baur", "@keyframes bword", "#bot.narrow", "e.contentRect.width<=430", "function bnrEcgFit(", "@keyframes bhead", "Inbox clear. Enjoy it; it never lasts.", "send snacks"):
             self.assertIn(needle, webui.PAGE)
+
+
+class OrbDesignsTests(unittest.TestCase):
+    def test_orb_designs_picker_and_assembly_are_in_the_page(self):
+        import webui
+        for needle in ("ORB.mk2=", "ORB.mk1=", "ORB.mk6=", "ORB.nano=", "ORB.tower=", "ORB.heart=", "ORB.gyro=", "ORB.hex=", "ORB.morph=", "ORB.tesseract=", "ORB.classic=",
+                       "const ORDER=['mk2','mk1','mk6','nano','tower','heart'", "function asmE(", "function setOrb(", "function orbPicker()", 'id="orbsel"',
+                       "localStorage.getItem('jhacvis_orb')", "ASM.n%5", "PROOF THAT TONY STARK HAS A HEART"):
+            self.assertIn(needle, webui.PAGE)
+        self.assertNotIn("__CLASSIC__", webui.PAGE)                       # the original HUD was folded in as a design
