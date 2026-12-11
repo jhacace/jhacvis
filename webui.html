@@ -971,7 +971,7 @@ html.mob #app[data-p=more]>#more>#v-mem>.pb{flex:none}
 /* ---- Live ticker banner in the header: meetings in progress, soon, Slack and system alerts scroll right to left ---- */
 .bnr{flex:1 1 0;min-width:0;min-height:34px;overflow:hidden;position:relative;border:1px solid var(--line);border-radius:8px;background:rgba(120,215,255,.05);display:flex;align-items:center}
 .bnr[hidden]{display:none}
-html.scroll .bnr{order:5;flex:1 1 100%;min-height:36px}html.tab #top{flex-wrap:wrap}html.tab #top>.sysok{margin-left:0}html.scroll .strip{order:6}
+html.scroll .bnr{order:5;flex:1 1 100%;min-height:48px}html.tab #top{flex-wrap:wrap}html.tab #top>.sysok{margin-left:0}html.scroll .strip{order:6}
 .bnr.flash{animation:bflash 1.6s ease-out 1}@keyframes bflash{0%,40%{border-color:#ff5a4e;box-shadow:0 0 18px rgba(255,90,78,.75);background:rgba(255,90,78,.2)}100%{box-shadow:none}}
 html.tab #top .who:not(:empty){display:none}html.tab #top{row-gap:8px}html.tab #top>.sysok{margin-left:auto}
 html.mob:not(.pt) .bnr{display:none}   /* a sideways phone is only ~390px tall: keep the orb, skip the ticker */
@@ -1154,14 +1154,14 @@ html.mob .bcar{width:26px}html.mob .bcar svg{width:22px}
 .bmform{flex:none;margin:6px 10px 0;padding:10px 12px;border:1px solid rgba(var(--acc),.5);border-radius:10px;background:rgba(6,20,34,.92);display:flex;flex-direction:column;gap:8px}
 .bmh{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cy2)}.bmpv{font-size:12.5px;color:var(--mute);line-height:1.35;max-height:3.9em;overflow:hidden}
 .bmrow{display:flex;gap:8px;align-items:center}.bmrow input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b2);background:rgba(9,27,44,.6);color:var(--text);font:15px var(--sans);outline:0}.bmrow input:focus{border-color:var(--cy2)}
-.bam{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto;position:relative;overflow:hidden;height:26px}.bam[hidden]{display:none}
+.bam{display:flex;align-items:center;gap:10px;min-width:0;flex:1 1 auto;position:relative;overflow:hidden;height:40px;padding-bottom:13px;box-sizing:border-box}   /* the text keeps its own row; the pulse runs in the 9px lane under it */.bam[hidden]{display:none}
 .blive{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 rgba(52,211,153,.6);animation:blive 1.8s ease-out infinite}
 .bt2{display:flex;align-items:center;gap:10px;min-width:0}.bt2.swap{animation:bswap .65s cubic-bezier(.2,.8,.2,1)}.bt2.swap em{animation:bflashe .9s ease-out}
 .bt2 em{flex:none;font-style:normal;font-weight:700;letter-spacing:.14em;text-transform:uppercase;font-size:11px;padding:2px 7px;border-radius:5px;border:1px solid var(--b2);color:var(--cy2)}
 .bt2 b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.bt2 .bx{flex:none;color:var(--mute);white-space:nowrap}
 .bam.k-bad em{color:#fff;background:rgba(255,77,94,.7);border-color:var(--bad)}.bam.k-ok em{color:var(--ok);border-color:rgba(52,211,153,.55)}
 .bam.k-wx em,.bam.k-info em{color:var(--cy2)}.bam.k-tip em{color:#ffd37a;border-color:rgba(255,184,28,.55)}.bam.k-date em{color:#b9a7ff;border-color:rgba(176,130,255,.55)}
-.bamp{position:absolute;left:0;right:0;bottom:-1px;height:15px;pointer-events:none}
+.bamp{position:absolute;left:0;right:0;bottom:0;height:9px;pointer-events:none}
 .bamp{overflow:hidden}.bamp svg{display:block}.bamp path{fill:none;stroke-linecap:round;stroke-linejoin:round}
 .bamp .tr{stroke:rgba(var(--acc),.8);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 3px rgba(var(--acc),.9))}
 .bamp .hd{stroke:#fff;stroke-width:2.6;stroke-dasharray:.035 1;stroke-dashoffset:0;opacity:0;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 9px rgba(var(--acc),1))}
@@ -2010,9 +2010,9 @@ function bnrAmbient(){const it=[],m=bnrMeeting(),h=new Date().getHours(),dow=new
   it.push({k:'tip',ic:'bulb',tag:'Tip',t:BNR_TIPS[bnrTipIdx%BNR_TIPS.length]});
   return it}
 function bnrEcgFit(R){const W=Math.max(120,Math.round(R.amp.clientWidth));if(R.ecgW===W)return;R.ecgW=W;
-  const beat=x=>'H'+x+' q5 -4 10 0 H'+(x+22)+' l4 2 l4 -9 l5 13 l3 -6 H'+(x+52)+' q7 -5 14 0',fr=W>700?[.14,.44,.74]:W>350?[.2,.6]:[.3];
-  let d='M0 11';fr.forEach(f=>{d+=' '+beat(Math.round(W*f))});d+=' H'+W;
-  R.amp.innerHTML='<svg viewBox="0 0 '+W+' 15" width="'+W+'" height="15" aria-hidden="true"><path class="tr" pathLength="1" d="'+d+'"/><path class="hd" pathLength="1" d="'+d+'"/></svg>'}
+  const beat=x=>'H'+x+' q4 -3 8 0 H'+(x+20)+' l3 1.5 l3 -7 l4 10 l2 -4.5 H'+(x+44)+' q6 -4 12 0',fr=W>700?[.14,.44,.74]:W>350?[.2,.6]:[.3];
+  let d='M0 6.5';fr.forEach(f=>{d+=' '+beat(Math.round(W*f))});d+=' H'+W;
+  R.amp.innerHTML='<svg viewBox="0 0 '+W+' 9" width="'+W+'" height="9" aria-hidden="true"><path class="tr" pathLength="1" d="'+d+'"/><path class="hd" pathLength="1" d="'+d+'"/></svg>'}
 function bnrRotate(force){const B=$('#bnr');if(!B||!B._r)return;const R=B._r;if(R.mode!=='am'||(document.hidden&&!force))return;
   const items=bnrAmbient();bnrAmIdx=(bnrAmIdx+1)%items.length;const it=items[bnrAmIdx];if(it.k==='tip')bnrTipIdx++;
   R.am.className='bam k-'+it.k;R.amtag.textContent=it.tag;R.amic.replaceChildren(icon(it.ic||'check'));R.amtext.replaceChildren(...String(it.t).split(' ').map((w,n)=>{const x=el('span','',w+' ');x.style.setProperty('--i',n);return x}));R.amtext.setAttribute('aria-label',it.t);R.amx.textContent=it.w||'';
