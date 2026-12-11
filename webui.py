@@ -1314,7 +1314,7 @@ async def me(request):
     if _mic_ok[0] is None and not i["remote"]:
         _mic_ok[0] = True  # optimistic until the probe answers (a few seconds)
         threading.Thread(target=_probe_mic_bg, daemon=True).start()
-    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled(), "mic_ok": _mic_ok[0], "build": BUILD})
+    return JSONResponse({"login": i["login"], "role": i["role"], "remote": i["remote"], "voice_server": voice.fish_enabled(), "mic_ok": _mic_ok[0], "build": BUILD, "discord": __import__("discord_api").configured()})
 
 
 async def tts(request):

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.jhacvis.discord</string>
+  <!-- zsh -c reads ~/.zshenv itself, so DISCORD_BOT_TOKEN loads. Zero Claude tokens: it only asks Discord for new messages. -->
+  <key>ProgramArguments</key><array>
+    <string>/bin/zsh</string>
+    <string>-c</string>
+    <string>cd "__JHACVIS_HOME__" &amp;&amp; exec "__JHACVIS_HOME__/.venv/bin/python" discord_watch.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>__JHACVIS_HOME__</string>
+  <key>EnvironmentVariables</key><dict><key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
+  <key>RunAtLoad</key><true/>
+  <key>StartInterval</key><integer>120</integer>
+  <key>StandardOutPath</key><string>__JHACVIS_HOME__/logs/discord.log</string>
+  <key>StandardErrorPath</key><string>__JHACVIS_HOME__/logs/discord.err</string>
+</dict></plist>
