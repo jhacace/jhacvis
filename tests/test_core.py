@@ -2421,3 +2421,18 @@ class QABoardTests(unittest.TestCase):
             self.assertNotIn("tester_field", r)
             with mock.patch.object(webui, "HOME", pathlib.Path(d) / "nothing"):
                 self.assertEqual(c.get("/api/qa").json(), {"updated": 0, "items": []})        # no file yet: an empty board
+
+
+class RerouteIsNotANewTripTests(unittest.TestCase):
+    def test_automatic_reroute_does_not_log_a_second_trip(self):
+        import webui
+        from unittest import mock
+        from starlette.testclient import TestClient
+        base = f"http://127.0.0.1:{webui.PORT}"
+        c = TestClient(webui.app, base_url=base, follow_redirects=False)
+        c.get(f"/?token={webui.TOKEN}")
+        ok = {"ok": True, "destination": {"name": "X", "lat": 1.0, "lon": 2.0}, "distance_m": 10, "duration_s": 5, "steps": []}
+        with mock.patch.object(webui, "_route_call", lambda *a, **k: dict(ok)), mock.patch.object(webui.trips, "record", return_value="t1") as rec:
+            self.assertEqual(c.get("/api/route?to=1,2&lat=3&lon=4").json()["trip"], "t1")        # a drive you start is recorded
+            self.assertNotIn("trip", c.get("/api/route?to=1,2&lat=3&lon=4&reroute=1").json())   # its automatic reroutes are not
+            self.assertEqual(rec.call_count, 1)

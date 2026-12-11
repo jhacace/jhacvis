@@ -2118,7 +2118,7 @@ GM.hud=()=>{if(!GM.etaEl||!rt)return;const rem=remain(),sec=rt.duration_s*Math.m
 GM.offRoute=pos=>{if(!rt||!rt.path||rt.path.length<2||rtFrom)return;let best=1e9;const kx=Math.cos(pos[0]*Math.PI/180)*111320,ky=110540;
   for(let i=1;i<rt.path.length;i++){const a=rt.path[i-1],b=rt.path[i],ax=(a[1]-pos[1])*kx,ay=(a[0]-pos[0])*ky,bx=(b[1]-pos[1])*kx,by=(b[0]-pos[0])*ky,dx=bx-ax,dy=by-ay,l=dx*dx+dy*dy,t=l?Math.max(0,Math.min(1,-(ax*dx+ay*dy)/l)):0,d=Math.hypot(ax+t*dx,ay+t*dy);if(d<best)best=d}
   GM.off=best>60?GM.off+1:0;if(GM.off<4||Date.now()-GM.rr<25000)return;GM.off=0;GM.rr=Date.now();GM.reroute(pos)};   /* 4 fixes in a row 60 m+ from the line, at most one reroute per 25 s */
-GM.reroute=async pos=>{const d=rt&&rt.destination;if(!d)return;try{const r=await fetch('/api/route?to='+d.lat+','+d.lon+'&label='+encodeURIComponent(String(d.name||'').slice(0,100))+'&lat='+pos[0].toFixed(5)+'&lon='+pos[1].toFixed(5)).then(x=>x.json());
+GM.reroute=async pos=>{const d=rt&&rt.destination;if(!d)return;try{const r=await fetch('/api/route?to='+d.lat+','+d.lon+'&label='+encodeURIComponent(String(d.name||'').slice(0,100))+'&lat='+pos[0].toFixed(5)+'&lon='+pos[1].toFixed(5)+'&reroute=1').then(x=>x.json());
   if(!r.ok||!rt)return;const trip=rt.trip;rt=r;rt.trip=trip||r.trip;rtStep=1;guide.step=-1;guide.said={};GM.route();renderRoute();driveStatus();guideSay('Rerouting. '+(r.steps[0]?r.steps[0].text:''))}catch(e){}};
 function driveUrl(pos){const d=rt&&rt.destination;if(!d)return'';const o=pos||rtPos||(rt.origin?[rt.origin.lat,rt.origin.lon]:null);
   return 'https://www.google.com/maps?'+(o?'saddr='+o[0].toFixed(5)+','+o[1].toFixed(5)+'&':'')+'daddr='+d.lat.toFixed(5)+','+d.lon.toFixed(5)+'&dirflg=d&output=embed'}

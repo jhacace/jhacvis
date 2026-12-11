@@ -1144,7 +1144,7 @@ async def route_endpoint(request):
     res = await asyncio.to_thread(_route_call, to, frm, (q.get("from") or "").strip()[:120] or None, nearby)
     if res["ok"] and label:
         res["destination"]["name"] = label
-    if res["ok"]:                                      # recorded here only (the page's request), never by the agent's tool or tests
+    if res["ok"] and q.get("reroute") != "1":          # recorded here only (the page's request), never by the agent's tool or tests; an automatic reroute is the same trip, not a new one
         try:
             res["trip"] = await asyncio.to_thread(trips.record, to, res["destination"], res.get("distance_m", 0),
                                                   res.get("duration_s", 0), _ua_summary(request.headers.get("user-agent", "")).split(" · ")[0], nearby)
