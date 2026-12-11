@@ -2580,3 +2580,11 @@ class DiscordTests(unittest.TestCase):
         import webui
         for needle in ("discord:{label:'Discord'", "function discussDiscord(", "dt.hidden=!m.discord"):
             self.assertIn(needle, webui.PAGE)
+
+
+class BannerIdleTests(unittest.TestCase):
+    def test_idle_banner_rotates_and_meetings_and_driving_take_over(self):
+        import webui
+        for needle in ("function bnrAmbient()", "function bnrRotate(", "setInterval(bnrRotate,BNR_MS)", "mode=dv?'drive':(mt&&mt.k!=='ok')?'meet':'am'",
+                       ".bnr.idle::after", ".bnr.idle::after{animation:none!important;opacity:0}"):
+            self.assertIn(needle, webui.PAGE)
