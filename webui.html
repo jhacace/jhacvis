@@ -1930,6 +1930,7 @@ $('#stop2').onclick=()=>post('/api/stop');
 function pg(p){const a=$('#app');a.dataset.p=p;document.querySelectorAll('#dock button').forEach(b=>b.classList.toggle('on',b.dataset.p===p||(p==='home'&&b.dataset.p==='chat'&&document.documentElement.classList.contains('tab'))));
   const pane={home:'#center',chat:'#mid',today:'#left',media:'#right',more:'#more'}[p],e=pane&&$(pane);if(e&&p!=='chat')e.scrollTop=0;
   if(p==='media')loadTrips();
+  if(p==='today')setTimeout(loadQA,200);
   if(typeof placeMeetings==='function')placeMeetings();
   setTimeout(()=>['#brief','#alerts','#mtgs'].forEach(q=>tickLoop($(q))),60);
   if(p==='chat'||(p==='home'&&document.documentElement.classList.contains('tab')))setTimeout(()=>{log.scrollTop=log.scrollHeight},30);
@@ -2085,10 +2086,19 @@ function renderQAList(B,C,all,none,key){if(!B)return;const d=qaData;B.replaceChi
     const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
   B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
 function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.','qa');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.','prod')}
-async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA()}}catch(e){}}
-document.querySelectorAll('.qrf').forEach(b=>b.onclick=async()=>{const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
+async function loadQA(quiet){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA()}}catch(e){}if(!quiet)qaAuto()}
+/* The In QA / In Prod lists are refreshed ONLY when someone is looking: the Today page is showing, the screen was touched in the last hour, and the data is over
+   30 minutes old (the Refresh button always works). Nobody watching = no scheduled AI call, so an idle Jhacvis spends no tokens on tickets. */
+let qaBusy=false,qaAutoT=0,lastTouch=Date.now();
+['pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>{lastTouch=Date.now()},{passive:true,capture:true}));
+async function qaRefresh(){if(qaBusy)return;qaBusy=true;const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
   try{await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
-  for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,5000));await loadQA();if(qaData&&qaData.updated>was)break}all.forEach(x=>{x.disabled=false;x.textContent='Refresh'})});
+  for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,5000));await loadQA(true);if(qaData&&qaData.updated>was)break}all.forEach(x=>{x.disabled=false;x.textContent='Refresh'});qaBusy=false}
+function qaAuto(){if(window.__DEMO||qaBusy||document.visibilityState!=='visible')return;const p=$('#qap');if(!p||!p.offsetParent)return;   /* the Today page is not showing */
+  if(Date.now()-lastTouch>36e5)return;                                                                    /* untouched for an hour: idle, spend nothing */
+  const age=qaData&&qaData.updated?Date.now()/1000-qaData.updated:1e9;if(age<1800||Date.now()-qaAutoT<6e5)return;qaAutoT=Date.now();qaRefresh()}
+document.querySelectorAll('.qrf').forEach(b=>b.onclick=qaRefresh);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadQA()});
 async function loadMeetings(){if(window.__DEMO)return;try{calData=await fetch('/api/meetings').then(x=>x.json());renderMeetings()}catch(e){}}
 function renderMeetings(){const M=$('#mtgs');if(!M)return;const live=liveRows(),br=meetingsOf(lastState);
   let rows;if(live)rows=live;else if(br)rows=br.rows.map(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{1,3}T)?):\s*(.*)$/);return {b:sp?sp[1]:t,t:sp?sp[2]:''}});else return;

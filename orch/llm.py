@@ -64,7 +64,7 @@ class ClaudeProvider:
 
         async def go() -> str:
             out = []
-            async for m in query(prompt=prompt, options=ClaudeAgentOptions(system_prompt=sys_p, allowed_tools=[], max_turns=1, settings=__import__('plugin_guard').settings())):
+            async for m in query(prompt=prompt, options=ClaudeAgentOptions(system_prompt=sys_p, allowed_tools=[], max_turns=1, **__import__('plugin_guard').background())):
                 if isinstance(m, AssistantMessage):
                     out += [b.text for b in m.content if isinstance(b, TextBlock)]
             return "".join(out)

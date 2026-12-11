@@ -2652,4 +2652,21 @@ class PluginGuardTests(unittest.TestCase):
         for o in (jhacvis.make_options(None), proactive.options(), proactive.meetings_options(), proactive.qa_options(), proactive.slack_options()):
             self.assertIsNotNone(o.settings)
             self.assertIn("enabledPlugins", o.settings)
+        for o in (proactive.options(), proactive.meetings_options(), proactive.qa_options(), proactive.slack_options()):      # unattended jobs: no skills at all
+            self.assertEqual(o.extra_args, {"disable-slash-commands": None})
+        self.assertEqual(jhacvis.make_options(None).extra_args, {})                                                          # the interactive chat keeps its skills
         self.assertIn("plugin_guard", open("orch/llm.py").read())
+
+    def test_background_jobs_switch_every_plugin_off(self):
+        import plugin_guard, tempfile, json, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            h = self.mkhome(d, {"skills-only@m": [], "caveman@m": ["SessionStart"]})
+            self.assertEqual(sorted(json.loads(plugin_guard.settings(h, h / "n.json", all_off=True))["enabledPlugins"]), ["caveman@m", "skills-only@m"])
+            self.assertEqual(sorted(json.loads(plugin_guard.settings(h, h / "n.json"))["enabledPlugins"]), ["caveman@m"])
+
+    def test_the_tickets_refresh_is_not_scheduled_and_only_runs_when_watched(self):
+        import webui, pathlib
+        self.assertFalse(pathlib.Path("launchd/com.jhacvis.qa.plist").exists())
+        self.assertNotIn(" qa discord;", open("install_schedule.sh").read())
+        for needle in ("function qaAuto()", "Date.now()-lastTouch>36e5", "document.visibilityState!=='visible'", "age<1800"):
+            self.assertIn(needle, webui.PAGE)
