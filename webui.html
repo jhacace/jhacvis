@@ -1872,8 +1872,8 @@ function bnrBuild(){const B=$('#bnr');if(bnrB===B)return bnrB;bnrB=B;B.replaceCh
   const s=el('div','bs'),m=el('div','bm');R.m=m;R.tag=el('em');R.title=el('b');R.when=el('span','bx');R.prog=el('div','bprog');m.append(R.tag,R.title,R.when,R.prog);
   const d=el('div','bdr');d.hidden=true;R.d=d;R.dicon=el('span');R.dd=el('span','bdd');R.dw=el('span','bdw');R.de=el('span','bx');d.append(R.dicon,R.dd,R.dw,R.de);d.title='Open the driving map';d.onclick=()=>{if(rt&&!driveMap.on)showDriveMap()};
   const c=el('div','bc');R.chips={};
-  [['alerts','Alerts',()=>{const a=$('#alerts');return a&&a.closest('.panel')}],['qa','In QA',()=>$('#qap')],['prod','In Prod',()=>$('#prodp')]].forEach(([k,t,fn])=>{
-    const b=el('button','bch zero');b.type='button';b.setAttribute('aria-label',t);const n=el('b','','0'),l=el('span','l',t),sh=el('span','s',k==='alerts'?'\uD83D\uDD14':k==='qa'?'QA':'Prod');b.append(n,l,sh);b.onclick=()=>bnrJump(fn);R.chips[k]={b,n,v:-1};c.append(b)});
+  [['alerts','Alerts',()=>{const a=$('#alerts');return a&&a.closest('.panel')}]].forEach(([k,t,fn])=>{
+    const b=el('button','bch zero');b.type='button';b.setAttribute('aria-label',t);const n=el('b','','0'),l=el('span','l',t),sh=el('span','s','\uD83D\uDD14');b.append(n,l,sh);b.onclick=()=>bnrJump(fn);R.chips[k]={b,n,v:-1};c.append(b)});
   s.append(m,d,c);B.append(s);B._r=R;return B}
 function bnrDrive(){if(!(rt&&rt.steps&&rt.steps.length&&watchId!=null&&!rtFrom))return null;const n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i],
   dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m),rem=remain();
@@ -1888,8 +1888,8 @@ function bnrMeeting(){const now=Date.now();if(!calData||!calData.updated)return 
 function tickBanner(){renderBanner()}
 function renderBanner(){const B=$('#bnr');if(!B)return;bnrBuild();const R=B._r;B.hidden=false;
   /* counts: they roll up and the strip flashes when the alerts go up */
-  const nA=parseInt(($('#alc')||{}).textContent)||0,d=qaData||{};
-  [['alerts',nA,true],['qa',(d.qa||d.items||[]).length,!!d.updated],['prod',(d.prod||[]).length,!!d.updated]].forEach(([k,v,show])=>{const c=R.chips[k];c.b.hidden=!show;if(!show)return;
+  const nA=parseInt(($('#alc')||{}).textContent)||0;
+  [['alerts',nA,true]].forEach(([k,v,show])=>{const c=R.chips[k];c.b.hidden=!show;if(!show)return;
     if(c.v!==v){const up=c.v>=0&&v>c.v;c.n.textContent=v;if(up){c.b.classList.remove('bump');void c.b.offsetWidth;c.b.classList.add('bump');if(k==='alerts'){B.classList.remove('flash');void B.offsetWidth;B.classList.add('flash')}}c.v=v}
     c.b.classList.toggle('zero',!v);c.b.classList.toggle('hot',k==='alerts'&&v>0)});
   const dv=bnrDrive();R.d.hidden=!dv;R.m.hidden=!!dv;
@@ -1924,7 +1924,7 @@ function renderQAList(B,C,all,none,key){if(!B)return;const d=qaData;B.replaceChi
     const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
   B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
 function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.','qa');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.','prod')}
-async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA();renderBanner()}}catch(e){}}
+async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA()}}catch(e){}}
 document.querySelectorAll('.qrf').forEach(b=>b.onclick=async()=>{const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
   try{await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
   for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,5000));await loadQA();if(qaData&&qaData.updated>was)break}all.forEach(x=>{x.disabled=false;x.textContent='Refresh'})});
