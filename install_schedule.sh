@@ -8,7 +8,7 @@ D="$HOME/Library/LaunchAgents"; mkdir -p "$D" "$ROOT/logs"
 for j in brief wrap; do
   P="$D/com.jhacvis.$j.plist"; launchctl bootout "gui/$(id -u)" "$P" 2>/dev/null || true; rm -f "$P"
 done
-for j in reflect watch prep slackai meetings meetalert calsync slack; do
+for j in reflect watch prep slackai meetings meetalert calsync slack qa; do
   P="$D/com.jhacvis.$j.plist"
   launchctl bootout "gui/$(id -u)" "$P" 2>/dev/null || true
   if [ "${1:-install}" = "install" ]; then

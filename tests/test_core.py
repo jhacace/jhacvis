@@ -2390,3 +2390,34 @@ class SpotifyWindowTests(unittest.TestCase):
         self.assertIn("Jhacvis window", webui._media_hint("play some music", False))
         self.assertIn("Jhacvis window", webui._media_hint("play some music", True))
         self.assertEqual(webui._media_hint("what is on my calendar", False), "")
+
+
+class QABoardTests(unittest.TestCase):
+    CFG = {"cloud_id": "abc", "site": "https://x.atlassian.net", "count_jql": 'project = "P"\nAND status = "In QA"', "prod_jql": 'project = "P"\nAND status = "In Prod"'}
+
+    def test_job_prompt_carries_both_queries_and_the_cached_tester_field(self):
+        import proactive
+        t = proactive.qa_prompt(self.CFG, "customfield_10033")
+        self.assertIn('QA: project = "P" AND status = "In QA"', t)
+        self.assertIn('PROD: project = "P" AND status = "In Prod"', t)
+        self.assertIn("Use the tester field customfield_10033", t)
+        self.assertIn("find the id", proactive.qa_prompt(self.CFG, ""))                      # first run discovers it once
+        self.assertNotIn("PROD:", proactive.qa_prompt({k: v for k, v in self.CFG.items() if k != "prod_jql"}, "customfield_1"))
+
+    def test_endpoint_serves_the_board_without_the_field_id_and_needs_login(self):
+        import webui, tempfile, json, pathlib
+        from unittest import mock
+        from starlette.testclient import TestClient
+        base = f"http://127.0.0.1:{webui.PORT}"
+        c = TestClient(webui.app, base_url=base, follow_redirects=False)
+        self.assertEqual(c.get("/api/qa").status_code, 401)
+        c.get(f"/?token={webui.TOKEN}")
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "state").mkdir()
+            (pathlib.Path(d) / "state" / "qa_board.json").write_text(json.dumps({"updated": 5, "tester_field": "customfield_1", "qa": [{"key": "P-1"}], "prod": []}))
+            with mock.patch.object(webui, "HOME", pathlib.Path(d)):
+                r = c.get("/api/qa").json()
+            self.assertEqual((r["updated"], r["qa"][0]["key"]), (5, "P-1"))
+            self.assertNotIn("tester_field", r)
+            with mock.patch.object(webui, "HOME", pathlib.Path(d) / "nothing"):
+                self.assertEqual(c.get("/api/qa").json(), {"updated": 0, "items": []})        # no file yet: an empty board

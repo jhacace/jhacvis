@@ -1595,6 +1595,31 @@ async def meetings_endpoint(request):
     return JSONResponse(d)
 
 
+async def qa_endpoint(request):
+    """The In QA board written by `proactive.py qa`. POST starts a refresh now (admin; at most one per 2 minutes)."""
+    if request.method == "POST":
+        if (err := _guard(request, post=True, admin=True)):
+            return err
+        now = time.time()
+        if now - _qa_last[0] < 120:
+            return JSONResponse({"ok": True, "started": False})
+        _qa_last[0] = now
+        subprocess.Popen([sys.executable, str(HOME / "proactive.py"), "qa", "--force"], cwd=str(HOME),
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+        return JSONResponse({"ok": True, "started": True})
+    if (err := _guard(request)):
+        return err
+    try:
+        d = json.loads((HOME / "state" / "qa_board.json").read_text())
+    except Exception:
+        d = {"updated": 0, "items": []}
+    d.pop("tester_field", None)
+    return JSONResponse(d)
+
+
+_qa_last = [0.0]
+
+
 async def alerts_endpoint(request):
     """In-app alert inbox written by proactive.py slack. GET lists; POST {"id": "..."} or {"all": true} dismisses."""
     if request.method == "POST":
@@ -1751,7 +1776,7 @@ app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]), Route("/api/upload", upload, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),

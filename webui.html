@@ -225,6 +225,17 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .pmbar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;background:rgba(2,12,26,.86);color:#dcecff;border:1px solid var(--line)}
 .pmtx{display:flex;flex-direction:column;min-width:0;flex:1}.pmtx b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pmtx small{opacity:.7;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(pointer:coarse){.pmbar .btn{min-height:44px;padding:0 16px}}
+/* In QA panel: a strip of tester counts, then one row per ticket (key, summary, testers) */
+#qap .ph,#prodp .ph{gap:8px}#qap .ph small,#prodp .ph small{margin-left:auto;flex:0 1 auto}
+.qrf{flex:none;background:transparent;color:var(--cy2);border:1px solid var(--b);border-radius:8px;padding:0 10px;min-height:30px;font:600 11px var(--mono);letter-spacing:.06em;cursor:pointer}.qrf:disabled{opacity:.6}
+#qab,#prodb{overflow-y:auto;-webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:0}
+.qstrip{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 8px;border-bottom:1px solid var(--line)}
+.qchip{display:inline-flex;align-items:baseline;gap:3px;padding:2px 9px;border-radius:999px;border:1px solid var(--b);background:rgba(9,27,44,.55);font-size:12px;line-height:1.5;color:var(--text);white-space:nowrap}.qchip b{font-weight:600}.qchip.none{border-color:rgba(255,177,61,.55);color:#ffcf7a}
+.qrow{padding:9px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}.qrow:last-of-type{border-bottom:0}
+.qtop{display:flex;gap:10px;align-items:baseline;min-width:0}.qk{flex:none;font:700 12px var(--mono);letter-spacing:.04em;color:var(--cy2);text-decoration:none}a.qk:hover{text-decoration:underline}
+.qs{min-width:0;font-size:13.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.qt{display:flex;flex-wrap:wrap;gap:5px}.qt .qchip{font-size:11.5px;padding:0 8px;line-height:1.55;font-weight:400;text-transform:none;letter-spacing:0}.qstrip .qchip{font-size:11.5px;padding:0 8px;text-transform:none;letter-spacing:0}.qage{padding:8px 0 2px;color:var(--mute);font-size:12px}
+@media(pointer:coarse){.qrf{min-height:40px;padding:0 14px}}
 #pvc.mapv{flex-direction:column}#pvc.mapv iframe{flex:1 1 0;min-height:160px}
 .pvs{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
 .pvs input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:16px var(--sans);outline:0}
@@ -1092,6 +1103,17 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
 #ctabs .fsz{display:inline-flex;gap:4px;margin-left:6px;flex:none}
 #ctabs .fsz .fszb{min-width:32px;justify-content:center;padding:0 8px!important;letter-spacing:0;text-transform:none;font-weight:700}
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
+/* In QA and In Prod live on the Today page only. iPad/Mac: Today and Alerts on top, In QA beside In Prod in the middle, Meetings, Overview and Services below; every panel scrolls inside itself. iPhone: one column. */
+html.scroll #app:not([data-p=today])>#left>#qap,html.scroll #app:not([data-p=today])>#left>#prodp{display:none!important}
+html.tab #app[data-p=today]>#left{grid-template-rows:minmax(0,1.15fr) minmax(0,1fr) minmax(0,.75fr)!important}
+html.tab.pt #app[data-p=today]>#left{grid-template-rows:minmax(0,1fr) minmax(0,1.1fr) minmax(0,.65fr)!important}
+html.tab #app[data-p=today]>#left>#qap{grid-column:1/4;grid-row:2}html.tab #app[data-p=today]>#left>#prodp{grid-column:4/7;grid-row:2}
+html.tab #app[data-p=today]>#left>#mtgp,html.tab #app[data-p=today]>#left>.panel:nth-child(1),html.tab #app[data-p=today]>#left>.panel:nth-child(2){grid-row:3}
+html.tab #app[data-p=today]>#left>#qap>.pb,html.tab #app[data-p=today]>#left>#prodp>.pb{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
+html.mob #app[data-p=today]>#left>#qap,html.mob #app[data-p=today]>#left>#prodp{flex:0 0 auto!important;min-width:0;height:clamp(280px,46dvh,440px)!important;min-height:280px!important}
+html.mob #app[data-p=today]>#left>#qap{order:3!important}html.mob #app[data-p=today]>#left>#prodp{order:4!important}
+html.mob #app[data-p=today]>#left>#mtgp{order:5!important}html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:6!important}html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:7!important}
+html.mob #qap>.pb,html.mob #prodp>.pb{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -1116,6 +1138,8 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
     <div class="panel" style="flex:1.1"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></svg></i>Services<small>from your activity</small></div><div class="pb" id="svc"></div></div>
     <div class="panel" style="flex:2.1"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/></svg></i>Today<small id="bdate"></small><a class="blink" href="/brief" target="_blank" rel="noopener">Full page ↗</a></div><div class="pb brief" id="brief"></div></div>
     <div class="panel" style="flex:.55;min-height:80px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/></svg></i>Alerts<small id="alc"></small></div><div class="pb" id="alerts"></div></div>
+    <div class="panel" id="qap" style="flex:1;min-height:120px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/></svg></i>In QA<small id="qac"></small><button class="qrf" type="button" aria-label="Refresh the In QA list">Refresh</button></div><div class="pb" id="qab"></div></div>
+    <div class="panel" id="prodp" style="flex:1;min-height:120px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3l8 4v5c0 4.5-3.2 8-8 9-4.8-1-8-4.5-8-9V7z"/><path d="M9 12l2 2 4-4"/></svg></i>In Prod<small id="prodc"></small><button class="qrf" type="button" aria-label="Refresh the In Prod list">Refresh</button></div><div class="pb" id="prodb"></div></div>
   </div>
 
   <div class="col" id="center">
@@ -1862,6 +1886,24 @@ function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now
   return calData.items.map(x=>({...x,s:new Date(x.start),e:new Date(x.end||x.start)})).filter(x=>!isNaN(x.s)&&(isNaN(x.e)?x.s:x.e)>now).map(x=>{
     const day=Math.round((new Date(x.s).setHours(0,0,0,0)-t0)/864e5),on=x.s<=now;
     return {cur:on,b:(on?'Now':day===0?'Today':day===1?'Tomorrow':x.s.toLocaleDateString([],{weekday:'short'}))+' \u00b7 '+hm(x.s)+(isNaN(x.e)||+x.e===+x.s?'':'\u2013'+hm(x.e)),t:x.title,link:x.link}})}
+
+/* ---- In QA: every ticket in the team's QA queue (the count_jql in state/brief_qa.json) with its testers; filled by proactive.py qa every 30 min ---- */
+let qaData=null;
+function qaAgo(t){if(!t)return'not loaded yet';const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
+function renderQAList(B,C,items,none){if(!B)return;const d=qaData;B.replaceChildren();C.textContent=d&&d.updated?items.length+(items.length===1?' ticket':' tickets'):'';
+  if(!d||!d.updated){B.append(el('div','mute','This list appears here after the first refresh. Tap Refresh.'));return}
+  if(!items.length){B.append(el('div','mute',none),el('div','qage','Updated '+qaAgo(d.updated)));return}
+  const by={};items.forEach(t=>{(t.testers.length?t.testers:['No tester']).forEach(n=>{by[n]=(by[n]||0)+1})});
+  const strip=el('div','qstrip');Object.entries(by).sort((a,b)=>b[1]-a[1]).forEach(([n,c])=>{const ch=el('span','qchip'+(n==='No tester'?' none':''));ch.append(el('b','',n.split(' ')[0]),document.createTextNode(' '+c));ch.title=n;strip.append(ch)});B.append(strip);
+  items.forEach(t=>{const r=el('div','qrow'),a=el(t.link?'a':'b','qk',t.key);if(t.link){a.href=t.link;a.target='_blank';a.rel='noopener'}
+    const sm=el('div','qs',t.summary),tt=el('div','qt');(t.testers.length?t.testers:['No tester']).forEach(n=>tt.append(el('span','qchip'+(n==='No tester'?' none':''),n)));
+    const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
+  B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
+function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.')}
+async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA()}}catch(e){}}
+document.querySelectorAll('.qrf').forEach(b=>b.onclick=async()=>{const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
+  try{await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
+  for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,5000));await loadQA();if(qaData&&qaData.updated>was)break}all.forEach(x=>{x.disabled=false;x.textContent='Refresh'})});
 async function loadMeetings(){if(window.__DEMO)return;try{calData=await fetch('/api/meetings').then(x=>x.json());renderMeetings()}catch(e){}}
 function renderMeetings(){const M=$('#mtgs');if(!M)return;const live=liveRows(),br=meetingsOf(lastState);
   let rows;if(live)rows=live;else if(br)rows=br.rows.map(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{1,3}T)?):\s*(.*)$/);return {b:sp?sp[1]:t,t:sp?sp[2]:''}});else return;
@@ -2219,7 +2261,7 @@ function renderGo(){
   const g=el('div','insgrid');g.append(tile(String(d.trips.length),'Trips'),tile(kmFmt(km),'Distance'),tile(minFmt(sec),'Road time'),tile(String(arr),'Arrived'));I.append(g);
   if(top)I.append(el('div','insrow','Most visited: '+top.title+' ('+(top.count||1)+'\u00d7)'));
   if(last)I.append(el('div','insrow','Last trip: '+last.title+' \u00b7 '+ago(last.t)))}
-renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);loadMeetings();setInterval(loadMeetings,60000);setInterval(renderMeetings,20000);setInterval(tickBanner,15000);addEventListener('resize',()=>{const T=$('#bt');if(T)T.dataset.sig=''; renderBanner()});
+renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInterval(loadSlackAlerts,20000);loadMeetings();setInterval(loadMeetings,60000);loadQA();setInterval(loadQA,300000);setInterval(renderMeetings,20000);setInterval(tickBanner,15000);addEventListener('resize',()=>{const T=$('#bt');if(T)T.dataset.sig=''; renderBanner()});
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
