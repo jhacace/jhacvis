@@ -1143,6 +1143,17 @@ html.mob .bcar{width:26px}html.mob .bcar svg{width:22px}
 #qclr:hover{background:rgba(120,215,255,.3)}#q:not(:placeholder-shown)~#qclr{display:flex}
 @media(pointer:coarse){#qclr{width:32px;height:32px;right:6px;top:6px;font-size:22px}html .qwrap #q{padding-right:46px!important}}
 .al.slack.tap{cursor:pointer}.al.slack.tap:hover{border-color:rgba(var(--acc),.6)}.al.slack.tap:focus-visible{outline:2px solid rgba(var(--acc),.8);outline-offset:1px}
+.bmchip{display:inline-flex;align-items:stretch;border-radius:inherit}.bmchip .qchip.bm{border-top-right-radius:0;border-bottom-right-radius:0;border-right:0}
+.bmx{flex:none;width:26px;background:rgba(79,216,255,.06);border:1px solid var(--b);border-left:1px solid rgba(120,215,255,.18);border-radius:0 6px 6px 0;color:var(--mute);font:400 17px/1 var(--sans);cursor:pointer;padding:0}.bmx:hover{color:#ff9aa2;background:rgba(255,90,78,.12)}
+@media(pointer:coarse){.bmx{width:36px}}
+#qbm{display:none;position:absolute;right:38px;top:7px;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:rgba(120,215,255,.12);color:var(--cy2);align-items:center;justify-content:center;cursor:pointer}#qbm svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}#qbm:hover{background:rgba(120,215,255,.28)}
+#q:not(:placeholder-shown)~#qbm{display:flex}html .qwrap #q{padding-right:72px!important}
+@media(pointer:coarse){#qbm{width:32px;height:32px;right:44px;top:6px}html .qwrap #q{padding-right:84px!important}}
+.mbk{background:none;border:0;color:var(--mute);padding:3px 4px;margin-left:8px;cursor:pointer;vertical-align:middle;opacity:.55}.mbk:hover{opacity:1;color:var(--cy2)}.mbk svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+@media(pointer:coarse){.mbk{padding:8px;opacity:.8}}
+.bmform{flex:none;margin:6px 10px 0;padding:10px 12px;border:1px solid rgba(var(--acc),.5);border-radius:10px;background:rgba(6,20,34,.92);display:flex;flex-direction:column;gap:8px}
+.bmh{font:700 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--cy2)}.bmpv{font-size:12.5px;color:var(--mute);line-height:1.35;max-height:3.9em;overflow:hidden}
+.bmrow{display:flex;gap:8px;align-items:center}.bmrow input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b2);background:rgba(9,27,44,.6);color:var(--text);font:15px var(--sans);outline:0}.bmrow input:focus{border-color:var(--cy2)}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -1198,7 +1209,7 @@ html.mob .bcar{width:26px}html.mob .bcar svg{width:22px}
       <div id="qa" class="qa" aria-label="Quick actions"></div>
       <div id="caption" class="caption"></div>
       <div id="atts" hidden></div>
-      <form id="cmd"><button id="attach" type="button" title="Attach a photo or file" aria-label="Attach a photo or file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.6 1.6 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="pick" accept="image/*,application/pdf,.txt,.md,.csv,.json,.log" multiple hidden><div class="qwrap"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="qclr" type="button" aria-label="Clear the text" title="Clear the text">&times;</button></div><button id="send" type="submit" title="Send">➤</button></form></div>
+      <form id="cmd"><button id="attach" type="button" title="Attach a photo or file" aria-label="Attach a photo or file"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 0 1-7.1-7.1l8.5-8.5a3.3 3.3 0 0 1 4.7 4.7l-8.5 8.5a1.6 1.6 0 0 1-2.4-2.4l7.8-7.8"/></svg></button><input type="file" id="pick" accept="image/*,application/pdf,.txt,.md,.csv,.json,.log" multiple hidden><div class="qwrap"><textarea id="q" rows="1" placeholder="> Enter command or speak…"></textarea><button id="qbm" type="button" aria-label="Save this as a shortcut" title="Save this as a shortcut"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/></svg></button><button id="qclr" type="button" aria-label="Clear the text" title="Clear the text">&times;</button></div><button id="send" type="submit" title="Send">➤</button></form></div>
     <div class="panel" style="flex:.7"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg></i>Current operations<small id="opc"></small></div><div class="pb" id="ops"></div></div>
     <div class="panel" style="flex:.6"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2h.01"/></svg></i>Needs you<small id="ndc"></small></div><div class="pb" id="needs"></div></div>
     <div class="panel" id="mtgp" style="flex:1;min-height:110px"><div class="ph"><i aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></i>Meetings<small id="mtc"></small></div><div class="pb" id="mtgs"></div></div>
@@ -1465,7 +1476,8 @@ let curTag='all';
 const tagOf=t=>{const m=String(t).match(/^\[\[scope:(\w+)\]\]\s*/);return m?{sc:m[1],clean:String(t).slice(m[0].length)}:{sc:'all',clean:String(t)}};
 function add(kind,text,via,by,ask){if(kind==='u'){const g=tagOf(text);text=g.clean;curTag=g.sc}const m=el('div','m '+kind);m.dataset.sc=curTag;m.hidden=scope!=='all'&&curTag!==scope;if(kind!=='u'&&curTag!=='all'&&curTag!==scope)ctabDot(curTag,true);if(kind==='a'&&via==='gemini')m.append(el('div','via','BACKUP · '+String(by||'AI').toUpperCase()+' (chat only)'));if(kind==='a'&&via==='local')m.append(el('div','via ok','INSTANT · NO AI USED'));if(kind==='a'&&via==='ollama')m.append(el('div','via ok',String(by||'Local AI').toUpperCase()+' · FREE · ON THIS MAC'));if(kind==='a')m.append(md(text));else m.append(document.createTextNode(text));
   if(kind==='a'&&via==='ollama'&&ask){const b=el('button','btn','Ask Claude instead');b.type='button';b.style.cssText='margin-top:8px;min-height:36px';b.onclick=()=>{b.disabled=true;send('[[claude]] '+ask)};m.append(b)}
-  if(kind==='a'){nowSay(text);m.classList.add('rd');m.title='Tap to hear this again';m.onclick=e=>{if(e.target.closest('a,button,input,select,summary,textarea'))return;if(String(getSelection()).trim())return;reread(text)}}m.append(el('time','',hhmm()));log.append(m);log.scrollTop=log.scrollHeight}
+  if(kind==='u'){const bk=el('button','mbk');bk.type='button';bk.title='Save this as a shortcut';bk.setAttribute('aria-label','Save this as a shortcut');bk.append(icon('bookmark'));bk.onclick=e=>{e.stopPropagation();bmOpen(text)};m._bk=bk}
+  if(kind==='a'){nowSay(text);m.classList.add('rd');m.title='Tap to hear this again';m.onclick=e=>{if(e.target.closest('a,button,input,select,summary,textarea'))return;if(String(getSelection()).trim())return;reread(text)}}m.append(el('time','',hhmm()));if(m._bk)m.append(m._bk);log.append(m);log.scrollTop=log.scrollHeight}
 
 /* ---- approvals ---- */
 function decide(id,dc){post('/api/approve',{id,decision:dc})}
@@ -1508,9 +1520,12 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
     else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
-function send(t,force){t=t.trim();const fl=atts.filter(a=>a.id);if((!t&&!fl.length)||(busy&&!force)||atts.some(a=>!a.id&&!a.err))return;
+const BMCMD=/^(?:please )?bookmark(?: this| that| it| the topic| this topic)?(?:\s+(?:as|called|named))?\s*[\"\u201c']?([^\"\u201d']{0,28}?)[\"\u201d']?[.!]?$/i;
+function send(t,force){t=t.trim();
+  {const m=BMCMD.exec(t);if(m){if(!lastAsk){add('a','Ask me something first, then say \u201cbookmark this as \u2026\u201d and I will keep it as a shortcut.','local');return}
+    const label=(m[1]||'').trim()||bmGuess(lastAsk);bmSave(label,lastAsk).then(ok=>{if(ok)add('a','Bookmarked \u201c'+label+'\u201d. It is now a shortcut next to Brief me; tap it any time.','local')});return}}const fl=atts.filter(a=>a.id);if((!t&&!fl.length)||(busy&&!force)||atts.some(a=>!a.id&&!a.err))return;
   if(!pv.hidden&&/^(?:jhacvis[, ]+)?(?:please )?(?:close|hide|dismiss|remove|stop|exit)(?: the)?(?: youtube)? (?:video|player|preview|screen|picture|image)(?: please)?[.!]?$/i.test(t)){pvClose();return}   /* instant, no model needed */
-  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,files:fl.map(a=>a.id),names:fl.map(a=>({id:a.id,name:a.name})),cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')});if(fl.length){atts=[];drawAtts()}}
+  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}lastAsk=t;post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,files:fl.map(a=>a.id),names:fl.map(a=>({id:a.id,name:a.name})),cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')});if(fl.length){atts=[];drawAtts()}}
 /* ---- chat tabs: separate chats for Slack and Jira (add another entry here to add a tab) ---- */
 const ICO={
  all:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
@@ -1524,7 +1539,8 @@ const ICO={
  diamond:'<path d="M12 3l8 9-8 9-8-9z"/>',
  clock:'<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3.5 2"/>',
  power:'<path d="M12 3v8M6.3 6.8a8 8 0 1 0 11.4 0"/>',
- alert:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2h.01"/>'};
+ alert:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.2h.01"/>',
+ bookmark:'<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1z"/>'};
 const icon=n=>{const s=document.createElement('span');s.className='ico';s.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(ICO[n]||'')+'</svg>';return s};
 const SCOPES={all:{label:'All',icon:'all',ph:'> Enter command or speak\u2026'},
  slack:{label:'Slack',icon:'hash',ph:'> Ask about Slack\u2026',empty:'No Slack chats yet. Ask below or tap a shortcut.',
@@ -1532,7 +1548,7 @@ const SCOPES={all:{label:'All',icon:'all',ph:'> Enter command or speak\u2026'},
  jira:{label:'Jira',icon:'diamond',ph:'> Ask about Jira\u2026',empty:'No Jira chats yet. Ask below or tap a shortcut.',
   chips:[['diamond','My QA tickets','List the GD2 tickets in QA where I am the tester.'],['urgent','Blocked','Show Jira issues assigned to me that are blocked or flagged.'],['clock','Due soon','Show Jira issues assigned to me that are due within 7 days.']]}};
 let scope='all';try{scope=localStorage.getItem('jhacvis_scope')||'all'}catch(e){}if(!SCOPES[scope])scope='all';
-let baseChips=[];
+let baseChips=[],bms=[],lastAsk='';
 function ctabDot(sc,on){const d=document.querySelector('#ctabs [data-sc="'+sc+'"] .dot');if(d)d.classList.toggle('on',!!on)}
 function setScope(sc,quiet){if(!SCOPES[sc])sc='all';scope=sc;try{localStorage.setItem('jhacvis_scope',sc)}catch(e){}
   document.querySelectorAll('#ctabs button').forEach(b=>b.classList.toggle('on',b.dataset.sc===sc));ctabDot(sc,false);
@@ -1540,7 +1556,23 @@ function setScope(sc,quiet){if(!SCOPES[sc])sc='all';scope=sc;try{localStorage.se
   const old=$('#tabhint');if(old)old.remove();if(!shown&&SCOPES[sc].empty){const h=el('div','tabhint',SCOPES[sc].empty);h.id='tabhint';log.append(h)}
   const qa=$('#qa');qa.replaceChildren();
   if(SCOPES[sc].chips)SCOPES[sc].chips.forEach(([i,l,p])=>{const b=el('button','qchip');b.append(icon(i),document.createTextNode(l));b.type='button';b.title=l;b.setAttribute('aria-label',l);b.onclick=()=>send(p);qa.append(b)});else baseChips.forEach(c=>qa.append(c));
-  $('#q').placeholder=SCOPES[sc].ph;log.scrollTop=log.scrollHeight}
+  renderBookmarks();$('#q').placeholder=SCOPES[sc].ph;log.scrollTop=log.scrollHeight}
+/* ---- bookmarks: topics you keep as shortcut chips beside Brief me, Urgent... (saved on the Mac, so every device has them) ---- */
+function renderBookmarks(){document.querySelectorAll('.bmchip').forEach(n=>n.remove());
+  const mk=b=>{const w=el('span','bmchip'),c=el('button','qchip bm');c.type='button';c.append(icon('bookmark'),document.createTextNode(b.label));c.title=b.text.slice(0,140);c.setAttribute('aria-label','Shortcut: '+b.label);c.onclick=()=>send(b.text);
+    const x=el('button','bmx','\u00d7');x.type='button';x.title='Remove this bookmark';x.setAttribute('aria-label','Remove the bookmark '+b.label);x.onclick=async e=>{e.stopPropagation();try{const r=await post('/api/bookmarks',{action:'del',id:b.id});if(r&&r.items){bms=r.items;renderBookmarks()}}catch(err){}};w.append(c,x);return w};
+  bms.filter(b=>b.scope===scope).forEach(b=>$('#qa').append(mk(b)));
+  bms.filter(b=>b.scope==='all').forEach(b=>$('#nowq').append(mk(b)))}
+async function loadBookmarks(){try{const r=await fetch('/api/bookmarks');if(r.ok){bms=(await r.json()).items||[];renderBookmarks()}}catch(e){}}
+function bmGuess(t){const w=String(t).replace(/\[\[[^\]]*\]\]/g,'').replace(/[^\w\s'-]/g,' ').split(/\s+/).filter(Boolean).slice(0,3).join(' ');return w?w.charAt(0).toUpperCase()+w.slice(1):'Topic'}
+async function bmSave(label,text){try{const r=await post('/api/bookmarks',{action:'add',label,text,scope});if(r&&r.ok){bms=r.items;renderBookmarks();return true}add('e',(r&&r.error)||'Could not save that bookmark.')}catch(e){add('e','Could not save that bookmark.')}return false}
+function bmOpen(text,label){text=String(text||'').trim();if(!text){return}const old=$('#bmform');if(old)old.remove();
+  const f=el('form','bmform');f.id='bmform';const li=document.createElement('input');li.maxLength=28;li.value=label||bmGuess(text);li.setAttribute('aria-label','Name for this shortcut');li.autocomplete='off';
+  const pv=el('div','bmpv',text.length>110?text.slice(0,110)+'\u2026':text),sv=el('button','btn main','Save'),cx=el('button','btn','Cancel');sv.type='submit';cx.type='button';
+  cx.onclick=()=>f.remove();f.onkeydown=e=>{if(e.key==='Escape'){e.stopPropagation();f.remove()}};
+  f.onsubmit=async e=>{e.preventDefault();const l=li.value.trim();if(!l)return;sv.disabled=true;if(await bmSave(l,text))f.remove();else sv.disabled=false};
+  const row=el('div','bmrow');row.append(li,sv,cx);f.append(el('div','bmh','Save as a shortcut'),pv,row);$('#cmd').before(f);li.focus();li.select()}
+$('#qbm').onclick=()=>bmOpen($('#q').value);
 Object.entries(SCOPES).forEach(([k,v])=>{const b=el('button','');b.type='button';b.dataset.sc=k;b.setAttribute('role','tab');
   b.append(icon(v.icon),el('span','',v.label),el('i','dot'));b.onclick=()=>setScope(k);$('#ctabs').append(b)});
 setScope(scope);
@@ -1816,7 +1848,7 @@ function phoneTalk(){
 [['brief','Brief me','Give me my morning brief for today.'],['urgent','Urgent','Check for anything urgent across email, Slack and Jira right now.'],
  ['prep','Prep meeting','Prep me for my next meeting.'],['wrap','Wrap up','Give me an end-of-day wrap-up.']].forEach(([i,l,p])=>{
   [$('#qa'),$('#nowq')].forEach(h=>{const b=el('button','qchip');b.append(icon(i),document.createTextNode(l));b.type='button';b.title=l;b.setAttribute('aria-label',l);b.onclick=()=>send(p);h.append(b)})});
-baseChips=Array.from($('#qa').children);setScope(scope);
+baseChips=Array.from($('#qa').children);setScope(scope);loadBookmarks();
 const TRY=['pause the music','navigate home','what is on my calendar today?','volume 30','play some jazz','correct my grammar: me and him goes'];let ti=0;
 setInterval(()=>{const q=$('#q');if(q&&!q.value&&document.activeElement!==q){ti=(ti+1)%TRY.length;q.placeholder='> Try: '+TRY[ti]}},6000);
 function go(t){$('#app').dataset.t=t;

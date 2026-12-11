@@ -32,6 +32,7 @@ import subprocess
 import sys
 import threading
 import time
+import uuid
 import webbrowser
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -1541,6 +1542,55 @@ async def note_endpoint(request):
     return JSONResponse({"ok": True})
 
 
+BOOKMARKS_FILE = HOME / "state" / "bookmarks.json"   # the user's own saved topics (shortcut chips in the Command Console)
+BOOKMARK_MAX = 24
+
+
+def _bm_load() -> list:
+    try:
+        d = json.loads(BOOKMARKS_FILE.read_text())
+        return [b for b in d if isinstance(b, dict) and b.get("id") and b.get("label") and b.get("text")] if isinstance(d, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+async def bookmarks_endpoint(request):
+    """Saved topics shown as shortcut chips next to Brief me, Urgent... GET lists. POST {"action":"add","label","text","scope"} or
+    {"action":"del","id"} (admin). Shared by every device."""
+    if request.method == "POST":
+        if (err := _guard(request, post=True, admin=True)):
+            return err
+        try:
+            b = await request.json()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "bad request"}, status_code=400)
+        items = _bm_load()
+        if b.get("action") == "add":
+            label = " ".join(str(b.get("label", "")).split())[:28]
+            text = str(b.get("text", "")).strip()[:1200]
+            scope = b.get("scope") if b.get("scope") in ("all", "slack", "jira") else "all"
+            if not label or not text:
+                return JSONResponse({"ok": False, "error": "give it a name and some text"}, status_code=400)
+            same = next((i for i in items if i["text"] == text and i.get("scope") == scope), None)
+            if same:
+                same["label"] = label                       # the same topic again just renames it
+            elif len(items) >= BOOKMARK_MAX:
+                return JSONResponse({"ok": False, "error": f"{BOOKMARK_MAX} bookmarks is the limit: remove one first"}, status_code=400)
+            else:
+                items.append({"id": uuid.uuid4().hex[:8], "label": label, "text": text, "scope": scope, "t": time.time()})
+        elif b.get("action") == "del":
+            items = [i for i in items if i["id"] != str(b.get("id", ""))]
+        else:
+            return JSONResponse({"ok": False, "error": "unknown action"}, status_code=400)
+        BOOKMARKS_FILE.parent.mkdir(exist_ok=True)
+        BOOKMARKS_FILE.write_text(json.dumps(items))
+        BOOKMARKS_FILE.chmod(0o600)
+        return JSONResponse({"ok": True, "items": items})
+    if (err := _guard(request)):
+        return err
+    return JSONResponse({"items": _bm_load()})
+
+
 async def skip_endpoint(request):
     """Skip the statement the Mac's voice is on; the next one plays. Admin only."""
     if (err := _guard(request, post=True, admin=True)):
@@ -1792,7 +1842,7 @@ app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]), Route("/api/upload", upload, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/skip", skip_endpoint, methods=["POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/skip", skip_endpoint, methods=["POST"]), Route("/api/bookmarks", bookmarks_endpoint, methods=["GET", "POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),

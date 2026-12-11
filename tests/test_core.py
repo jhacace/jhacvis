@@ -2465,3 +2465,53 @@ class SkipSpeechTests(unittest.TestCase):
         import webui
         for needle in ('id="skip"', "function vSkip()", "function reread(", "m.onclick=e=>{if(e.target.closest('a,button"):
             self.assertIn(needle, webui.PAGE)
+
+
+class BookmarkTests(unittest.TestCase):
+    def setUp(self):
+        import webui, tempfile, pathlib
+        from unittest import mock
+        from starlette.testclient import TestClient
+        self.d = tempfile.TemporaryDirectory()
+        self.p = mock.patch.object(webui, "BOOKMARKS_FILE", pathlib.Path(self.d.name) / "bm.json")
+        self.p.start()
+        self.base = f"http://127.0.0.1:{webui.PORT}"
+        self.c = TestClient(webui.app, base_url=self.base, follow_redirects=False)
+        self.c.get(f"/?token={webui.TOKEN}")
+        self.O = {"origin": self.base}
+
+    def tearDown(self):
+        self.p.stop(); self.d.cleanup()
+
+    def post(self, **b):
+        return self.c.post("/api/bookmarks", json=b, headers=self.O)
+
+    def test_add_list_rename_and_delete(self):
+        r = self.post(action="add", label="  Sprint   status ", text="What changed in the sprint?", scope="slack").json()
+        self.assertEqual([(i["label"], i["scope"]) for i in r["items"]], [("Sprint status", "slack")])
+        self.assertEqual(self.post(action="add", label="Sprint", text="What changed in the sprint?", scope="slack").json()["items"][0]["label"], "Sprint")   # same topic: renamed, not doubled
+        self.assertEqual(len(self.c.get("/api/bookmarks").json()["items"]), 1)
+        bid = self.c.get("/api/bookmarks").json()["items"][0]["id"]
+        self.assertEqual(self.post(action="del", id=bid).json()["items"], [])
+
+    def test_rules(self):
+        self.assertEqual(self.post(action="add", label="", text="x").status_code, 400)
+        self.assertEqual(self.post(action="nope").status_code, 400)
+        self.assertEqual(self.post(action="add", label="L", text="t", scope="weird").json()["items"][0]["scope"], "all")
+        import webui
+        for k in range(webui.BOOKMARK_MAX):
+            self.post(action="add", label=f"b{k}", text=f"topic {k}")
+        r = self.post(action="add", label="one too many", text="another topic")
+        self.assertEqual(r.status_code, 400)
+
+    def test_needs_login(self):
+        from starlette.testclient import TestClient
+        import webui
+        anon = TestClient(webui.app, base_url=self.base, follow_redirects=False)
+        self.assertEqual(anon.get("/api/bookmarks").status_code, 401)
+        self.assertEqual(anon.post("/api/bookmarks", json={"action": "add", "label": "a", "text": "b"}, headers=self.O).status_code, 401)
+
+    def test_page_has_the_bookmark_pieces(self):
+        import webui
+        for needle in ('id="qbm"', "function bmOpen(", "const BMCMD=", "function renderBookmarks()", "class=\"bmform\"" if False else "'bmform'"):
+            self.assertIn(needle, webui.PAGE)
