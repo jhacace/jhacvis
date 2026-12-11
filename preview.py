@@ -7,6 +7,7 @@ with no access to the Jhacvis page, cookies or tokens.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 from pathlib import Path
 from typing import Callable
@@ -187,6 +188,7 @@ def maps_event(place: str = "", origin: str = "", destination: str = "", view: s
     flag, travel = _MODES.get(str(mode).lower(), _MODES["driving"])
     sat = "&t=k" if str(view).lower() in ("satellite", "earth", "aerial") else ""
     here = bool(destination and not origin)
+    pinned = ""
     if destination:
         # No origin = "from where I am": the Mac can't know that, so the device that asked supplies its own position (see
         # the page's pvOpen). Until then the embed shows the destination itself.
@@ -199,12 +201,30 @@ def maps_event(place: str = "", origin: str = "", destination: str = "", view: s
         embed = f"https://www.google.com/maps?q={quote(place)}{sat}&output=embed"
         ext = f"https://www.google.com/maps/search/?api=1&query={quote(place)}"
         label, target = place, place
+        pinned = place
     else:
         raise ValueError("give a place, or a destination (with an optional origin)")
     ev = {"type": "preview", "kind": "map", "url": embed, "href": ext, "earth": earth_url(target),
           "title": _clean(title, 120) or ("Directions: " if destination else "Map: ") + label}
+    if pinned and not sat:
+        ev["place"] = pinned           # lets pin_place() give it coordinates so the page can draw it on the free map
     if here:
         ev.update(here=True, dest=destination, flag=flag, sat=bool(sat), title=_clean(title, 120) or "Directions to " + destination)
+    return ev
+
+
+def pin_place(ev: dict) -> dict:
+    """Give a place-only map event its coordinates (the pin in a Google link, written coordinates, or the free OpenStreetMap search)
+    so the page draws it on the free map instead of Google's embed. Unchanged if the place cannot be found."""
+    place = ev.get("place")
+    if ev.get("kind") != "map" or not place:
+        return ev
+    try:
+        import routing
+        p = routing.locate(place)
+    except Exception:                      # not found, offline, rate limited: the Google embed shows it as before
+        return ev
+    ev.update(lat=p["lat"], lon=p["lon"], name=_clean(p["name"], 160))
     return ev
 
 
@@ -251,6 +271,7 @@ async def show_preview(args: dict) -> dict:
 async def show_map(args: dict) -> dict:
     try:
         ev = maps_event(args.get("place", ""), args.get("origin", ""), args.get("destination", ""), args.get("view", "map"), args.get("mode", "driving"))
+        ev = await asyncio.to_thread(pin_place, ev)
         if _emit:
             _emit(ev)
         return _ok(f"showing {ev['title']} on the stage")

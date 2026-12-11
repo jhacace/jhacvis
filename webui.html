@@ -222,6 +222,9 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .gmhud{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:14px;padding:8px 14px;border-radius:14px;background:rgba(2,12,26,.82);color:#dcecff;border:1px solid var(--line)}
 .gmspd{display:flex;align-items:baseline;gap:4px}.gmspd b{font-size:28px;font-variant-numeric:tabular-nums}.gmspd small,.gmeta small{opacity:.7;font-size:12px}.gmeta{margin-left:auto;text-align:right;display:flex;flex-direction:column}.gmeta b{font-size:18px}
 #pvc.nf{flex-direction:column;overflow:auto;padding:6px 0}.nfw{display:flex;flex-direction:column;width:100%}.nfw>.nft{padding:12px 14px 4px;font-weight:600}.nfw>.mute{padding:0 14px 10px}.nfw>.wzgo{margin:12px 14px}
+.pmbar{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:14px;background:rgba(2,12,26,.86);color:#dcecff;border:1px solid var(--line)}
+.pmtx{display:flex;flex-direction:column;min-width:0;flex:1}.pmtx b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pmtx small{opacity:.7;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(pointer:coarse){.pmbar .btn{min-height:44px;padding:0 16px}}
 #pvc.mapv{flex-direction:column}#pvc.mapv iframe{flex:1 1 0;min-height:160px}
 .pvs{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
 .pvs input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:16px var(--sans);outline:0}
@@ -1270,7 +1273,7 @@ function earthRect(){const r=pvc.getBoundingClientRect();return{x:Math.round(r.l
 function earthSync(){if(earthOn)nat(Object.assign({a:'earth_rect'},earthRect()))}
 function earthOff(){if(earthOn){earthOn=false;nat({a:'earth_close'})}}
 if(window.ResizeObserver)new ResizeObserver(earthSync).observe(pvc);addEventListener('resize',earthSync);
-function pvClose(){GM.drop();earthOff();document.documentElement.classList.remove('drv');const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
+function pvClose(){GM.drop();PM.drop();earthOff();document.documentElement.classList.remove('drv');const wasMap=driveMap.on;driveMap.on=false;pvc.dataset.live='';pv.hidden=true;pvFull(false);pvc.className='';$('#stage').classList.remove('pv');pvc.replaceChildren();$('#pvo').hidden=true;if(wasMap){try{renderRoute()}catch(e){}}}   /* closing the map only hides the preview: the drive and its turn-by-turn carry on; the Map button just updates */
 /* this device's own position (the phone or iPad in your hand, not the Mac running the server) */
 async function devicePos(){if(lastPos&&Date.now()-lastPos.t<(lastPos.approx?3600000:120000))return[lastPos.lat,lastPos.lon];
   const c=await bestFix(8000,100);if(c){setFix(c);return[c.lat,c.lon]}return null}
@@ -1278,13 +1281,17 @@ async function pvOpen(ev){
   if(ev.here&&ev.dest){const pos=await devicePos();   /* directions from where THIS device is */
     if(pos)ev=Object.assign({},ev,{url:'https://www.google.com/maps?saddr='+pos[0].toFixed(5)+','+pos[1].toFixed(5)+'&daddr='+encodeURIComponent(ev.dest)+'&dirflg='+(/^[dwrb]$/.test(ev.flag)?ev.flag:'d')+(ev.sat?'&t=k':'')+'&output=embed'});
     else ev=Object.assign({},ev,{title:ev.title+' (location is off on this device, showing the destination)'})}
-  earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(false);if(typeof pg==='function'&&document.documentElement.classList.contains('mob')&&$('#app').dataset.p!=='home')pg('home');   /* only the iPhone changes page; Mac and iPad show it in the Jhacvis column right where you are */   /* video plays inside the Jhacvis window, never full screen */pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=false;$('#pvf').textContent='Full screen';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
+  PM.drop();earthOff();driveMap.on=!!ev.live;document.documentElement.classList.toggle('drv',!!ev.live);pvc.dataset.live=ev.live?'1':'';pvFull(false);if(typeof pg==='function'&&document.documentElement.classList.contains('mob')&&$('#app').dataset.p!=='home')pg('home');   /* only the iPhone changes page; Mac and iPad show it in the Jhacvis column right where you are */   /* video plays inside the Jhacvis window, never full screen */pvc.replaceChildren();pvc.className='';$('#pvt').textContent=ev.title||'Preview';$('#pvf').hidden=false;$('#pvf').textContent='Full screen';const o=$('#pvo');o.hidden=true;$('#pve').hidden=true;$('#pvd').hidden=true;{const g=$('#pvg');g.hidden=!ev.live;g.classList.add('gbtn');g.textContent=guideOn()?'Voice on':'Voice off';g.onclick=()=>{const on=!guideOn();try{localStorage.setItem('jhacvis_guide',on?'1':'0')}catch(e){}if(!on)vStop();document.querySelectorAll('.gbtn').forEach(x=>x.textContent=on?'Voice on':'Voice off')}}let k=ev.kind;
   if(k==='image'){const i=document.createElement('img');i.alt=ev.title||'';i.src=ev.url;pvc.append(i)}
   else if(k==='html'||k==='pdf'){const f=document.createElement('iframe');f.title=ev.title||'Preview';f.referrerPolicy='no-referrer';
     f.setAttribute('sandbox','');f.src=ev.url;pvc.append(f)}
   else if(k==='earth'&&/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')&&window.webkit&&window.webkit.messageHandlers&&window.webkit.messageHandlers.jhacvis){
     pvc.append(el('div','pvt','Loading Google Earth…'));$('#stage').classList.add('pv');pv.hidden=false;
     earthOn=true;requestAnimationFrame(()=>requestAnimationFrame(()=>nat(Object.assign({a:'earth',url:ev.earth},earthRect()))));return}
+  else if(k==='map'&&ev.lat!=null&&ev.lon!=null&&!ev.live&&!ev.here&&/^https:\/\/www\.google\.com\/maps\?/.test(ev.url||'')){pvc.className='mapv';const bx=pinView(ev);pvc.append(bx);
+    const d=$('#pvd'),on=()=>{try{return localStorage.getItem('jhacvis_mapdark')!=='0'}catch(e){return true}};bx.classList.toggle('mapdark',on());d.hidden=false;d.textContent=on()?'Light':'Dark';d.onclick=()=>{try{localStorage.setItem('jhacvis_mapdark',on()?'0':'1')}catch(e){}bx.classList.toggle('mapdark',on());d.textContent=on()?'Light':'Dark'};
+    if(/^https:\/\/www\.google\.com\/maps\//.test(ev.href||'')){o.href=ev.href;o.textContent='Maps';o.setAttribute('aria-label','Open this in Google Maps');o.hidden=false}
+    if(/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')){const e=$('#pve');e.href=ev.earth;e.textContent='Earth';e.hidden=false}}
   else if(k==='map'||k==='earth'){const ok=/^https:\/\/www\.google\.com\/maps\?/.test(ev.url||'');
     if(!ok)pvc.append(el('div','pvt','Not a valid map.'));
     else{const f=document.createElement('iframe');f.title=ev.title||'Map';f.src=ev.url;f.referrerPolicy='no-referrer-when-downgrade';f.allow='fullscreen';
@@ -2010,6 +2017,20 @@ GM.mount=()=>{const box=el('div','gmbox'),mapEl=el('div','gmmap'),hud=el('div','
   }).catch(()=>GM.fallback(box));
   return box};
 GM.fallback=box=>{if(GM.box!==box)return;GM.drop();const f=document.createElement('iframe');f.title='Map';f.referrerPolicy='no-referrer-when-downgrade';f.src=driveUrl(rtPos);f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-forms');box.replaceChildren(f)};
+/* a place or coordinates (not a drive) on the free map: pin, Drive here, and the Google link; no Google embed to click into by mistake */
+const PM={map:null};PM.drop=()=>{try{PM.map&&PM.map.remove()}catch(e){}PM.map=null};
+function pinView(ev){const box=el('div','gmbox'),mapEl=el('div','gmmap'),bar=el('div','pmbar'),nm=String(ev.name||'').split(', ');
+  const tx=el('div','pmtx');tx.append(el('b','',nm[0]||ev.lat.toFixed(5)+', '+ev.lon.toFixed(5)),el('small','',nm.slice(1,4).join(', ')||(nm[0]?'':'coordinates')));
+  const dr=el('button','btn main','Drive here');dr.type='button';
+  dr.onclick=async()=>{dr.disabled=true;await getRoute(ev.lat.toFixed(6)+','+ev.lon.toFixed(6),{label:nm[0]+(nm[1]?', '+nm[1]:'')});if(rt)await showDriveMap();else dr.disabled=false};
+  bar.append(tx,dr);box.append(mapEl,bar);
+  GM.api().then(()=>{if(!pvc.contains(box))return;PM.drop();const m=PM.map=new maplibregl.Map({container:mapEl,style:'https://tiles.openfreemap.org/styles/liberty',center:[ev.lon,ev.lat],zoom:15.5,attributionControl:{compact:true}});
+    new maplibregl.Marker({color:'#37a3ff'}).setLngLat([ev.lon,ev.lat]).addTo(m);m.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-right');
+    try{new ResizeObserver(()=>{try{m.resize()}catch(e){}}).observe(box)}catch(e){}
+    m.on('resize',()=>setTimeout(()=>{const a=box.querySelector('.maplibregl-ctrl-attrib');if(a)a.classList.remove('maplibregl-compact-show')},0));
+    m.on('load',()=>{const a=box.querySelector('.maplibregl-ctrl-attrib');if(a)a.classList.remove('maplibregl-compact-show')})
+  }).catch(()=>{if(!pvc.contains(box))return;const f=document.createElement('iframe');f.title='Map';f.referrerPolicy='no-referrer-when-downgrade';f.src=ev.url;f.setAttribute('sandbox','allow-scripts allow-same-origin allow-popups allow-forms');box.replaceChildren(f)});   /* library or tiles unreachable: Google's embed, as before */
+  return box}
 GM.route=()=>{if(!GM.map||!GM.ready||!rt||!rt.path)return;const m=GM.map,data={type:'Feature',geometry:{type:'LineString',coordinates:rt.path.map(p=>[p[1],p[0]])}};
   if(m.getSource('rt'))m.getSource('rt').setData(data);else{m.addSource('rt',{type:'geojson',data});
     m.addLayer({id:'rt-c',type:'line',source:'rt',layout:{'line-cap':'round','line-join':'round'},paint:{'line-color':'#0b3d91','line-width':12}});

@@ -316,6 +316,38 @@ def place_from_link(text: str) -> dict:
     raise RouteError("I could not read a place out of that link. In Google Maps open the place, tap Share, Copy link, and paste that.")
 
 
+_DMS = __import__("re").compile(r"""(\d{1,3})\s*[°d]\s*(\d{1,2})\s*['′m]\s*(\d{1,2}(?:\.\d+)?)\s*["″s]?\s*([NSEW])""", __import__("re").I)
+
+
+def parse_coords(text: str):
+    """(lat, lon) written in the text: '14.5875, 121.0139' or degrees-minutes-seconds like 14°35'15.0"N 121°00'50.1"E; else None."""
+    t = str(text)
+    if (m := _COORD.match(t)):
+        la, lo = float(m.group(1)), float(m.group(2))
+        return (la, lo) if -90 <= la <= 90 and -180 <= lo <= 180 else None
+    hits = _DMS.findall(t)
+    if len(hits) >= 2:
+        vals = {}
+        for d, mi, se, h in hits[:2]:
+            v = float(d) + float(mi) / 60 + float(se) / 3600
+            h = h.upper()
+            vals["lat" if h in "NS" else "lon"] = -v if h in "SW" else v
+        if "lat" in vals and "lon" in vals and -90 <= vals["lat"] <= 90 and -180 <= vals["lon"] <= 180:
+            return vals["lat"], vals["lon"]
+    return None
+
+
+def locate(text: str) -> dict:
+    """Anything a person might type to mean a spot -> {'name','lat','lon'}: a Google Maps link (its own pin), coordinates
+    (decimal or degrees-minutes-seconds), or a place name / address (free OpenStreetMap search)."""
+    if find_gmaps_link(text):
+        return place_from_link(text)
+    c = parse_coords(text)
+    if c:
+        return {"name": f"{c[0]:.5f}, {c[1]:.5f}", "lat": c[0], "lon": c[1]}
+    return geocode(text)
+
+
 def similar_places(text: str, bias: tuple[float, float] | None = None, limit: int = 5) -> list[dict]:
     """For an address the map data does not hold whole ("Tireshakk, Valley Fair Town Center, Ortigas Extension, Taytay"): the closest
     things it does know, from the name alone, the street/area part, and the locality, each with its distance from `bias`. The

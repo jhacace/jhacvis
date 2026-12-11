@@ -164,3 +164,24 @@ class GoogleLinkTests(unittest.TestCase):
         self.assertEqual(quick.route("drive to " + self.PIN), {"kind": "drive", "value": self.PIN})
         self.assertEqual(quick.route(self.PIN)["kind"], "drive")
         self.assertIsNone(quick.route("is " + self.PIN + " open now?"))           # a question about it still goes to the AI
+
+
+class PinPlaceTests(unittest.TestCase):
+    def test_degrees_minutes_seconds_and_decimal_coordinates(self):
+        la, lo = routing.parse_coords("14°35'15.0\"N 121°00'50.1\"E")
+        self.assertAlmostEqual(la, 14.5875, 4); self.assertAlmostEqual(lo, 121.01392, 4)
+        self.assertEqual(routing.parse_coords("14.587508, 121.013905"), (14.587508, 121.013905))
+        la, lo = routing.parse_coords("33°51'10\"S 151°12'40\"E")
+        self.assertLess(la, 0); self.assertGreater(lo, 0)                   # S is negative, E positive
+        self.assertIsNone(routing.parse_coords("91.0, 10.0")); self.assertIsNone(routing.parse_coords("Tokyo Tower"))
+
+    def test_place_map_event_gets_coordinates_for_the_free_map(self):
+        ev = preview.pin_place(preview.maps_event(place="14.587508, 121.013905"))
+        self.assertEqual((ev["lat"], ev["lon"]), (14.587508, 121.013905))
+        with mock.patch.object(routing, "geocode", lambda q, *a, **k: {"name": "Tokyo Tower, Minato", "lat": 35.65, "lon": 139.74}):
+            ev = preview.pin_place(preview.maps_event(place="Tokyo Tower"))
+        self.assertEqual(ev["name"], "Tokyo Tower, Minato")
+        self.assertNotIn("lat", preview.pin_place(preview.maps_event(place="Tokyo Tower", view="satellite")))   # satellite stays on Google
+        self.assertNotIn("lat", preview.pin_place(preview.maps_event(destination="Cebu")))                      # directions are a drive
+        with mock.patch.object(routing, "geocode", side_effect=routing.PlaceNotFound("x")):
+            self.assertNotIn("lat", preview.pin_place(preview.maps_event(place="Nowhere Land")))                # unknown: Google embed as before

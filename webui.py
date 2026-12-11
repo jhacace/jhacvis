@@ -1679,6 +1679,7 @@ async def preview_post(request):
             ev = preview.earth_event(b.get("place", "")); hub.emit(ev)
         elif b.get("kind") == "map":
             ev = preview.maps_event(b.get("place", ""), b.get("origin", ""), b.get("destination", ""), b.get("view", "map"), b.get("mode", "driving"), b.get("title", ""))
+            ev = await asyncio.to_thread(preview.pin_place, ev)
             hub.emit(ev)
         else:
             ev = preview.show(src=b.get("src", ""), text=b.get("text", ""), title=b.get("title", ""), kind=b.get("kind", ""))
