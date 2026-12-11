@@ -1091,14 +1091,16 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
 @media(prefers-reduced-motion:reduce){.bt{animation:none!important;padding-left:10px;overflow:hidden;text-overflow:ellipsis}}
 /* In QA and In Prod live on the Today page only. iPad/Mac: Today and Alerts on top, In QA beside In Prod in the middle, Meetings, Overview and Services below; every panel scrolls inside itself. iPhone: one column. */
 html.scroll #app:not([data-p=today])>#left>#qap,html.scroll #app:not([data-p=today])>#left>#prodp{display:none!important}
-html.tab #app[data-p=today]>#left{grid-template-rows:minmax(0,.9fr) minmax(0,1.2fr) minmax(0,.7fr)!important}
-html.tab.pt #app[data-p=today]>#left{grid-template-rows:minmax(0,.9fr) minmax(0,1.25fr) minmax(0,.6fr)!important}
+html.tab #app[data-p=today]>#left{grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,.7fr)!important}
+html.tab.pt #app[data-p=today]>#left{grid-template-rows:minmax(0,1fr) minmax(0,1fr) minmax(0,.6fr)!important}
 html.tab #app[data-p=today]>#left>#qap{grid-column:1/4;grid-row:2}html.tab #app[data-p=today]>#left>#prodp{grid-column:4/7;grid-row:2}
 html.tab #app[data-p=today]>#left>#mtgp,html.tab #app[data-p=today]>#left>.panel:nth-child(1),html.tab #app[data-p=today]>#left>.panel:nth-child(2){grid-row:3}
 html.tab #app[data-p=today]>#left>#qap>.pb,html.tab #app[data-p=today]>#left>#prodp>.pb{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
-html.mob #app[data-p=today]>#left>#qap,html.mob #app[data-p=today]>#left>#prodp{flex:0 0 auto!important;min-width:0;height:clamp(280px,46dvh,440px)!important;min-height:280px!important}
+html.mob #app[data-p=today]>#left>.panel:nth-child(3),html.mob #app[data-p=today]>#left>.panel:nth-child(4),html.mob #app[data-p=today]>#left>#qap,html.mob #app[data-p=today]>#left>#prodp{flex:0 0 auto!important;min-width:0;height:clamp(280px,44dvh,420px)!important;min-height:280px!important}   /* Today, Alerts, In QA and In Prod are the same size */
 html.mob #app[data-p=today]>#left>#qap{order:3!important}html.mob #app[data-p=today]>#left>#prodp{order:4!important}
 html.mob #app[data-p=today]>#left>#mtgp{order:5!important}html.mob #app[data-p=today]>#left>.panel:nth-child(1){order:6!important}html.mob #app[data-p=today]>#left>.panel:nth-child(2){order:7!important}
+html.mob #app[data-p=today]>#left>#mtgp,html.mob #app[data-p=today]>#left>.panel:nth-child(1),html.mob #app[data-p=today]>#left>.panel:nth-child(2){flex:0 0 auto!important}
+html.mob #app[data-p=today]>#left>.panel:nth-child(1),html.mob #app[data-p=today]>#left>.panel:nth-child(2){min-height:190px!important;height:auto}   /* the page scrolls; these two must never be squeezed away */
 html.mob #qap>.pb,html.mob #prodp>.pb{flex:1 1 0;min-height:0;max-height:none;overflow-y:auto}
 /* status strip: what is next (meeting countdown, or the turn while driving) and tappable counts; still unless something happens */
 .bs{display:flex;align-items:center;gap:12px;width:100%;min-width:0;padding:3px 8px 3px 10px;font:600 12.5px var(--mono);letter-spacing:.04em;color:var(--text)}
