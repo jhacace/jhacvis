@@ -234,7 +234,10 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .qrow{padding:9px 0;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:5px}.qrow:last-of-type{border-bottom:0}
 .qtop{display:flex;gap:10px;align-items:baseline;min-width:0}.qk{flex:none;font:700 12px var(--mono);letter-spacing:.04em;color:var(--cy2);text-decoration:none}a.qk:hover{text-decoration:underline}
 .qs{min-width:0;font-size:13.5px;line-height:1.35;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
-.qt{display:flex;flex-wrap:wrap;gap:5px}.qt .qchip{font-size:11.5px;padding:0 8px;line-height:1.55;font-weight:400;text-transform:none;letter-spacing:0}.qstrip .qchip{font-size:11.5px;padding:0 8px;text-transform:none;letter-spacing:0}.qage{padding:8px 0 2px;color:var(--mute);font-size:12px}
+.qt{display:flex;flex-wrap:wrap;gap:5px}.qstrip .qchip{flex:none}html.mob .qstrip{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}html.mob .qstrip::-webkit-scrollbar{display:none}
+button.qf{font-family:inherit;cursor:pointer}button.qf:hover{border-color:var(--cy2)}.qchip.on{background:rgba(var(--acc),.28);border-color:var(--cy2);color:#fff}.qchip.qall b{letter-spacing:.04em}
+@media(pointer:coarse){button.qf{min-height:34px;padding:0 12px}}
+.qt .qchip{font-size:11.5px;padding:0 8px;line-height:1.55;font-weight:400;text-transform:none;letter-spacing:0}.qstrip .qchip{font-size:11.5px;padding:0 8px;text-transform:none;letter-spacing:0}.qage{padding:8px 0 2px;color:var(--mute);font-size:12px}
 @media(pointer:coarse){.qrf{min-height:40px;padding:0 14px}}
 #pvc.mapv{flex-direction:column}#pvc.mapv iframe{flex:1 1 0;min-height:160px}
 .pvs{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
@@ -1907,16 +1910,25 @@ function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now
 /* ---- In QA: every ticket in the team's QA queue (the count_jql in state/brief_qa.json) with its testers; filled by proactive.py qa every 30 min ---- */
 let qaData=null;
 function qaAgo(t){if(!t)return'not loaded yet';const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
-function renderQAList(B,C,items,none){if(!B)return;const d=qaData;B.replaceChildren();C.textContent=d&&d.updated?items.length+(items.length===1?' ticket':' tickets'):'';
+const qaFilter={qa:null,prod:null};
+function renderQAList(B,C,all,none,key){if(!B)return;const d=qaData;B.replaceChildren();
+  const NT='No tester',names=t=>t.testers.length?t.testers:[NT];
+  let sel=qaFilter[key];if(sel&&!all.some(t=>names(t).includes(sel)))sel=qaFilter[key]=null;   /* a filter that matches nothing any more falls back to All */
+  const items=sel?all.filter(t=>names(t).includes(sel)):all;
+  C.textContent=d&&d.updated?(sel?items.length+' of '+all.length:all.length)+(all.length===1?' ticket':' tickets'):'';
   if(!d||!d.updated){B.append(el('div','mute','This list appears here after the first refresh. Tap Refresh.'));return}
-  if(!items.length){B.append(el('div','mute',none),el('div','qage','Updated '+qaAgo(d.updated)));return}
-  const by={};items.forEach(t=>{(t.testers.length?t.testers:['No tester']).forEach(n=>{by[n]=(by[n]||0)+1})});
-  const strip=el('div','qstrip');Object.entries(by).sort((a,b)=>b[1]-a[1]).forEach(([n,c])=>{const ch=el('span','qchip'+(n==='No tester'?' none':''));ch.append(el('b','',n.split(' ')[0]),document.createTextNode(' '+c));ch.title=n;strip.append(ch)});B.append(strip);
+  if(!all.length){B.append(el('div','mute',none),el('div','qage','Updated '+qaAgo(d.updated)));return}
+  const pick=n=>{qaFilter[key]=(qaFilter[key]===n?null:n);renderQA()};
+  const by={};all.forEach(t=>names(t).forEach(n=>{by[n]=(by[n]||0)+1}));
+  const strip=el('div','qstrip');strip.setAttribute('role','group');strip.setAttribute('aria-label','Filter by tester');
+  const chip=(label,n,cnt,on,cls)=>{const b=el('button','qchip qf'+(on?' on':'')+(cls?' '+cls:''));b.type='button';b.setAttribute('aria-pressed',on?'true':'false');b.append(el('b','',label),document.createTextNode(' '+cnt));if(n!=null)b.title=n;b.onclick=()=>pick(n);return b};
+  const ab=chip('All',null,all.length,!sel,'qall');ab.onclick=()=>{qaFilter[key]=null;renderQA()};strip.append(ab);
+  Object.entries(by).sort((a,b)=>b[1]-a[1]).forEach(([n,c])=>strip.append(chip(n===NT?NT:n.split(' ')[0],n,c,sel===n,n===NT?'none':'')));B.append(strip);
   items.forEach(t=>{const r=el('div','qrow'),a=el(t.link?'a':'b','qk',t.key);if(t.link){a.href=t.link;a.target='_blank';a.rel='noopener'}
-    const sm=el('div','qs',t.summary),tt=el('div','qt');(t.testers.length?t.testers:['No tester']).forEach(n=>tt.append(el('span','qchip'+(n==='No tester'?' none':''),n)));
+    const sm=el('div','qs',t.summary),tt=el('div','qt');names(t).forEach(n=>{const c=el('button','qchip qf'+(n===NT?' none':'')+(sel===n?' on':''),n);c.type='button';c.title='Show only '+n;c.onclick=()=>pick(n);tt.append(c)});
     const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
   B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
-function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.')}
+function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.','qa');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.','prod')}
 async function loadQA(){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA();renderBanner()}}catch(e){}}
 document.querySelectorAll('.qrf').forEach(b=>b.onclick=async()=>{const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
   try{await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
