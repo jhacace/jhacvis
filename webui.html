@@ -1161,12 +1161,17 @@ html.mob .bcar{width:26px}html.mob .bcar svg{width:22px}
 .bt2 b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.bt2 .bx{flex:none;color:var(--mute);white-space:nowrap}
 .bam.k-bad em{color:#fff;background:rgba(255,77,94,.7);border-color:var(--bad)}.bam.k-ok em{color:var(--ok);border-color:rgba(52,211,153,.55)}
 .bam.k-wx em,.bam.k-info em{color:var(--cy2)}.bam.k-tip em{color:#ffd37a;border-color:rgba(255,184,28,.55)}.bam.k-date em{color:#b9a7ff;border-color:rgba(176,130,255,.55)}
-.bamp{position:absolute;left:0;right:0;bottom:0;height:2px;background:linear-gradient(90deg,transparent,rgba(var(--acc),.9),transparent);transform:scaleX(0);transform-origin:left}.bamp.run{animation:bprog 6.5s linear forwards}
+.bamp{position:absolute;left:0;right:0;bottom:-1px;height:15px;pointer-events:none}
+.bamp{overflow:hidden}.bamp svg{display:block}.bamp path{fill:none;stroke-linecap:round;stroke-linejoin:round}
+.bamp .tr{stroke:rgba(var(--acc),.8);stroke-width:1.5;stroke-dasharray:1;stroke-dashoffset:1;filter:drop-shadow(0 0 3px rgba(var(--acc),.9))}
+.bamp .hd{stroke:#fff;stroke-width:2.6;stroke-dasharray:.035 1;stroke-dashoffset:0;opacity:0;filter:drop-shadow(0 0 5px #fff) drop-shadow(0 0 9px rgba(var(--acc),1))}
+.bamp.run .tr{animation:bdraw 6.5s linear forwards}.bamp.run .hd{animation:bhead 6.5s linear forwards}
 .bnr.idle::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(100deg,transparent 35%,rgba(var(--acc),.16) 50%,transparent 65%);transform:translateX(-120%);animation:bsweep 7s ease-in-out infinite}
 @keyframes bswap{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
 @keyframes bflashe{0%{filter:brightness(2.4);box-shadow:0 0 14px rgba(var(--acc),.8)}100%{filter:none;box-shadow:none}}
 @keyframes blive{0%{box-shadow:0 0 0 0 rgba(52,211,153,.65)}80%,100%{box-shadow:0 0 0 8px rgba(52,211,153,0)}}
-@keyframes bprog{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes bdraw{to{stroke-dashoffset:0}}
+@keyframes bhead{0%{stroke-dashoffset:0;opacity:1}92%{opacity:1}100%{stroke-dashoffset:-1;opacity:0}}
 @keyframes bsweep{0%,55%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
 .bs{position:relative;z-index:1}
 .bnr.idle::before{content:"";position:absolute;inset:-60% -12%;pointer-events:none;background:radial-gradient(38% 90% at 18% 50%,rgba(var(--acc),.2),transparent 70%),radial-gradient(34% 80% at 62% 35%,rgba(176,130,255,.16),transparent 70%),radial-gradient(30% 80% at 92% 60%,rgba(52,211,153,.12),transparent 70%);filter:blur(10px);animation:baur 16s ease-in-out infinite alternate}
@@ -1186,7 +1191,7 @@ html.mob .bcar{width:26px}html.mob .bcar svg{width:22px}
 @keyframes bflick{0%,86%{opacity:1}88%,92%{opacity:.35}90%{opacity:1}}
 @keyframes bpop2{0%,100%{transform:scale(1)}50%{transform:scale(1.1)}}
 @keyframes bword{from{opacity:0;filter:blur(7px);transform:translateY(8px)}to{opacity:1;filter:none;transform:none}}
-@media(prefers-reduced-motion:reduce){.bnr.idle::before{animation:none}.bic svg,.bt2 b span,.bic{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.bamp .tr{animation:none!important;stroke-dashoffset:0;opacity:.45}.bamp .hd{display:none}.bnr.idle::before{animation:none}.bic svg,.bt2 b span,.bic{animation:none!important}}
 </style></head><body>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
@@ -2004,10 +2009,14 @@ function bnrAmbient(){const it=[],m=bnrMeeting(),h=new Date().getHours(),dow=new
   it.push({k:'date',ic:'clock',tag:d.toLocaleDateString([],{weekday:'long'}),t:hq+dq});
   it.push({k:'tip',ic:'bulb',tag:'Tip',t:BNR_TIPS[bnrTipIdx%BNR_TIPS.length]});
   return it}
+function bnrEcgFit(R){const W=Math.max(120,Math.round(R.amp.clientWidth));if(R.ecgW===W)return;R.ecgW=W;
+  const beat=x=>'H'+x+' q5 -4 10 0 H'+(x+22)+' l4 2 l4 -9 l5 13 l3 -6 H'+(x+52)+' q7 -5 14 0',fr=W>700?[.14,.44,.74]:W>350?[.2,.6]:[.3];
+  let d='M0 11';fr.forEach(f=>{d+=' '+beat(Math.round(W*f))});d+=' H'+W;
+  R.amp.innerHTML='<svg viewBox="0 0 '+W+' 15" width="'+W+'" height="15" aria-hidden="true"><path class="tr" pathLength="1" d="'+d+'"/><path class="hd" pathLength="1" d="'+d+'"/></svg>'}
 function bnrRotate(force){const B=$('#bnr');if(!B||!B._r)return;const R=B._r;if(R.mode!=='am'||(document.hidden&&!force))return;
   const items=bnrAmbient();bnrAmIdx=(bnrAmIdx+1)%items.length;const it=items[bnrAmIdx];if(it.k==='tip')bnrTipIdx++;
   R.am.className='bam k-'+it.k;R.amtag.textContent=it.tag;R.amic.replaceChildren(icon(it.ic||'check'));R.amtext.replaceChildren(...String(it.t).split(' ').map((w,n)=>{const x=el('span','',w+' ');x.style.setProperty('--i',n);return x}));R.amtext.setAttribute('aria-label',it.t);R.amx.textContent=it.w||'';
-  R.amt.classList.remove('swap');R.amp.classList.remove('run');void R.am.offsetWidth;R.amt.classList.add('swap');R.amp.classList.add('run')}
+  bnrEcgFit(R);R.amt.classList.remove('swap');R.amp.classList.remove('run');void R.am.offsetWidth;R.amt.classList.add('swap');R.amp.classList.add('run')}
 setInterval(bnrRotate,BNR_MS);
 function bnrDrive(){if(!(rt&&rt.steps&&rt.steps.length&&watchId!=null&&!rtFrom))return null;const n=rt.steps.length,i=Math.min(rtStep,n-1),st=rt.steps[i],
   dist=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?rt.steps[0].distance_m:st.distance_m),rem=remain();

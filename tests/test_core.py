@@ -2587,5 +2587,5 @@ class BannerIdleTests(unittest.TestCase):
         import webui
         for needle in ("function bnrAmbient()", "function bnrRotate(", "setInterval(bnrRotate,BNR_MS)", "mode=dv?'drive':(mt&&mt.k!=='ok')?'meet':'am'",
                        ".bnr.idle::after", ".bnr.idle::after{animation:none!important;opacity:0}",
-                       "@keyframes baur", "@keyframes bword", "Inbox clear. Enjoy it; it never lasts.", "send snacks"):
+                       "@keyframes baur", "@keyframes bword", "function bnrEcgFit(", "@keyframes bhead", "Inbox clear. Enjoy it; it never lasts.", "send snacks"):
             self.assertIn(needle, webui.PAGE)
