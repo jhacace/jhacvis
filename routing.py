@@ -242,6 +242,38 @@ def route(frm: tuple[float, float], to: tuple[float, float]) -> dict:
             "steps": steps[:MAX_STEPS], "truncated": len(steps) > MAX_STEPS, "path": path}
 
 
+def similar_places(text: str, bias: tuple[float, float] | None = None, limit: int = 5) -> list[dict]:
+    """For an address the map data does not hold whole ("Tireshakk, Valley Fair Town Center, Ortigas Extension, Taytay"): the closest
+    things it does know, from the name alone, the street/area part, and the locality, each with its distance from `bias`. The
+    person picks; Jhacvis never silently drives to a different branch."""
+    parts = [x.strip() for x in str(text).split(",") if x.strip()]
+    tries, seen, out = [], set(), []
+    for chunk in (parts[1:], parts[-3:], parts[1:3], parts[:1], parts[:2]):
+        q = ", ".join(chunk)
+        if q and q.lower() not in [t.lower() for t in tries] and q.lower() != str(text).strip().lower():
+            tries.append(q)
+    for q in tries[:5]:
+        try:
+            hits = search_places(q, 3, bias)
+        except RouteError:
+            continue
+        for h in hits:
+            k = (round(h["lat"], 3), round(h["lon"], 3))
+            if k in seen:
+                continue
+            seen.add(k)
+            km = None
+            if bias:
+                import math
+                r = math.radians
+                dl, dn = r(h["lat"] - bias[0]), r(h["lon"] - bias[1])
+                x = math.sin(dl / 2) ** 2 + math.cos(r(bias[0])) * math.cos(r(h["lat"])) * math.sin(dn / 2) ** 2
+                km = round(12742 * math.asin(math.sqrt(x)), 1)
+            out.append({**h, "km": km})
+    out.sort(key=lambda h: (h["km"] is None, h["km"] or 0))
+    return out[:limit]
+
+
 def directions(destination: str, frm: tuple[float, float] | None = None, from_place: str | None = None, nearby: bool = False) -> dict:
     """Destination text (+ a start: coordinates, or a place name) -> a route with its turn list."""
     if frm is None:

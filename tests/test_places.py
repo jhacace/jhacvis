@@ -103,3 +103,19 @@ class OtherDeviceLocationTests(unittest.TestCase):
         from starlette.testclient import TestClient
         anon = TestClient(self.w.app, base_url=f"http://127.0.0.1:{self.w.PORT}", follow_redirects=False)
         self.assertEqual(anon.get("/api/location/others").status_code, 401)
+
+
+class SimilarPlacesTests(unittest.TestCase):
+    def test_unknown_address_offers_known_places_with_distance_nearest_first(self):
+        import routing
+        from unittest import mock
+        db = {"Valley Fair Town Center, Ortigas Extension, San Isidro, Taytay, Rizal": [],
+              "San Isidro, Taytay, Rizal": [{"name": "San Isidro, Taytay, Rizal", "lat": 14.57, "lon": 121.13}],
+              "Tireshakk": [{"name": "Tireshakk, Makati", "lat": 14.539, "lon": 121.016}]}
+        with mock.patch.object(routing, "search_places", lambda q, n=5, b=None: db.get(q, [])):
+            out = routing.similar_places("Tireshakk, Valley Fair Town Center, Ortigas Extension, San Isidro, Taytay, Rizal", (14.57, 121.12))
+        names = [p["name"] for p in out]
+        self.assertEqual(names[0], "San Isidro, Taytay, Rizal")                 # the right area first
+        self.assertIn("Tireshakk, Makati", names)                   # other branches are offered, never chosen silently
+        self.assertTrue(all(p["km"] is not None for p in out))
+        self.assertLess(out[0]["km"], out[-1]["km"])

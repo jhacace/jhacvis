@@ -221,6 +221,7 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 .gmrc{position:absolute;right:10px;bottom:74px;z-index:3;background:#37a3ff;color:#fff;border:0;border-radius:999px;padding:9px 16px;font-weight:600;box-shadow:0 2px 10px rgba(0,0,0,.5)}
 .gmhud{position:absolute;left:8px;right:8px;bottom:8px;z-index:3;display:flex;align-items:center;gap:14px;padding:8px 14px;border-radius:14px;background:rgba(2,12,26,.82);color:#dcecff;border:1px solid var(--line)}
 .gmspd{display:flex;align-items:baseline;gap:4px}.gmspd b{font-size:28px;font-variant-numeric:tabular-nums}.gmspd small,.gmeta small{opacity:.7;font-size:12px}.gmeta{margin-left:auto;text-align:right;display:flex;flex-direction:column}.gmeta b{font-size:18px}
+#pvc.nf{flex-direction:column;overflow:auto;padding:6px 0}.nfw{display:flex;flex-direction:column;width:100%}.nfw>.nft{padding:12px 14px 4px;font-weight:600}.nfw>.mute{padding:0 14px 10px}.nfw>.wzgo{margin:12px 14px}
 #pvc.mapv{flex-direction:column}#pvc.mapv iframe{flex:1 1 0;min-height:160px}
 .pvs{display:flex;gap:8px;align-items:center;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
 .pvs input{flex:1;min-width:0;min-height:40px;padding:0 12px;border-radius:8px;border:1px solid var(--b);background:rgba(9,27,44,.55);color:var(--text);font:16px var(--sans);outline:0}
@@ -1311,8 +1312,7 @@ async function pvOpen(ev){
             if(ev.live||md.value==='d'){   /* Drive = a real trip: turn-by-turn on the Go tab, this map follows you */
               await getRoute(q,useP?{label:pick.label}:null);
               if(rt){await showDriveMap();return}
-              if(lastFail&&lastFail.notfound){   /* Jhacvis's own finder does not know this place: Google does */
-                const pos=await gRoute('d');stt.textContent='Jhacvis\'s own route finder does not know that place, so this is Google\'s route'+(pos?'':' (location is off, so it shows the place only)')+'. Tap Maps to navigate in the Google Maps app.';return}
+              if(lastFail&&lastFail.notfound){await googleFallback(dest);return}   /* not in the free map data: pick the closest known place instead of Google's embed, which cannot follow you */
               stt.textContent=(($('#dres')||{}).textContent||'Could not start the route.').slice(0,200);return}
             const pos=await gRoute(md.value);stt.textContent=pos?'':'Location is off on this device, so this shows the destination only.';
           }finally{go.disabled=false;go.textContent='Go'}};
@@ -1322,6 +1322,11 @@ async function pvOpen(ev){
         const tg=ev.live&&GM.key?GM.box:f;tg.classList.toggle('mapdark',on());d.hidden=false;d.textContent=on()?'Light':'Dark';d.onclick=()=>{try{localStorage.setItem('jhacvis_mapdark',on()?'0':'1')}catch(e){}tg.classList.toggle('mapdark',on());d.textContent=on()?'Light':'Dark'}}
       if(/^https:\/\/www\.google\.com\/maps\//.test(ev.href||'')){o.href=ev.href;o.textContent='Maps';o.setAttribute('aria-label','Open this in Google Maps');o.hidden=false}
       if(/^https:\/\/earth\.google\.com\/web\//.test(ev.earth||'')){const e=$('#pve');e.href=ev.earth;e.textContent=k==='earth'?'Open Earth':'Earth';e.hidden=false}}}
+  else if(k==='nf'){pvc.className='nf';const w=el('div','nfw');
+    w.append(el('div','nft','Jhacvis could not find \u201c'+String(ev.dest||'').slice(0,90)+'\u201d exactly.'),el('div','mute',(ev.cands||[]).length?'These are the closest places it does know. Pick the one you mean and the live driving map starts from where you are.':'It does not know that place or anything near it. Try a nearby landmark, mall or street.'));
+    (ev.cands||[]).forEach(pl=>{const parts=String(pl.name).split(', '),bt=el('button','pvsg');bt.type='button';bt.append(el('b','',parts[0]),el('small','',parts.slice(1,4).join(', ')+(pl.km!=null?' \u00b7 '+pl.km+' km from you':'')));
+      bt.onclick=async()=>{bt.disabled=true;await getRoute(pl.lat.toFixed(5)+','+pl.lon.toFixed(5),{label:parts[0]+(parts[1]?', '+parts[1]:'')});if(rt)await showDriveMap();else bt.disabled=false};w.append(bt)});
+    const ma=el('a','wzgo sm','Open the exact place in the Google Maps app');ma.href=ev.href;ma.target='_blank';ma.rel='noopener';w.append(ma);pvc.append(w)}
   else if(k==='video'){if(!/^[A-Za-z0-9_-]{11}$/.test(ev.video||'')){pvc.append(el('div','pvt','Not a valid video.'))}
     else{pvc.className='vid';const w=el('div','vplay'),f=document.createElement('iframe');f.title=ev.title||'Video';f.src='https://www.youtube-nocookie.com/embed/'+ev.video+'?rel=0&modestbranding=1&playsinline=1&fs=0&autoplay=1';
       f.allow='autoplay; encrypted-media';f.allowFullscreen=false;f.referrerPolicy='strict-origin-when-cross-origin';
@@ -2054,8 +2059,10 @@ function turnIcon(t){t=(t||'').toLowerCase();const d=document.createElement('div
 function dMsg(t,cls){$('#dres').replaceChildren(el('div',cls||'mute',t))}
 function navShow(on){$('#wzchips').style.display=on?'none':'flex';if(on)$('#navsm').textContent='driving';else showPlace()}
 let routeArgs=null,lastFail=null,rtFrom=false;
-function googleFallback(dest){const e=encodeURIComponent(dest);   /* Jhacvis's own finder does not know the place: show Google's search for it */
-  return pvOpen({kind:'map',here:true,dest,flag:'d',url:'https://www.google.com/maps?q='+e+'&output=embed',href:'https://www.google.com/maps/dir/?api=1&destination='+e+'&travelmode=driving',earth:'https://earth.google.com/web/search/'+e,title:'Google Maps: '+dest})}
+async function googleFallback(dest){   /* the free place search does not know this exact place: offer the closest places it does know, each one starts the live drive map. Google's embedded map never follows you, so it is no longer used for a drive. */
+  const b=lastPos?'&lat='+lastPos.lat.toFixed(4)+'&lon='+lastPos.lon.toFixed(4):'';let c=[];
+  try{c=(await fetch('/api/places/like?q='+encodeURIComponent(dest)+b).then(x=>x.json())).places||[]}catch(e){}
+  return pvOpen({kind:'nf',dest,cands:c,title:'Pick where to drive',href:'https://www.google.com/maps/dir/?api=1&destination='+encodeURIComponent(dest)+'&travelmode=driving'})}
 async function locState(){try{if(navigator.permissions&&navigator.permissions.query)return(await navigator.permissions.query({name:'geolocation'})).state}catch(e){}return'unknown'}
 function locHelp(st){const ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   if(st==='denied')return ios?'Location is blocked for this page. On this iPhone/iPad: Settings > Privacy & Security > Location Services > your browser (Safari or Chrome) > While Using the App. For Safari also: Settings > Safari > Location > Ask or Allow. Then reload this page.'
