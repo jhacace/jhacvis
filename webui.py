@@ -43,6 +43,7 @@ from starlette.routing import Route
 
 import fallback
 import jhacvis
+import plugin_guard
 import mac_tools
 import memory_tools
 import policy
@@ -307,6 +308,7 @@ class Hub:
         self.cid = None
         self.convo = False
         self.deep = False
+        self.skills = plugin_guard.skills_on()   # the Skills toggle this chat session was started with
         self.greeted = False   # Jhacvis greets once per session, not in every reply
         self.mac_speak = False  # replies to the Mac's own mic are spoken only when the page's Speak switch is on
 
@@ -429,6 +431,13 @@ class Hub:
             if await self._local(text, speak):   # plain chat: answered free on this Mac, no Claude tokens
                 continue
             text = text.removeprefix(fallback.MARK_CLAUDE).lstrip()
+            if client is not None and plugin_guard.skills_on() != self.skills:   # Skills toggled: start a fresh session with the new set
+                try:
+                    await client.disconnect()
+                except Exception:  # noqa: BLE001
+                    pass
+                client, self.greeted = None, False
+            self.skills = plugin_guard.skills_on()
             said: list[str] = []
             failure = None
             speaker = None
@@ -1591,6 +1600,22 @@ async def bookmarks_endpoint(request):
     return JSONResponse({"items": _bm_load()})
 
 
+async def skills_endpoint(request):
+    """The Skills toggle. GET {"on"}; POST {"on": bool} (admin). Off (default): Jhacvis chat carries no extra plugin skills, which saves tokens on every turn.
+    On: every installed skills-only plugin is available to Jhacvis chat (your own Claude Code is untouched)."""
+    if request.method == "POST":
+        if (err := _guard(request, post=True, admin=True)):
+            return err
+        try:
+            b = await request.json()
+        except ValueError:
+            return JSONResponse({"ok": False, "error": "bad request"}, status_code=400)
+        plugin_guard.set_skills(bool(b.get("on")))
+    elif (err := _guard(request)):
+        return err
+    return JSONResponse({"ok": True, "on": plugin_guard.skills_on()})
+
+
 async def skip_endpoint(request):
     """Skip the statement the Mac's voice is on; the next one plays. Admin only."""
     if (err := _guard(request, post=True, admin=True)):
@@ -1842,7 +1867,7 @@ app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]), Route("/api/upload", upload, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
-    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/skip", skip_endpoint, methods=["POST"]), Route("/api/bookmarks", bookmarks_endpoint, methods=["GET", "POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
+    Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/skip", skip_endpoint, methods=["POST"]), Route("/api/skills", skills_endpoint, methods=["GET", "POST"]), Route("/api/bookmarks", bookmarks_endpoint, methods=["GET", "POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),
     Route("/api/spotify/control", spotify_control, methods=["POST"]), Route("/api/spotify/login", spotify_login, methods=["POST"]),
     Route("/api/spotify/token", spotify_token, methods=["POST"]), Route("/api/spotify/web-device", spotify_web_device, methods=["POST"]),
     Route("/api/spotify/search", spotify_search),

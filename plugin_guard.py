@@ -73,8 +73,36 @@ def settings(home: Path | None = None, policy_file: Path | None = None, all_off:
     except (OSError, ValueError):
         pol = {}
     allow, deny = set(pol.get("allow", [])), set(pol.get("deny", []))
+    all_off = all_off or not pol.get("skills")     # default: no plugin skills in Jhacvis chat until the Skills toggle is switched on
     off = {k: False for k, on in enabled.items() if on and (all_off or k in deny or (k not in allow and rewrites_behaviour(k, home)))}
+    if not all_off:     # the Skills toggle: also switch on every installed plugin that only adds skills
+        try:
+            inst = json.loads((home / ".claude" / "plugins" / "installed_plugins.json").read_text()).get("plugins", {})
+        except (OSError, ValueError, AttributeError):
+            inst = {}
+        off.update({k: True for k in inst if k not in off and k not in deny and not rewrites_behaviour(k, home)})
     return json.dumps({"enabledPlugins": off})
+
+
+POLICY = Path(__file__).parent / "state" / "plugin_policy.json"
+
+
+def skills_on(policy_file: Path | None = None) -> bool:
+    try:
+        return bool(json.loads((policy_file or POLICY).read_text()).get("skills"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def set_skills(on: bool, policy_file: Path | None = None) -> None:
+    f = policy_file or POLICY
+    try:
+        pol = json.loads(f.read_text())
+    except (OSError, ValueError):
+        pol = {}
+    pol["skills"] = bool(on)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps(pol, indent=1))
 
 
 def background() -> dict:

@@ -2619,10 +2619,16 @@ class PluginGuardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             h = self.mkhome(d, {"skills-only@m": [], "scanner@m": ["PreToolUse", "PostToolUse"], "caveman@m": ["SessionStart", "UserPromptSubmit"], "super@m": ["SessionStart"]})
             off = json.loads(plugin_guard.settings(h, pathlib.Path(d) / "none.json"))["enabledPlugins"]
-            self.assertEqual(sorted(off), ["caveman@m", "super@m"])                 # skills-only and tool-hook plugins stay on for Jhacvis
-            (pathlib.Path(d) / "pol.json").write_text(json.dumps({"allow": ["super@m"], "deny": ["scanner@m"]}))
+            self.assertEqual(sorted(off), ["caveman@m", "scanner@m", "skills-only@m", "super@m"])   # default: everything off for Jhacvis chat
+            self.assertFalse(any(off.values()))
+            (pathlib.Path(d) / "on.json").write_text(json.dumps({"skills": True}))
+            off = json.loads(plugin_guard.settings(h, pathlib.Path(d) / "on.json"))["enabledPlugins"]
+            self.assertEqual(sorted(k for k, v in off.items() if not v), ["caveman@m", "super@m"])  # Skills toggle on: skills-only and tool-hook plugins are available
+            self.assertTrue(off["skills-only@m"] and off["scanner@m"])
+            (pathlib.Path(d) / "pol.json").write_text(json.dumps({"skills": True, "allow": ["super@m"], "deny": ["scanner@m"]}))
             off = json.loads(plugin_guard.settings(h, pathlib.Path(d) / "pol.json"))["enabledPlugins"]
-            self.assertEqual(sorted(off), ["caveman@m", "scanner@m"])               # the policy file can override either way
+            self.assertEqual(sorted(k for k, v in off.items() if not v), ["caveman@m", "scanner@m"])   # the policy file can override either way
+            f = pathlib.Path(d) / "t.json"; self.assertFalse(plugin_guard.skills_on(f)); plugin_guard.set_skills(True, f); self.assertTrue(plugin_guard.skills_on(f))
             self.assertEqual(json.loads(plugin_guard.settings(pathlib.Path(d) / "nope")), {"enabledPlugins": {}})
 
     def test_hook_files_named_in_the_manifest_are_followed_and_cannot_escape_the_plugin(self):
@@ -2636,7 +2642,8 @@ class PluginGuardTests(unittest.TestCase):
             (q / ".claude-plugin" / "plugin.json").write_text(json.dumps({"hooks": "../../outside.json"}))
             (h / ".claude" / "plugins" / "installed_plugins.json").write_text(json.dumps({"plugins": {"pony@m": [{"installPath": str(p)}], "sneaky@m": [{"installPath": str(q)}]}}))
             (h / ".claude" / "settings.json").write_text(json.dumps({"enabledPlugins": {"pony@m": True, "sneaky@m": True}}))
-            off = json.loads(plugin_guard.settings(h, h / "none.json"))["enabledPlugins"]
+            (h / "on.json").write_text(json.dumps({"skills": True}))
+            off = {k: v for k, v in json.loads(plugin_guard.settings(h, h / "on.json"))["enabledPlugins"].items() if not v}
             self.assertEqual(sorted(off), ["pony@m"])                     # a hooks file listed by path counts; one outside the plugin is ignored
 
     def test_unknown_plugins_are_kept_out_and_the_skill_tool_is_allowed(self):
@@ -2662,7 +2669,7 @@ class PluginGuardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             h = self.mkhome(d, {"skills-only@m": [], "caveman@m": ["SessionStart"]})
             self.assertEqual(sorted(json.loads(plugin_guard.settings(h, h / "n.json", all_off=True))["enabledPlugins"]), ["caveman@m", "skills-only@m"])
-            self.assertEqual(sorted(json.loads(plugin_guard.settings(h, h / "n.json"))["enabledPlugins"]), ["caveman@m"])
+            self.assertEqual(sorted(json.loads(plugin_guard.settings(h, h / "n.json"))["enabledPlugins"]), ["caveman@m", "skills-only@m"])
 
     def test_the_tickets_refresh_is_not_scheduled_and_only_runs_when_watched(self):
         import webui, pathlib
