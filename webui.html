@@ -801,14 +801,11 @@ html.scroll .tg#speaklbl{font-size:12px}
 html.tab #app[data-p=chat]>#left{-webkit-mask-image:linear-gradient(#000 calc(100% - 26px),transparent);mask-image:linear-gradient(#000 calc(100% - 26px),transparent)}
 @media(min-width:1100px){html.tab #app[data-p=chat] #brief,html.tab #app[data-p=home] #brief{max-height:190px}}
 
-/* Slack alert rows + toasts */
+/* Slack alert rows */
 .al.slack{display:flex;align-items:flex-start;gap:0}.al.slack>div{flex:1;min-width:0}
 .al.slack .adis{flex:none;margin-left:10px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:4px 9px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
 .al.slack .adis:hover{color:#fff;border-color:var(--b2)}
-#toasts{position:fixed;top:84px;right:22px;z-index:40;display:flex;flex-direction:column;gap:10px;width:min(380px,calc(100vw - 24px))}
-.al.toast{background:#0b1f33;border:1px solid var(--gold);border-radius:8px;padding:12px 14px;box-shadow:0 18px 38px -18px rgba(0,0,0,.9);cursor:pointer;animation:tin .28s cubic-bezier(.16,1,.3,1)}
 @keyframes tin{from{opacity:0;transform:translateX(16px)}}
-html.mob #toasts{top:76px;right:12px;left:12px;width:auto}
 /* reading text in lists and side panels: one small-body size (14px), never below */
 .li,.brief,.brief p,.brief li,.sv,.sdev,.op,.al span,.mute{font-size:14px}
 /* tab names were too small next to their icons: scale the dock and the chat tabs/chips with the screen */
@@ -1996,7 +1993,7 @@ function renderCore(){if(!lastState&&!sysd)return;const L=$('#csl');L.replaceChi
   const it=(a,b)=>{const x=el('div','cs');x.append(el('em','',a),el('b','',b));L.append(x)};
   it('Brain','Claude · online');it('Backup',sysd&&sysd.backups&&sysd.backups.length?sysd.backups.length+' ready':'none');it('Voice',sysd?sysd.voice.replace(' (free)',''):'–');it('Memory',lastState?lastState.memory.length+' saved':'–');
   it('Schedules',sysd?sysd.jobs+' loaded':'–');it('Mic',sysd?sysd.mic:'–');it('Approvals','always asks')}
-/* ---- Slack alerts inbox: written by the background job, shown here, with a toast for each new one ---- */
+/* ---- Slack alerts inbox: written by the background job, shown here (new ones arrive as device notifications, not in-app popups) ---- */
 let slackAlerts=[],slackSeen=null;
 function discussDiscord(a){if(busy){add('e','Jhacvis is still working on something. Tap the alert again in a moment.');return}
   const when=a.t?new Date(+a.t*1000).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'';
@@ -2012,10 +2009,7 @@ function slackRow(a,toast){const r=el('div','al slack'+(toast?' toast':' tap'));
   const d=el('button','adis','Dismiss');d.type='button';d.setAttribute('aria-label','Dismiss alert from '+a.from);
   d.onclick=async e=>{e.stopPropagation();if(toast)r.remove();try{await post('/api/alerts',{id:a.id});loadSlackAlerts()}catch(x){}};
   r.append(icon('alert'),w,d);return r}
-function toastAlert(a){let h=document.getElementById('toasts');if(!h){h=el('div');h.id='toasts';document.body.append(h)}
-  const t=slackRow(a,true);t.onclick=()=>t.remove();h.append(t);setTimeout(()=>t.remove(),12000)}
 async function loadSlackAlerts(){if(window.__DEMO)return;try{const r=await fetch('/api/alerts').then(x=>x.json());const items=r.items||[];
-  if(slackSeen)items.filter(a=>!slackSeen.has(a.id)).slice(0,2).forEach(toastAlert);
   slackSeen=new Set(items.map(a=>a.id));slackAlerts=items;renderAlerts()}catch(e){}}
 /* Meetings: the Calendar section of today's brief (newest non-wrap brief), one row per meeting */
 function meetingsOf(s){if(!s||!s.briefs)return null;
