@@ -802,7 +802,7 @@ html.tab #app[data-p=chat]>#left{-webkit-mask-image:linear-gradient(#000 calc(10
 @media(min-width:1100px){html.tab #app[data-p=chat] #brief,html.tab #app[data-p=home] #brief{max-height:190px}}
 
 /* Slack alert rows */
-.al.slack{display:flex;align-items:flex-start;gap:0}.al.slack>div{flex:1;min-width:0}.al.slack>div,.al.slack>div span,.al.slack>div b{overflow-wrap:anywhere;word-break:break-word}
+.al.slack{display:flex;align-items:flex-start;gap:0}.al.slack>div{flex:1;min-width:0}.al.slack{min-width:0;max-width:100%;box-sizing:border-box}.al.slack>div,.al.slack>div span,.al.slack>div b{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:break-all;white-space:normal}
 .al.slack .adis{flex:none;margin-left:10px;background:none;border:1px solid var(--line);color:var(--mute);border-radius:6px;padding:4px 9px;font:600 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;cursor:pointer}
 .al.slack .adis:hover{color:#fff;border-color:var(--b2)}
 @keyframes tin{from{opacity:0;transform:translateX(16px)}}
