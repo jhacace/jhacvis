@@ -89,6 +89,11 @@ def api(method: str, token: str, **params) -> dict:
 def notify(title: str, body: str) -> None:
     clean = lambda s: s.replace("\\", " ").replace('"', "'").replace("\n", " ")
     subprocess.run(["osascript", "-e", f'display notification "{clean(body)[:200]}" with title "{clean(title)[:80]}"'])
+    try:
+        import push
+        push.send(title, body)   # the same alert on phones/iPads that turned it on; never raises
+    except Exception:
+        pass
 
 
 def main() -> int:

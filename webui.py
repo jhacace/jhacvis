@@ -785,7 +785,7 @@ def _note_page(msg: str, refresh: bool = False, status: int = 200) -> HTMLRespon
 PAGE_HEADERS = {"Cache-Control": "no-store", "Content-Security-Policy":
                 "default-src 'self'; style-src 'unsafe-inline' https://cdn.jsdelivr.net; script-src 'unsafe-inline' https://sdk.scdn.co https://cdn.jsdelivr.net; "
                 "connect-src 'self' https://*.spotify.com wss://*.spotify.com https://*.scdn.co https://ipwho.is https://tiles.openfreemap.org; frame-src https://sdk.scdn.co https://open.spotify.com https://www.youtube-nocookie.com https://www.google.com/maps https://www.google.com/maps/; "
-                "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: blob: https://i.scdn.co https://tiles.openfreemap.org; worker-src blob:"}
+                "media-src 'self' blob: data: https://*.scdn.co; img-src 'self' data: blob: https://i.scdn.co https://tiles.openfreemap.org; worker-src 'self' blob:"}
 
 
 async def brief_page(request):
@@ -811,6 +811,39 @@ async def font_file(request):
 
 async def icon(request):
     return FileResponse(HOME / "icon.png", media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def sw_js(request):
+    """The service worker that shows push alerts. Static, public, holds no data (like the manifest)."""
+    return FileResponse(HOME / "sw.js", media_type="text/javascript",
+                        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+async def push_endpoint(request):
+    """Web Push opt-in for THIS device. GET -> {key, subscribed}. POST {"sub": PushSubscription} turns alerts on,
+    POST {"off": true} turns them off. Admin logins only, because alerts carry message text."""
+    post = request.method == "POST"
+    if (err := _guard(request, post=post, admin=True)):
+        return err
+    ident = request.state.ident
+    did = _device(request)[0] if ident["remote"] else "mac"
+    if not did:
+        return JSONResponse({"error": "device not recognised"}, status_code=401)
+    import push
+    if not post:
+        return JSONResponse({"key": await asyncio.to_thread(push.public_key), "subscribed": push.is_subscribed(did)})
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    if body.get("off"):
+        push.unsubscribe(did)
+        policy.audit("push_alerts", "DRAFT", "user-click", {"on": False, "device": did}, "web")
+        return JSONResponse({"ok": True, "subscribed": False})
+    if not push.subscribe(did, ident["login"], body.get("sub")):
+        return JSONResponse({"error": "invalid subscription"}, status_code=400)
+    policy.audit("push_alerts", "DRAFT", "user-click", {"on": True, "device": did}, "web")
+    return JSONResponse({"ok": True, "subscribed": True})
 
 
 async def manifest(request):
@@ -1864,7 +1897,7 @@ async def _qa_watch() -> None:
 
 app = Starlette(lifespan=_lifespan, routes=[
     Route("/api/preview/file", preview_file), Route("/api/preview/remote", preview_remote), Route("/api/preview", preview_post, methods=["POST"]), Route("/api/qa/tasks", qa_tasks), Route("/api/qa/act", qa_act, methods=["POST"]),
-    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]), Route("/api/upload", upload, methods=["POST"]),
+    Route("/api/trips", trips_get), Route("/api/trips/act", trips_post, methods=["POST"]), Route("/", index), Route("/icon.png", icon), Route("/manifest.webmanifest", manifest), Route("/sw.js", sw_js), Route("/api/push", push_endpoint, methods=["GET", "POST"]), Route("/assets/fonts/{name}", font_file), Route("/brief", brief_page), Route("/api/events", events), Route("/api/ask", ask, methods=["POST"]), Route("/api/upload", upload, methods=["POST"]),
     Route("/api/approve", approve, methods=["POST"]), Route("/api/state", state),
     Route("/api/prune", prune, methods=["POST"]), Route("/api/sys", sysinfo),
     Route("/api/stop", stop, methods=["POST"]), Route("/api/mute", mute_endpoint, methods=["GET", "POST"]), Route("/api/alerts", alerts_endpoint, methods=["GET", "POST"]), Route("/api/meetings", meetings_endpoint), Route("/api/qa", qa_endpoint, methods=["GET", "POST"]), Route("/api/hush", hush_endpoint, methods=["POST"]), Route("/api/skip", skip_endpoint, methods=["POST"]), Route("/api/skills", skills_endpoint, methods=["GET", "POST"]), Route("/api/bookmarks", bookmarks_endpoint, methods=["GET", "POST"]), Route("/api/note", note_endpoint, methods=["POST"]), Route("/api/weather", weather_endpoint), Route("/api/prefs", prefs_endpoint, methods=["POST"]), Route("/api/location", location_endpoint, methods=["POST"]), Route("/api/location/others", location_others), Route("/api/transcribe", transcribe_endpoint, methods=["POST"]), Route("/api/me", me), Route("/api/tts", tts, methods=["POST"]), Route("/api/route", route_endpoint), Route("/api/places", places_endpoint), Route("/api/places/like", places_like_endpoint), Route("/api/spotify", spotify_state), Route("/api/spotify/devices", spotify_devices),

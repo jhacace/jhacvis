@@ -131,6 +131,11 @@ async def run(prompt: str, model: str | None = None, max_turns: int = 25, gate=N
 def notify(title: str, body: str) -> None:
     body = body.replace('"', "'")[:240]
     subprocess.run(["osascript", "-e", f'display notification "{body}" with title "{title}"'])
+    try:
+        import push
+        push.send(title, body)   # the same alert on phones/iPads that turned it on; never raises
+    except Exception:
+        pass
 
 
 def speak(text: str) -> None:

@@ -1200,10 +1200,11 @@ html:not(.mob) #bot.narrow #talk{grid-column:1/-1;width:100%;max-width:none;marg
 html:not(.mob) #bot.narrow #hush,html:not(.mob) #bot.narrow #skip{width:100%;min-width:0;padding:0;height:46px}
 html:not(.mob) #bot.narrow .tg#speaklbl{width:100%;max-width:none;min-width:0;height:46px;box-sizing:border-box;border:1px solid var(--b);border-radius:6px;background:rgba(9,27,44,.5);justify-content:center}
 
-#orbsel,#sksel{position:absolute;top:8px;right:8px;z-index:4;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid var(--b);background:rgba(6,20,34,.62);color:var(--cy2);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.5;transition:opacity .2s,box-shadow .2s}
-#orbsel svg,#sksel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}#orbsel:hover,#orbsel:focus-visible,#stage:hover #orbsel,#sksel:hover,#sksel:focus-visible,#stage:hover #sksel{opacity:1}#orbsel:hover,#sksel:hover{box-shadow:0 0 14px rgba(var(--acc),.5)}
-@media(pointer:coarse){#orbsel,#sksel{width:40px;height:40px;opacity:.75}}#stage.pv #orbsel{display:none}
+#orbsel,#sksel,#psel{position:absolute;top:8px;right:8px;z-index:4;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid var(--b);background:rgba(6,20,34,.62);color:var(--cy2);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.5;transition:opacity .2s,box-shadow .2s}
+#orbsel svg,#sksel svg,#psel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}#orbsel:hover,#orbsel:focus-visible,#stage:hover #orbsel,#sksel:hover,#sksel:focus-visible,#stage:hover #sksel,#psel:hover,#psel:focus-visible,#stage:hover #psel{opacity:1}#orbsel:hover,#sksel:hover,#psel:hover{box-shadow:0 0 14px rgba(var(--acc),.5)}
+@media(pointer:coarse){#orbsel,#sksel,#psel{width:40px;height:40px;opacity:.75}}#stage.pv #orbsel{display:none}
 #sksel{right:50px}#sksel.on{opacity:1;color:#fff;border-color:var(--cy2);box-shadow:0 0 14px rgba(var(--acc),.55)}@media(pointer:coarse){#sksel{right:56px}}#stage.pv #sksel{display:none}
+#psel{right:92px}#psel.on{opacity:1;color:#fff;border-color:var(--cy2);box-shadow:0 0 14px rgba(var(--acc),.55)}#psel[hidden]{display:none}@media(pointer:coarse){#psel{right:102px}}#stage.pv #psel{display:none}
 #orbpick{position:fixed;inset:0;z-index:250;background:rgba(1,6,14,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center;padding:max(14px,env(safe-area-inset-top)) 14px 14px}
 .opw{width:min(880px,100%);max-height:100%;overflow:auto;border:1px solid rgba(var(--acc),.5);border-radius:14px;background:linear-gradient(180deg,rgba(8,26,44,.96),rgba(3,12,22,.98));box-shadow:0 30px 80px -20px rgba(0,0,0,.9),0 0 40px rgba(var(--acc),.18);padding:16px}
 .oph{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:14px}.oph b{font:700 13px var(--mono);letter-spacing:.18em;text-transform:uppercase;color:#fff}.oph small{color:var(--mute);font-size:12.5px;flex:1 1 220px}
@@ -1244,6 +1245,7 @@ html:not(.mob) #bot.narrow .tg#speaklbl{width:100%;max-width:none;min-width:0;he
     <div class="panel" id="stage">
       <button id="orbsel" type="button" aria-label="Choose the orb design" title="Orb design"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/></svg></button>
       <button id="sksel" class="orbsel" type="button" aria-label="Plugin skills for Jhacvis: off" aria-pressed="false" title="Plugin skills: off (saves tokens)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 16l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg></button>
+      <button id="psel" class="orbsel" type="button" aria-label="Phone alerts on this device: off" aria-pressed="false" title="Alerts on this device: off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 17V11a6 6 0 1 1 12 0v6l1.5 2h-15zM10 21h4"/></svg></button>
       <canvas id="orb"></canvas>
       <div id="cs"><h3>CORE STATUS</h3><div id="csd">DIAGNOSTICS</div><div id="csl"></div></div>
       <div id="title"><h1>JHACVIS</h1><small id="tsub">awaiting instruction</small></div>
@@ -1781,6 +1783,22 @@ $('#orbsel').onclick=orbPicker;
 function skShow(on){const b=$('#sksel');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const t='Plugin skills: '+(on?'on (more capable, more tokens)':'off (saves tokens)');b.title=t;b.setAttribute('aria-label',t)}
 $('#sksel').onclick=async()=>{const b=$('#sksel');b.disabled=true;try{const r=await post('/api/skills',{on:!b.classList.contains('on')});if(r.ok){skShow(r.on);}}catch(e){}b.disabled=false};
 fetch('/api/skills').then(r=>r.json()).then(r=>skShow(!!r.on)).catch(()=>{});
+/* push alerts for THIS device (iPhone/iPad need the page added to the Home Screen first) */
+const pushOK='serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function psShow(on,msg){const b=$('#psel');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const t=msg||('Alerts on this device: '+(on?'on':'off')+' (tap to turn '+(on?'off':'on')+')');b.title=t;b.setAttribute('aria-label',t)}
+const b64u=k=>{const p='='.repeat((4-k.length%4)%4),r=atob((k+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,c=>c.charCodeAt(0))};
+async function psState(){try{const r=await fetch('/api/push');if(!r.ok){$('#psel').hidden=true;return null}return await r.json()}catch(e){return null}}
+async function psInit(){const b=$('#psel');if(!pushOK){psShow(false,'To get alerts on this device: Share > Add to Home Screen, then open Jhacvis from the Home Screen and tap here');return}
+  const st=await psState();if(!st)return;try{const reg=await navigator.serviceWorker.register('/sw.js');const sub=await reg.pushManager.getSubscription();psShow(!!(sub&&st.subscribed&&Notification.permission==='granted'))}catch(e){}}
+$('#psel').onclick=async()=>{const b=$('#psel');b.disabled=true;try{
+  if(!pushOK){psShow(false,'Add Jhacvis to your Home Screen (Share > Add to Home Screen), open it from there, then tap this again');return}
+  const reg=await navigator.serviceWorker.register('/sw.js');await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();
+  if(sub&&b.classList.contains('on')){await post('/api/push',{off:true});await sub.unsubscribe();psShow(false);return}
+  const perm=await Notification.requestPermission();if(perm!=='granted'){psShow(false,'Notifications are blocked for Jhacvis. Allow them in Settings > Notifications, then tap again');return}
+  const st=await psState();if(!st)return;if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(st.key)});
+  const r=await post('/api/push',{sub:sub.toJSON()});psShow(!!(r&&r.ok),r&&r.ok?null:'Could not turn alerts on')
+}catch(e){psShow(false,'Could not turn alerts on: '+(e&&e.message||e))}finally{b.disabled=false}};
+psInit();
 $('#hush').onclick=quiet;
 /* Skip: end the statement being spoken and go straight on to the next one in the queue (Quiet drops them all) */
 function vSkip(){try{if(audioEl)audioEl.pause()}catch(e){}if(blobAbort){const f=blobAbort;blobAbort=null;f()}try{speechSynthesis.cancel()}catch(e){}}
