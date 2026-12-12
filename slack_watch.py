@@ -137,7 +137,7 @@ def main() -> int:
         label = "DM" if k == "DM" else f"mention in {where}" if k == "mention" else where
         notify(f"Slack {label} from {who}", m.get("text", ""))
         inbox.append({"id": str(m["ts"]), "from": str(who)[:60], "where": where[:80],
-                      "summary": " ".join(m.get("text", "").split())[:200], "t": time.time()})
+                      "summary": " ".join(m.get("text", "").split())[:500], "t": time.time()})
     if fresh:
         ALERTS.write_text(json.dumps(inbox[-50:]))
         ALERTS.chmod(0o600)
