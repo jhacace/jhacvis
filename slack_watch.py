@@ -4,6 +4,7 @@
 Runs every minute from launchd (com.jhacvis.slack). It talks to Slack directly with YOUR Slack user token, so it
 uses no Claude tokens at all. READ-ONLY: it never posts, reacts or marks anything as read.
 
+Optional real-time DMs: also grant im:read, im:history, mpim:read, mpim:history (reinstall the app); direct_dms() uses them when present.
 Setup (once): create a Slack app under your account with the user scopes `search:read` (and `users:read`), install
 it, and save the user token (starts with xoxp-) in state/slack_token (chmod 600, gitignored) or SLACK_USER_TOKEN.
 Mute: state/mute.json {"until": <epoch>} (the web UI button writes it). Quiet hours 22:00-07:00 also stay silent.
@@ -26,6 +27,7 @@ SEEN = STATE / "slack_seen.json"
 MUTE = STATE / "mute.json"
 QUIET = (22, 7)
 KEEP_SEEN = 400
+REMIND_AFTER = 300  # seconds before an undismissed DM alert is repeated once
 OK_FILE = STATE / "slack_watch_ok"  # touched after every successful run: proof the direct watcher is working
 ALERTS = STATE / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI (same file proactive.py writes)
 WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]  # every new message here alerts, like DMs/mentions
@@ -86,14 +88,51 @@ def api(method: str, token: str, **params) -> dict:
     return data
 
 
-def notify(title: str, body: str) -> None:
+def notify(title: str, body: str, loud: bool = False) -> None:
+    """loud=True (DMs and @mentions) adds a sound, so the banner is heard even when the screen is not being watched."""
     clean = lambda s: s.replace("\\", " ").replace('"', "'").replace("\n", " ")
-    subprocess.run(["osascript", "-e", f'display notification "{clean(body)[:200]}" with title "{clean(title)[:80]}"'])
+    snd = ' sound name "Glass"' if loud else ""
+    subprocess.run(["osascript", "-e", f'display notification "{clean(body)[:200]}" with title "{clean(title)[:80]}"{snd}'])
     try:
         import push
         push.send(title, body)   # the same alert on phones/iPads that turned it on; never raises
     except Exception:
         pass
+
+
+_NAMES: dict[str, str] = {}
+
+
+def _name(token: str, uid: str) -> str:
+    if uid not in _NAMES:
+        try:
+            u = api("users.info", token, user=uid)["user"]
+            _NAMES[uid] = u.get("name") or (u.get("profile") or {}).get("display_name") or uid
+        except Exception:
+            _NAMES[uid] = uid
+    return _NAMES[uid]
+
+
+def direct_dms(token: str, me: str, since: float) -> list[dict]:
+    """Real-time DMs read straight from the conversations (no search-index lag). Needs the im:read, im:history, mpim:read
+    and mpim:history scopes; without them this quietly returns [] and the search watcher below keeps working as before."""
+    try:
+        chans = api("conversations.list", token, types="im,mpim", exclude_archived="true", limit=200)["channels"]
+    except Exception as e:
+        if "missing_scope" not in str(e):
+            print("slack_watch: direct DM list failed:", e, file=sys.stderr)
+        return []
+    chans = sorted(chans, key=lambda c: c.get("updated", 0), reverse=True)[:25]   # busiest recent conversations; keeps API calls low
+    out = []
+    for c in chans:
+        try:
+            msgs = api("conversations.history", token, channel=c["id"], oldest=f"{since:.6f}", limit=10).get("messages", [])
+        except Exception:
+            continue
+        for m in msgs:
+            if m.get("user") and m["user"] != me and not m.get("subtype"):
+                out.append({"ts": m["ts"], "user": m["user"], "username": _name(token, m["user"]), "text": m.get("text", ""), "_kind": "DM"})
+    return out
 
 
 def main() -> int:
@@ -115,6 +154,8 @@ def main() -> int:
         for m in res.get("messages", {}).get("matches", []):
             m["_kind"] = kind
             found.setdefault(m["ts"], m)
+    for m in direct_dms(token, me, time.time() - 900):   # DMs from the last 15 minutes, read directly
+        found.setdefault(m["ts"], m)
     OK_FILE.write_text(str(time.time()))  # the API answered: the direct watcher is healthy
     fresh = new_items(list(found.values()), seen, me)
     seen.update(m["ts"] for m in fresh)
@@ -135,9 +176,14 @@ def main() -> int:
         k = m["_kind"]
         where = k if k == "DM" or k.startswith("#") else f"#{m.get('channel', {}).get('name', 'channel')}"
         label = "DM" if k == "DM" else f"mention in {where}" if k == "mention" else where
-        notify(f"Slack {label} from {who}", m.get("text", ""))
+        notify(f"Slack {label} from {who}", m.get("text", ""), loud=k in ("DM", "mention"))
         inbox.append({"id": str(m["ts"]), "from": str(who)[:60], "where": where[:80],
                       "summary": " ".join(m.get("text", "").split())[:500], "t": time.time()})
+    for a in inbox:   # a DM still not dismissed after REMIND_AFTER seconds gets one reminder, so it cannot be missed
+        if a.get("where") == "DM" and not a.get("reminded") and time.time() - float(a.get("t", 0)) > REMIND_AFTER:
+            a["reminded"] = True
+            notify(f"Still waiting: Slack DM from {a.get('from', 'someone')}", a.get("summary", ""), loud=True)
+            fresh = fresh or [None]
     if fresh:
         ALERTS.write_text(json.dumps(inbox[-50:]))
         ALERTS.chmod(0o600)
