@@ -30,6 +30,7 @@ import plugin_guard
 import policy
 import preview
 import qa_tools
+import weather_tools
 import quick
 import spotify
 from agents import AGENTS
@@ -215,7 +216,7 @@ def make_options(resume_id: str | None, gate=None, extra_prompt: str = "", parti
         system_prompt=build_system_prompt() + extra_prompt,
         can_use_tool=gate or can_use_tool,
         mcp_servers={"jhacvis": memory_tools.server, "mac": mac_tools.server, "media": media_tools.server,
-                     "preview": preview.server, "qa": qa_tools.server, "discord": discord_tools.server},
+                     "preview": preview.server, "qa": qa_tools.server, "discord": discord_tools.server, "weather": weather_tools.server},
         agents=AGENTS,
         cwd=str(HOME),
         setting_sources=["user"], settings=plugin_guard.settings(),  # your Claude Code MCP connectors

@@ -1544,6 +1544,10 @@ def _ip_position():
     return None
 
 
+import weather_tools  # noqa: E402
+weather_tools.default_position = _ip_position   # the chat's weather tool falls back to this Mac's internet location
+
+
 async def weather_endpoint(request):
     """Current weather for a point (the page passes its own device position). Admin only."""
     if (err := _guard(request, admin=True)):
