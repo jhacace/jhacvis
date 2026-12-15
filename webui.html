@@ -1773,7 +1773,7 @@ function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b)
 let fishDownUntil=0;   /* one voice at a time: if Fish really fails, the device voice speaks EVERYTHING for 5 minutes, then Fish is tried again; no flipping between the two */
 const fishUp=()=>serverVoice&&Date.now()>=fishDownUntil;
 const FISH_WAIT=()=>convo?9000:30000;   /* a slow clip is waited for, not swapped for another voice */
-async function aNext(){aBusy=true;const g=aGen;let cur=null;
+async function aNext(){aBusy=true;spDuck();const g=aGen;let cur=null;
   const fb=t=>Promise.race([fetchBlob(t),new Promise((_,no)=>setTimeout(()=>no(new Error('slow')),FISH_WAIT()))]);
   const mk=it=>({t:it.t,p:fishUp()?(it.p||(it.fish?fb(it.t):null)):null});                // Fish voice, with the device voice as the fallback
   while(aQueue.length||cur){if(g!==aGen)return;if(!cur)cur=mk(aQueue.shift());
@@ -1782,10 +1782,10 @@ async function aNext(){aBusy=true;const g=aGen;let cur=null;
     try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){if(g!==aGen)return;if(cur.p)fishDownUntil=Date.now()+300000;try{await playDevice(cur.t)}catch(_){}}
     if(g!==aGen)return;
     cur=nxt}
-  curText=nxtText='';aBusy=false}
+  curText=nxtText='';aBusy=false;spBack()}
 function speakQ(t,fish){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push({t,fish:!!fish});if(!aBusy)aNext()}
 let vMuted=false,micStarting=false;
-function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;narrClear();vStop();if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
+function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;narrClear();vStop();spBack(true);if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
 /* the bottom bar tags itself "narrow" when its column is too slim for four controls in one row (iPad and Mac side column): Talk gets its own row, the rest sit below as equal tiles */
 try{new ResizeObserver(es=>{for(const e of es)e.target.classList.toggle('narrow',e.contentRect.width<=430)}).observe($('#bot'))}catch(e){}
 /* dock shares Mute/Skip/Speak's row: measure the bar's lower row and how far the raised Talk row rises above the dock */
@@ -1870,6 +1870,9 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||!convo)ret
   if(cCtx&&cCtx.state!=='running')cCtx.resume().catch(()=>{});
   if(!micLive(cStream))reviveMic()});
 setInterval(()=>{if(convo&&!document.hidden){if(cCtx&&cCtx.state==='suspended')cCtx.resume().catch(()=>{});if(!micLive(cStream))reviveMic()}},2000);
+/* Turn-taking, in one place so it is easy to tune: END_MS = how long you may pause before your turn counts as finished; the SUSTAIN level keeps soft
+   trailing words from counting as silence; BARGE_* = how readily your voice over his stops him. */
+const VAD={END_MS:1500,START:.025,SUSTAIN:.012,BARGE_MIN:.035,BARGE_MS:200,LEARN_MS:400};
 let convo=false,cStream=null,cCtx=null,cAn=null,cRec=null,cCancel=null,macSpeaking=false,cEmpty=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,max){const t=Date.now();while(!fn()&&Date.now()-t<max)await sleep(120)}
@@ -1885,7 +1888,7 @@ async function convoStart(){
   cStream=stream;cCtx=ctx;cAn=null;
   if(ctx){try{const src=ctx.createMediaStreamSource(stream);cAn=ctx.createAnalyser();cAn.fftSize=1024;src.connect(cAn)}catch(e){cAn=null}}
   convo=true;cEmpty=0;sync();convoLoop()}
-function convoStop(msg){if(!convo)return;convo=false;narrClear();if(cCancel)cCancel();
+function convoStop(msg){if(!convo)return;convo=false;narrClear();if(cCancel)cCancel();setTimeout(spBack,1500);
   releaseMicSoon();if(cCtx)try{cCtx.close()}catch(e){}
   cStream=cCtx=cAn=cRec=cCancel=null;caption('');sync();if(msg)add('e',msg)}
 async function convoLoop(){
@@ -1927,15 +1930,15 @@ function convoTurn(seed){return new Promise(resolve=>{
          sounds in the mic, a clearly louder sound for 0.3 s is you. He stops at once, answers you, then goes back to what he was
          saying. (A phone/iPad cancels most echo itself; on the Mac the threshold is higher, and headphones work best.) */
       wasTalking=true;if(!talkT)talkT=now;
-      const learning=now-talkT<600,thr=meRemote?Math.max(.05,floor*3.5,echo*2):Math.max(.08,floor*4,echo*2.5);
-      if(!learning&&lvl>thr){bargeMs+=100;if(bargeMs>=300){if(!meRemote)post('/api/hush').catch(()=>{});bargeIn();restart=true;try{r.stop()}catch(e){}return}}
-      else{bargeMs=0;if(lvl<thr)echo=echo===0?lvl:echo*.9+lvl*.1}
+      const learning=now-talkT<VAD.LEARN_MS,thr=meRemote?Math.max(VAD.BARGE_MIN,floor*3,echo*1.8):Math.max(.08,floor*4,echo*2.5);
+      if(!learning&&lvl>thr){bargeMs+=100;if(bargeMs>=VAD.BARGE_MS){if(!meRemote)post('/api/hush').catch(()=>{});bargeIn();restart=true;try{r.stop()}catch(e){}return}}
+      else{bargeMs=Math.max(0,bargeMs-50);if(lvl<thr)echo=echo===0?lvl:echo*.9+lvl*.1}   /* a dip between syllables only costs half a step, so ordinary speech still adds up */
       if(now-t0>45000){deferred=true;try{r.stop()}catch(e){}}   /* a very long reply: start a fresh take afterwards */
       return}
     if(wasTalking&&!heard){deferred=true;try{r.stop()}catch(e){}return}   /* he finished: drop this take (it holds his voice) and listen cleanly */
     talkT=0;
-    if(!talking&&lvl>Math.max(.025,floor*2.5)||heard&&lvl>Math.max(.025,floor*2.5)){heard=true;lastLoud=now;loudMs+=100}
-    if(heard&&now-lastLoud>900){try{r.stop()}catch(e){}}      /* ~0.9 s of quiet ends your turn */
+    if(!talking&&lvl>Math.max(VAD.START,floor*2.5)||heard&&lvl>Math.max(VAD.SUSTAIN,floor*1.7)){heard=true;lastLoud=now;loudMs+=100}   /* starting needs a clear voice; once you are talking, softer words still count */
+    if(heard&&now-lastLoud>VAD.END_MS){try{r.stop()}catch(e){}}      /* a pause that long ends your turn */
     else if(!heard&&now-t0>9000){try{r.stop()}catch(e){}}
     else if(now-t0>30000){try{r.stop()}catch(e){}}},100);
   if(seed){heard=true;loudMs=300;lastLoud=Date.now()}      /* resumed right after a barge-in: your sentence is already under way */
@@ -2849,13 +2852,21 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
   if(Date.now()-spNoteAt<15000){sm.textContent=spNoteText;sm.style.color=spNoteBad?'':'var(--cy2)'}else if(s.error)sm.textContent=s.error;
   $('#spx').style.display=''}
 async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
-  spConn=!!s.connected;spNow=s.playback||null;try{bnrLiveCheck()}catch(e){}
+  spConn=!!s.connected;spNow=s.playback||null;spNowAt=Date.now();try{bnrLiveCheck()}catch(e){}
   if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();
   /* only rebuild the card when something visible changed: a rebuild swaps the buttons under your finger and the tap is lost */
   const pb=s.playback,sig=JSON.stringify([s.configured,s.connected,s.player,s.error,pb&&[pb.track,pb.artists,pb.playing,pb.uri,pb.art,pb.device&&[pb.device.id,pb.device.volume]],spDevs,spWebId,spNoteAt,Date.now()-spNoteAt<15000]);
   if(sig===spSig&&pb&&$('#spfill')){const f=$('#spfill'),c=$('#sptc');f.style.width=(pb.duration_ms?Math.min(100,pb.progress_ms/pb.duration_ms*100):0)+'%';if(c)c.textContent=mmss(pb.progress_ms);return}
   spSig=sig;spRender(s)}
 let spSig='';
+/* On a phone or iPad iOS pauses the Spotify app while this page speaks and never resumes it. Remember what was playing when Jhacvis starts to
+   speak, and press play on that same device once he has finished (or the conversation or Quiet ends it). */
+let spNowAt=0,spResume=null;
+function spDuck(){if(spResume||!spNow||!spNow.playing||!spNow.device||!spNow.device.id||Date.now()-spNowAt>7000)return;spResume={id:spNow.device.id,uri:spNow.uri}}
+function spBack(force){if(!spResume||(convo&&!force))return;const r=spResume;spResume=null;
+  const go=async n=>{if(aBusy){spResume=r;return}try{const s=await fetch('/api/spotify',{cache:'no-store'}).then(x=>x.json()),p=s&&s.playback;
+    if(!p||p.playing||(r.uri&&p.uri&&p.uri!==r.uri))return;await post('/api/spotify/control',{action:'play',device_id:r.id});if(n<2)setTimeout(()=>go(n+1),2500)}catch(e){}};
+  setTimeout(()=>go(0),700)}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)spLoad(true)});
 /* A Home Screen app can stay open for days on an old copy of the page. Check the server's build whenever the app comes back
    to the front (and every few minutes) and reload when there is a newer one, unless a voice conversation is running. */
