@@ -113,25 +113,59 @@ def _name(token: str, uid: str) -> str:
     return _NAMES[uid]
 
 
+DMCHANS = STATE / "slack_dm_chans.json"   # cached conversation list, round-robin cursor, and recently active ones
+
+
+def _dm_state() -> dict:
+    try:
+        return json.loads(DMCHANS.read_text())
+    except Exception:
+        return {}
+
+
 def direct_dms(token: str, me: str, since: float) -> list[dict]:
     """Real-time DMs read straight from the conversations (no search-index lag). Needs the im:read, im:history, mpim:read
-    and mpim:history scopes; without them this quietly returns [] and the search watcher below keeps working as before."""
+    and mpim:history scopes; without them this quietly returns [] and the search watcher keeps working as before.
+    Slack gives no 'last activity' for DMs and rate-limits history calls, so each run checks the conversations that were
+    active in the last 7 days plus the next slice of all the others (round-robin), about 40 calls a minute."""
+    st = _dm_state()
+    now = time.time()
     try:
-        chans = api("conversations.list", token, types="im,mpim", exclude_archived="true", limit=200)["channels"]
+        if not st.get("ids") or now - st.get("listed", 0) > 1800:
+            ids, cur = [], ""
+            for _ in range(10):
+                d = api("conversations.list", token, types="im,mpim", exclude_archived="true", limit=200, **({"cursor": cur} if cur else {}))
+                ids += [c["id"] for c in d["channels"] if not c.get("is_user_deleted")]
+                cur = (d.get("response_metadata") or {}).get("next_cursor", "")
+                if not cur:
+                    break
+            st["ids"], st["listed"] = ids, now
     except Exception as e:
         if "missing_scope" not in str(e):
             print("slack_watch: direct DM list failed:", e, file=sys.stderr)
         return []
-    chans = sorted(chans, key=lambda c: c.get("updated", 0), reverse=True)[:25]   # busiest recent conversations; keeps API calls low
+    ids = st["ids"]
+    hot = {k: v for k, v in st.get("hot", {}).items() if now - v < 7 * 86400}
+    n = len(ids)
+    cur = st.get("cursor", 0) % max(n, 1)
+    batch = list(dict.fromkeys(sorted(hot, key=hot.get, reverse=True)[:15] + [ids[(cur + k) % n] for k in range(min(25, n))]))
+    st["cursor"] = (cur + 25) % max(n, 1)
     out = []
-    for c in chans:
+    for cid in batch:
         try:
-            msgs = api("conversations.history", token, channel=c["id"], oldest=f"{since:.6f}", limit=10).get("messages", [])
+            msgs = api("conversations.history", token, channel=cid, oldest=f"{since:.6f}", limit=10).get("messages", [])
         except Exception:
             continue
         for m in msgs:
+            hot[cid] = max(hot.get(cid, 0), float(m["ts"]))
             if m.get("user") and m["user"] != me and not m.get("subtype"):
                 out.append({"ts": m["ts"], "user": m["user"], "username": _name(token, m["user"]), "text": m.get("text", ""), "_kind": "DM"})
+    st["hot"] = hot
+    try:
+        DMCHANS.write_text(json.dumps(st))
+        DMCHANS.chmod(0o600)
+    except OSError:
+        pass
     return out
 
 
