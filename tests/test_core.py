@@ -2585,7 +2585,7 @@ class DiscordTests(unittest.TestCase):
 class BannerIdleTests(unittest.TestCase):
     def test_idle_banner_rotates_and_meetings_and_driving_take_over(self):
         import webui
-        for needle in ("function bnrAmbient()", "function bnrRotate(", "setInterval(bnrRotate,BNR_MS)", "mode=dv?'drive':(mt&&mt.k!=='ok')?'meet':'am'",
+        for needle in ("function bnrAmbient()", "function bnrRotate(", "setInterval(bnrRotate,BNR_MS)", "mode=dv?'drive':(mt&&/^soon/.test(mt.k))?'meet':'am'", "function bnrLive()", "tag:'Now playing'", "tag:'Slack DM'", "tag:'Working'",
                        ".bnr.idle::after", ".bnr.idle::after{animation:none!important;opacity:0}",
                        "@keyframes baur", "@keyframes bword", "#bot.narrow", "e.contentRect.width<=430", "function bnrEcgFit(", "@keyframes bhead", "Inbox clear. Enjoy it; it never lasts.", "send snacks"):
             self.assertIn(needle, webui.PAGE)

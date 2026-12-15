@@ -1584,9 +1584,9 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='approval')showCard(ev);else if(ev.type==='approval_done')hideCard(ev.id);
     else if(ev.type==='tool'){tools.push(ev);renderOps()}
     else if(ev.type==='directions'){if(!mine)return;$('#wzq').value=ev.to;(async()=>{await getRoute(ev.to);if(!rt&&lastFail&&lastFail.notfound)googleFallback(ev.to)})();const w=$('#wazep');if(w)w.scrollIntoView({behavior:'smooth',block:'center'})}
-    else if(ev.type==='listening'){listening=ev.on;if(!ev.on)caption('')}
-    else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps()}
-    else if(ev.type==='done'){removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
+    else if(ev.type==='listening'){listening=ev.on;try{bnrLiveCheck()}catch(e){}if(!ev.on)caption('')}
+    else if(ev.type==='busy'){busy=true;busyAt=Date.now();tools=[];renderOps();try{bnrLiveCheck()}catch(e){}}
+    else if(ev.type==='done'){try{setTimeout(bnrLiveCheck,50)}catch(e){}removeLive();vDone();busy=false;if(busyAt){lastLat=(Date.now()-busyAt)/1000;busyAt=0}renderOps();loadState()}
     sync()}}
 const BMCMD=/^(?:please )?bookmark(?: this| that| it| the topic| this topic)?(?:\s+(?:as|called|named))?\s*[\"\u201c']?([^\"\u201d']{0,28}?)[\"\u201d']?[.!]?$/i;
 function send(t,force){t=t.trim();
@@ -1597,6 +1597,9 @@ function send(t,force){t=t.trim();
 /* ---- chat tabs: separate chats for Slack and Jira (add another entry here to add a tab) ---- */
 const ICO={
  all:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
+ music:'<path d="M9 18V6l11-2v12"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+ nav:'<path d="M4 11l16-7-7 16-2-7z"/>',
+ mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
  brief:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>',
  urgent:'<path d="M6 21V4M6 5h11l-2.5 4L17 13H6"/>',
  prep:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
@@ -2046,8 +2049,23 @@ function bnrBuild(){const B=$('#bnr');if(bnrB===B)return bnrB;bnrB=B;B.replaceCh
 /* Idle: nothing on, nothing pressing. The strip never sits still: a live dot and, every few seconds, one fresh line that slides in with a flash and a progress sweep:
    the next meeting, the weather, your alerts, tickets, the Mac, the date, and little tips. Meetings that matter and driving take the strip over. */
 const BNR_TIPS=['Tap any reply and I will read it again. I do love an encore.','Say \u201cbookmark this as \u2026\u201d and I keep the topic. Zero commitment, full memory.','Tap an alert and we talk it through. Therapy, but for threads.','Paste a Google Maps link and I will drive you there. Metaphorically. I have no wheels.','Say \u201cdrive to \u2026\u201d and the map follows you like a loyal goose.','Tap Skip when I am rambling. I will not take it personally. Much.','Discord has its own tab now. Gossip, but searchable.','Tap Refresh on In QA for fresh tickets. Bugs wait for no one.'];
-let bnrAmIdx=-1,bnrTipIdx=0;const BNR_MS=6500;
+let bnrAmIdx=-1,bnrTipIdx=0,bnrAmbN=0;const BNR_MS=6500;
 const pickBy=a=>a[new Date().getDate()%a.length];
+/* LIVE items: what Jhacvis is doing right now (working, listening, speaking, playing music, a planned route, an unread Slack DM, a meeting in progress).
+   They are shown first and interleaved with the ambient lines, so nothing important hides behind a single mode. */
+let spNow=null,bnrLiveSig='';
+function bnrLive(){const it=[],m=bnrMeeting();
+  slackAlerts.filter(a=>a.where==='DM').slice(0,3).forEach(a=>it.push({k:'bad',ic:'mail',tag:'Slack DM',t:a.from+': '+String(a.summary||'').slice(0,140),w:ago(a.t),id:'dm'+a.id,on:()=>discussAlert(a)}));
+  if(busy)it.push({k:'info',ic:'chip',tag:'Working',t:tools.length?'Running '+tools[tools.length-1].name:'Thinking it through\u2026',id:'busy'});
+  if(listening)it.push({k:'info',ic:'mic',tag:'Listening',t:'Go ahead, I am listening.',id:'listen'});
+  else if(speakingNow())it.push({k:'info',ic:'chip',tag:'Speaking',t:'Reading the reply aloud. Tap Skip or Quiet to stop.',id:'speak'});
+  if(spNow&&spNow.playing&&spNow.track)it.push({k:'ok',ic:'music',tag:'Now playing',t:spNow.track+(spNow.artists?' \u00b7 '+(Array.isArray(spNow.artists)?spNow.artists.join(', '):spNow.artists):''),id:'music'+(spNow.uri||spNow.track)});
+  try{if(rt&&rt.steps&&rt.steps.length&&!bnrDrive())it.push({k:'info',ic:'nav',tag:'Route ready',t:kmFmt(rt.distance_m)+' \u00b7 '+minFmt(rt.duration_s)+'. Tap the map to start.',id:'route'})}catch(e){}
+  if(m&&m.k==='now')it.push({k:'ok',ic:'prep',tag:'In progress',t:m.t,w:m.w,id:'mtg'+m.t});
+  return it}
+function bnrLiveCheck(){const L=bnrLive(),sig=L.map(x=>x.id).join('|');if(sig===bnrLiveSig)return;const grew=L.some(x=>!bnrLiveSig.split('|').includes(x.id));bnrLiveSig=sig;
+  const B=$('#bnr');if(!B||!B._r||B._r.mode!=='am')return;if(grew){bnrAmIdx=-1;bnrRotate(true);if(L.some(x=>x.id&&x.id.startsWith('dm')&&!(bnrSeenDm.has(x.id)))){L.filter(x=>x.id.startsWith('dm')).forEach(x=>bnrSeenDm.add(x.id));B.classList.remove('flash');void B.offsetWidth;B.classList.add('flash')}}}
+const bnrSeenDm=new Set();
 function bnrAmbient(){const it=[],m=bnrMeeting(),h=new Date().getHours(),dow=new Date().getDay();
   if(m&&m.k==='ok')it.push(m.tag==='All clear'?{k:'ok',ic:'check',tag:'All clear',t:pickBy(['No meetings ahead. Guard this calm with your life.','Calendar is empty. Go do something brave.','Zero meetings coming up. Suspiciously civilised.'])}:{k:'ok',ic:'prep',tag:m.tag,t:m.t,w:m.w});
   const wt=$('#wxt');if(wt&&wt.textContent&&!($('#wx')||{}).hidden){const c=String(($('#wxs')||{}).textContent||''),tp=parseInt(wt.textContent),low=c.toLowerCase();
@@ -2069,7 +2087,8 @@ function bnrEcgFit(R){const W=Math.max(120,Math.round(R.amp.clientWidth));if(R.e
   let d='M0 6.5';fr.forEach(f=>{d+=' '+beat(Math.round(W*f))});d+=' H'+W;
   R.amp.innerHTML='<svg viewBox="0 0 '+W+' 9" width="'+W+'" height="9" aria-hidden="true"><path class="tr" pathLength="1" d="'+d+'"/><path class="hd" pathLength="1" d="'+d+'"/></svg>'}
 function bnrRotate(force){const B=$('#bnr');if(!B||!B._r)return;const R=B._r;if(R.mode!=='am'||(document.hidden&&!force))return;
-  const items=bnrAmbient();bnrAmIdx=(bnrAmIdx+1)%items.length;const it=items[bnrAmIdx];if(it.k==='tip')bnrTipIdx++;
+  const amb=bnrAmbient(),live=bnrLive(),items=[];live.forEach((l,i)=>{items.push(l);items.push(amb[(bnrAmbN+i)%amb.length])});if(!live.length)amb.forEach(x=>items.push(x));bnrAmbN++;
+  bnrAmIdx=(bnrAmIdx+1)%items.length;const it=items[bnrAmIdx];if(it.k==='tip')bnrTipIdx++;R.am.onclick=it.on||null;R.am.style.cursor=it.on?'pointer':'';
   R.am.className='bam k-'+it.k;R.amtag.textContent=it.tag;R.amic.replaceChildren(icon(it.ic||'check'));R.amtext.replaceChildren(...String(it.t).split(' ').map((w,n)=>{const x=el('span','',w+' ');x.style.setProperty('--i',n);return x}));R.amtext.setAttribute('aria-label',it.t);R.amx.textContent=it.w||'';
   bnrEcgFit(R);R.amt.classList.remove('swap');R.amp.classList.remove('run');void R.am.offsetWidth;R.amt.classList.add('swap');R.amp.classList.add('run')}
 setInterval(bnrRotate,BNR_MS);
@@ -2083,16 +2102,15 @@ function bnrMeeting(){const now=Date.now();if(!calData||!calData.updated)return 
   if(cur)return{k:'now',tag:'In progress',t:cur.x.title,w:(MOBN()?'':'until '+hm(new Date(cur.e))+' \u00b7 ')+left(cur.e-now)+' left',pg:Math.min(100,Math.max(0,(now-cur.s)/Math.max(1,cur.e-cur.s)*100)),link:cur.x.link};
   if(nx){const d=nx.s-now;return{k:d<=5*6e4?'soon hot':d<=30*6e4?'soon':'ok',tag:d<=30*6e4?'Starting soon':'Next',t:nx.x.title,w:(MOBN()?'':hm(new Date(nx.s))+' \u00b7 ')+'in '+left(d),link:nx.x.link}}
   return{k:'ok',tag:'All clear',t:'No meetings coming up',w:''}}
-function tickBanner(){renderBanner()}
+function tickBanner(){renderBanner();bnrLiveCheck()}
 function renderBanner(){const B=$('#bnr');if(!B)return;bnrBuild();const R=B._r;B.hidden=false;
-  const dv=bnrDrive(),dm=dv?null:slackAlerts.find(x=>x.where==='DM'),mt=dv?null:dm?{k:'soon hot dm',tag:'Slack DM',t:dm.from+': '+String(dm.summary||'').slice(0,160),w:ago(dm.t),dm}:bnrMeeting(),mode=dv?'drive':(mt&&mt.k!=='ok')?'meet':'am';R.d.hidden=mode!=='drive';R.m.hidden=mode!=='meet';R.am.hidden=mode!=='am';B.classList.toggle('idle',mode==='am');
+  const dv=bnrDrive(),mt=dv?null:bnrMeeting(),mode=dv?'drive':(mt&&/^soon/.test(mt.k))?'meet':'am';R.d.hidden=mode!=='drive';R.m.hidden=mode!=='meet';R.am.hidden=mode!=='am';B.classList.toggle('idle',mode==='am');
   if(mode==='am'&&R.mode!=='am'){R.mode='am';bnrRotate(true)}else R.mode=mode;
   if(dv){const key=dv.i+':'+dv.arr;if(R.dkey!==key){R.dkey=key;R.dicon.replaceChildren(turnIcon(dv.st.text));R.d.classList.remove('pop');void R.d.offsetWidth;R.d.classList.add('pop')}
     R.car.classList.toggle('parked',!!dv.arr);R.dd.textContent=dv.arr?'Arrived':kmFmt(dv.dist);R.dw.textContent=dv.st.text;R.de.textContent=hm(new Date(Date.now()+dv.sec*1000))+' \u00b7 '+minFmt(dv.sec)+' \u00b7 '+kmFmt(dv.rem);return}
   R.dkey=null;const m=mt;if(!m)return;
-  R.m.className='bm '+m.k+(m.link||m.dm?' lnk':'');R.tag.textContent=m.tag;R.title.textContent=m.t;R.when.textContent=m.w;m.pg!=null?R.prog.style.setProperty('--pg',m.pg+'%'):R.prog.style.removeProperty('--pg');
-  R.m.onclick=m.dm?()=>discussAlert(m.dm):m.link?()=>window.open(m.link,'_blank','noopener'):null;R.m.title=m.dm?'Tap to discuss this DM with Jhacvis':m.link?'Open meeting':'';
-  if(m.dm&&R.dmId!==m.dm.id){R.dmId=m.dm.id;B.classList.remove('flash');void B.offsetWidth;B.classList.add('flash')}else if(!m.dm)R.dmId=null}
+  R.m.className='bm '+m.k+(m.link?' lnk':'');R.tag.textContent=m.tag;R.title.textContent=m.t;R.when.textContent=m.w;m.pg!=null?R.prog.style.setProperty('--pg',m.pg+'%'):R.prog.style.removeProperty('--pg');
+  R.m.onclick=m.link?()=>window.open(m.link,'_blank','noopener'):null;R.m.title=m.link?'Open meeting':''}
 
 const hm=d=>d.toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
 function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now(),t0=new Date();t0.setHours(0,0,0,0);
@@ -2135,7 +2153,7 @@ async function loadMeetings(){if(window.__DEMO)return;try{calData=await fetch('/
 function renderMeetings(){const M=$('#mtgs');if(!M)return;const live=liveRows(),br=meetingsOf(lastState);
   let rows;if(live)rows=live;else if(br)rows=br.rows.map(t=>{const sp=t.match(/^(.{3,40}?(?:AM|PM)(?:\s?[A-Z]{1,3}T)?):\s*(.*)$/);return {b:sp?sp[1]:t,t:sp?sp[2]:''}});else return;
   $('#mtc').textContent=(rows.length?rows.length+' · ':'')+tzShort();$('#mtc').title='Meeting times are shown in '+tzId();
-  renderBanner();const sig=JSON.stringify(rows);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
+  renderBanner();bnrLiveCheck();const sig=JSON.stringify(rows);if(M.dataset.sig===sig)return;M.dataset.sig=sig;
   loopOf(M,tk=>{if(!rows.length){tk.append(el('div','mute',live?'No more meetings through tomorrow.':'No meetings found in your latest brief.'));return}
     rows.forEach(r=>{const a=el('div','al info'+(r.cur?' mnow':''));if(r.cur)a.setAttribute('aria-label','Meeting in progress: '+r.t);const w=el('div');w.append(el('b','',r.b),el('span','',r.t));a.append(icon('clock'),w);
       if(r.link){a.style.cursor='pointer';a.onclick=()=>window.open(r.link,'_blank','noopener')}tk.append(a)})})}
@@ -2145,7 +2163,7 @@ function renderAlerts(){const A=$('#alerts');const list=[];
   if(lastState){if(lastState.stale.length)list.push(['info',lastState.stale.length+' stale memories','Untouched for 90+ days — see the Memory tab']);
     const b=lastState.briefs[0];if(b){const m=b.text.match(/\*\*Unavailable:?\*\*:?\s*([^\n]+)/i)||b.text.match(/([^\n.]*(?:insufficient-scope|not authorized|re-authorize)[^\n.]*\.)/i);
       if(m)list.push(['','Source unavailable in brief',m[1].slice(0,260)])}}
-  $('#alc').textContent=(list.length+slackAlerts.length)||'';sysAlertList=list;renderBanner();
+  $('#alc').textContent=(list.length+slackAlerts.length)||'';sysAlertList=list;renderBanner();bnrLiveCheck();
   const sig=JSON.stringify([list,slackAlerts]);if(A.dataset.sig===sig)return;A.dataset.sig=sig;   /* rebuild (and restart the loop) only when alerts change */
   loopOf(A,tk=>{slackAlerts.forEach(a=>tk.append(slackRow(a)));
     if(!list.length&&!slackAlerts.length)tk.append(el('div','mute','No alerts. All clear.'));
@@ -2831,7 +2849,7 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
   if(Date.now()-spNoteAt<15000){sm.textContent=spNoteText;sm.style.color=spNoteBad?'':'var(--cy2)'}else if(s.error)sm.textContent=s.error;
   $('#spx').style.display=''}
 async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
-  spConn=!!s.connected;
+  spConn=!!s.connected;spNow=s.playback||null;try{bnrLiveCheck()}catch(e){}
   if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();
   /* only rebuild the card when something visible changed: a rebuild swaps the buttons under your finger and the tap is lost */
   const pb=s.playback,sig=JSON.stringify([s.configured,s.connected,s.player,s.error,pb&&[pb.track,pb.artists,pb.playing,pb.uri,pb.art,pb.device&&[pb.device.id,pb.device.volume]],spDevs,spWebId,spNoteAt,Date.now()-spNoteAt<15000]);
