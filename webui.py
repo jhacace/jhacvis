@@ -34,6 +34,7 @@ import threading
 import time
 import uuid
 import webbrowser
+from collections import deque
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -290,6 +291,39 @@ def _log_chat(ev: dict) -> None:
         pass
 
 
+class PriorityInbox:
+    """Messages waiting for the worker. The NEWEST one is answered next; the older ones then follow in the order they arrived,
+    so nothing is lost: you ask something new, he answers that first, then goes back to what was still waiting."""
+
+    def __init__(self) -> None:
+        self._front = None
+        self._rest: deque = deque()
+        self._ev = asyncio.Event()
+
+    def put_nowait(self, item) -> None:
+        if self._front is not None:
+            self._rest.append(self._front)
+        self._front = item
+        self._ev.set()
+
+    def empty(self) -> bool:
+        return self._front is None and not self._rest
+
+    def get_nowait(self):
+        if self._front is not None:
+            item, self._front = self._front, None
+            return item
+        if self._rest:
+            return self._rest.popleft()
+        raise asyncio.QueueEmpty
+
+    async def get(self):
+        while self.empty():
+            self._ev.clear()
+            await self._ev.wait()
+        return self.get_nowait()
+
+
 class Hub:
     """Single-user session: one agent conversation, a worker task, SSE subscribers, pending approvals."""
 
@@ -300,7 +334,7 @@ class Hub:
         self.tiers: dict[str, str] = {}
         self.origin = "local"  # who asked last: 'local' (on the Mac) or 'remote' (tailnet device)
         self.session_allow: set[str] = set()
-        self.inbox: asyncio.Queue = asyncio.Queue()
+        self.inbox = PriorityInbox()
         self.worker: asyncio.Task | None = None
         self.listening = False
         self._cancelled = False
