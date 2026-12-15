@@ -64,7 +64,7 @@ def mic() -> str:
     if not _mic_cache[1] or time.time() - _mic_cache[0] > 20:
         _mic_cache[:] = [time.time(), resolve_mic()]
     return _mic_cache[1]
-WHISPER_MODEL = os.environ.get("JHACVIS_WHISPER", "mlx-community/whisper-small-mlx")
+WHISPER_MODEL = os.environ.get("JHACVIS_WHISPER", "mlx-community/whisper-large-v3-turbo")
 VOICE = os.environ.get("JHACVIS_VOICE", "Daniel")  # `say -v ?` lists voices
 RATE = os.environ.get("JHACVIS_RATE", "175")  # words per minute
 
@@ -94,7 +94,7 @@ def record_until_enter() -> Path | None:
     return wav
 
 
-STT_HINT = "Hey Jhacvis, what's on my calendar?"  # biases Whisper toward spelling the wake word as-is
+STT_HINT = "Hey Jhacvis, what's on my calendar? Tarro, QA Hub, Jira, Slack, Spotify, Wonders."  # biases Whisper toward the wake word and the names you use
 GROQ_MODEL = os.environ.get("JHACVIS_GROQ_MODEL", "whisper-large-v3-turbo")
 
 
@@ -127,8 +127,15 @@ def _transcribe_local(wav: Path) -> str:
 
 def _mlx_run(mlx_whisper, wav: Path) -> dict:
     result = mlx_whisper.transcribe(str(wav), path_or_hf_repo=WHISPER_MODEL, language="en",
-                                   initial_prompt=STT_HINT)
+                                   initial_prompt=STT_HINT, condition_on_previous_text=False)
     return result
+
+
+def _not_the_hint(text: str) -> str:
+    """On near-silence Whisper can read the names list in its hint back as if you had said it; three or more of them in a row is never you."""
+    norm = lambda x: re.sub(r"[^a-z0-9 ]", "", x.lower()).strip()  # noqa: E731
+    t, names = norm(text), norm(STT_HINT.split("?", 1)[-1])
+    return "" if len(t.split()) >= 3 and t in names else text
 
 
 def transcribe(wav: Path) -> str:
@@ -137,10 +144,10 @@ def transcribe(wav: Path) -> str:
     try:
         if os.environ.get("GROQ_API_KEY") and os.environ.get("JHACVIS_STT") != "local":
             try:
-                return _transcribe_groq(wav)
+                return _not_the_hint(_transcribe_groq(wav))
             except Exception as e:  # 429s, timeouts, bad key
                 print(f"  (groq STT failed: {type(e).__name__}; using local whisper)")
-        return _transcribe_local(wav)
+        return _not_the_hint(_transcribe_local(wav))
     finally:
         wav.unlink(missing_ok=True)
 
