@@ -2752,7 +2752,7 @@ renderChips();loadTrips();setInterval(loadTrips,60000);loadSlackAlerts();setInte
 $('#wzform').onsubmit=e=>{e.preventDefault();getRoute($('#wzq').value)};
 /* ---- Spotify: remote control of the Spotify app on whichever device is playing ---- */
 let meRemote=false,spDevs=[],spTick=0;
-let spPlayer=null,spWebId=null,spSdk=null,spNoteText='',spNoteBad=false,spNoteAt=0;
+let spPlayer=null,spConn=false,spPending=null,spWebId=null,spSdk=null,spNoteText='',spNoteBad=false,spNoteAt=0;
 function spNote(t,bad){spNoteText=t;spNoteBad=!!bad;spNoteAt=Date.now();const m=$('#spmsg');if(m){m.textContent=t;m.style.color=bad?'':'var(--cy2)'}}
 function spLoadSdk(){if(window.__DEMO)return Promise.reject(new Error('demo'));if(window.Spotify)return Promise.resolve();if(spSdk)return spSdk;
   spSdk=new Promise((ok,no)=>{window.onSpotifyWebPlaybackSDKReady=()=>ok();const sc=document.createElement('script');sc.src='https://sdk.scdn.co/spotify-player.js';sc.async=true;sc.onerror=()=>{spSdk=null;no(new Error('load'))};document.head.append(sc)});return spSdk}
@@ -2762,7 +2762,7 @@ function spEnablePlayer(){
   if(!window.Spotify){spNote('Loading the player…');spLoadSdk().then(()=>spNote('Player loaded. Tap the button once more to start it.')).catch(()=>spNote('Could not load the Spotify player in this browser.',1));return}
   const k=spLikely(),kind=k==='Tablet'?'iPad':k==='Smartphone'?'iPhone':k==='Computer'?'Mac':'browser';
   spPlayer=new Spotify.Player({name:'Jhacvis · '+kind,volume:.7,getOAuthToken:cb=>{post('/api/spotify/token').then(r=>cb(r&&r.token?r.token:'')).catch(()=>cb(''))}});
-  spPlayer.addListener('ready',({device_id})=>{spWebId=device_id;post('/api/spotify/web-device',{id:device_id});spNote('This page is now a Spotify device. Search a song below, or press Play here.');spLoad(true)});
+  spPlayer.addListener('ready',({device_id})=>{spWebId=device_id;post('/api/spotify/web-device',{id:device_id});if(spPending){const u=spPending;spPending=null;spPlay(u);return}spNote('This page is now a Spotify device. Search a song below, or press Play here.');spLoad(true)});
   spPlayer.addListener('not_ready',()=>{spWebId=null;post('/api/spotify/web-device',{id:null});spLoad(true)});
   spPlayer.addListener('initialization_error',e=>{spPlayer=null;spNote("This browser can't play Spotify audio inside a page ("+((e&&e.message)||'not supported')+'). Use the Open Spotify button instead.',1)});
   spPlayer.addListener('authentication_error',()=>spNote('Spotify refused the sign-in. Connect Spotify again on the Mac.',1));
@@ -2775,12 +2775,18 @@ function spEnablePlayer(){
 const spPhone=()=>true;   /* songs always play inside the Jhacvis window, on every device */   /* a phone or iPad cannot be a Spotify device, so its songs play as videos inside Jhacvis */
 async function spPlay(uri){const other=(spDevs||[]).some(d=>d.active&&d.id!==spWebId);
   const r=await post('/api/spotify/control',{action:'play',value:uri,device_id:(spWebId&&!other)?spWebId:undefined});spNote(r.ok?'Starting…':(r.error||'Spotify did not respond'),!r.ok);setTimeout(()=>spLoad(true),900)}
+/* a search result plays the FULL song through Spotify (this page as a Spotify device, or whichever device is active). The 30-second embed is only the fallback when Spotify is not connected / not Premium / the player cannot start. */
+function spFull(uri,fallback){if(!spConn||window.__DEMO)return fallback();
+  if(spWebId||(spDevs||[]).some(d=>d.active))return spPlay(uri);
+  spPending=uri;spNote('Starting the Jhacvis player…');
+  setTimeout(()=>{if(spPending===uri){spPending=null;spNote('Could not start the full player (needs Spotify Premium). Showing a preview.',1);fallback()}},9000);
+  if(!window.Spotify)spLoadSdk().then(()=>spEnablePlayer()).catch(()=>{spPending=null;fallback()});else spEnablePlayer()}
 (function(){const X=$('#spx'),f=document.createElement('form');f.className='sform';const i=document.createElement('input');i.id='spq';i.placeholder='Search music';i.setAttribute('aria-label','Search Spotify');i.maxLength=100;
   const b=el('button','btn');b.type='submit';b.setAttribute('aria-label','Search');b.innerHTML='<svg viewBox="0 0 24 24"><path d="M10 3a7 7 0 1 0 4.2 12.6l5.1 5.1 1.4-1.4-5.1-5.1A7 7 0 0 0 10 3zm0 2a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg>';f.append(i,b);const out=el('div','sres');
   f.onsubmit=async e=>{e.preventDefault();const q=i.value.trim();if(!q)return;out.replaceChildren(el('div','mute','Searching…'));let r;
     try{r=await fetch('/api/spotify/search?q='+encodeURIComponent(q)).then(x=>x.json())}catch(x){out.replaceChildren(el('div','smsg','Could not reach Jhacvis'));return}
     out.replaceChildren();if(!r.ok||!(r.results||[]).length){out.append(el('div','mute',r.error||'Nothing found.'));return}
-    r.results.forEach(t=>{const row=el('div','sdev'),nm=el('div','nm',t.name||'');nm.append(el('small','',t.by||''));const pb=el('button','btn');pb.append(ico('play'));pb.type='button';pb.setAttribute('aria-label','Play '+(t.name||''));pb.onclick=()=>{if(spPhone()&&/^spotify:track:[A-Za-z0-9]{22}$/.test(t.uri||'')){pvOpen({type:'preview',kind:'spotify',embed:'https://open.spotify.com/embed/track/'+t.uri.split(':')[2]+'?theme=0',tall:false,title:t.name||'Spotify'})}else spPlay(t.uri)};row.append(nm,pb);out.append(row)})};
+    r.results.forEach(t=>{const row=el('div','sdev'),nm=el('div','nm',t.name||'');nm.append(el('small','',t.by||''));const pb=el('button','btn');pb.append(ico('play'));pb.type='button';pb.setAttribute('aria-label','Play '+(t.name||''));pb.onclick=()=>{const emb=()=>{if(/^spotify:track:[A-Za-z0-9]{22}$/.test(t.uri||''))pvOpen({type:'preview',kind:'spotify',embed:'https://open.spotify.com/embed/track/'+t.uri.split(':')[2]+'?theme=0',tall:false,title:t.name||'Spotify'});else spPlay(t.uri)};spFull(t.uri,emb)};row.append(nm,pb);out.append(row)})};
   X.append(f,out)})();
 const IC={prev:'<svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9.5 12z"/></svg>',next:'<svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l10.5-7z"/></svg>',play:'<svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z"/></svg>',pause:'<svg viewBox="0 0 24 24"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',vol:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9zM16.5 12a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4z"/></svg>'};
 const ico=k=>{const t=document.createElement('template');t.innerHTML=IC[k];return t.content.firstChild};
@@ -2825,6 +2831,7 @@ function spRender(s){const B=$('#spb');B.replaceChildren();$('#spstat').textCont
   if(Date.now()-spNoteAt<15000){sm.textContent=spNoteText;sm.style.color=spNoteBad?'':'var(--cy2)'}else if(s.error)sm.textContent=s.error;
   $('#spx').style.display=''}
 async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await fetch('/api/spotify').then(r=>r.json())}catch(e){return}
+  spConn=!!s.connected;
   if(s.connected&&(force||!s.playback||spTick++%6===0))await spDevices();
   /* only rebuild the card when something visible changed: a rebuild swaps the buttons under your finger and the tap is lost */
   const pb=s.playback,sig=JSON.stringify([s.configured,s.connected,s.player,s.error,pb&&[pb.track,pb.artists,pb.playing,pb.uri,pb.art,pb.device&&[pb.device.id,pb.device.volume]],spDevs,spWebId,spNoteAt,Date.now()-spNoteAt<15000]);
