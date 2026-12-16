@@ -316,7 +316,7 @@ WAKE = os.environ.get("JHACVIS_WAKE", "jhacvis").lower()
 CONVO_WINDOW = float(os.environ.get("JHACVIS_CONVO_WINDOW", "45"))  # seconds wake-free after a reply
 
 
-HANG = float(os.environ.get("JHACVIS_HANG", "0.6"))  # seconds of quiet that end an utterance (was 0.9)
+HANG = float(os.environ.get("JHACVIS_HANG", "1.6"))  # seconds of quiet that end an utterance (0.6 cut people off mid-sentence)
 BARGE_IN = os.environ.get("JHACVIS_BARGE_IN") == "1"  # talk over Jhacvis; use HEADPHONES (speakers echo into the mic)
 BARGE_BOOST = float(os.environ.get("JHACVIS_BARGE_BOOST", "3"))
 PARTIALS = os.environ.get("JHACVIS_PARTIALS", "local")  # live captions while you speak: local | off
@@ -329,7 +329,7 @@ class Endpointer:
     """Energy-based speech start/stop detection. Feed 30 ms int16 frames; returns 'start'/'end'/None.
     Adapts to ambient noise; ends an utterance after `hang` seconds of quiet."""
 
-    def __init__(self, hang: float = HANG, min_speech: float = 0.25, max_len: float = 30.0):
+    def __init__(self, hang: float = HANG, min_speech: float = 0.25, max_len: float = 60.0):
         self.floor = None
         self.boost = 1.0  # >1 raises the start threshold (used while Jhacvis itself is speaking)
         self.hang_n = int(hang * SR / FRAME)
@@ -525,8 +525,24 @@ def _prepare(clean: str, instant: bool = False):
     return ("say", clean)
 
 
+on_play = None  # set by the web server: called with {"text", "dur"} as each spoken clip starts (drives the word highlight)
+
+
+def _duration(kind: str, payload, text: str) -> float:
+    """Seconds the clip will take: exact for Fish audio (afinfo), from the speaking rate for macOS say."""
+    if kind == "file":
+        try:
+            out = subprocess.run(["afinfo", str(payload)], capture_output=True, text=True, timeout=3).stdout
+            m = re.search(r"estimated duration:\s*([\d.]+)", out)
+            if m:
+                return float(m.group(1))
+        except (OSError, subprocess.SubprocessError):
+            pass
+    return max(1.0, len(text.split()) * 60 / float(RATE))
+
+
 def _launch(item):
-    kind, payload = item
+    kind, payload = item[:2]
     if kind == "file":
         proc = subprocess.Popen(["afplay", str(payload)])
         proc.tmp_audio = payload  # removed by _reap() once playback ends or is stopped
@@ -556,7 +572,7 @@ def _fetch_worker() -> None:
         if item is None:
             _bump(-1)
             continue
-        _pq.put((gen, item))
+        _pq.put((gen, (*item, clean)))
 
 
 def _play_worker() -> None:
@@ -568,6 +584,11 @@ def _play_worker() -> None:
                 _discard(item)
                 continue
             proc = _speaker = _launch(item)
+            if on_play:
+                try:
+                    on_play({"text": item[2], "dur": _duration(item[0], item[1], item[2])})
+                except Exception:  # noqa: BLE001 - a highlight must never stop the voice
+                    pass
             proc.wait()
             _reap(proc)
         except Exception:  # noqa: BLE001

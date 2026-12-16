@@ -209,7 +209,7 @@ _NEEDS_DATA = re.compile(   # the user's own data, tools or actions: never local
     r"my (day|tasks?|todo|notes?|calendar|inbox|boss|team|manager|tickets?|messages?|dms?|mentions?|files?|docs?)|"
     r"github|figma|confluence|salesforce|brex|sentry|trip|route|location|where am i|volume|stop|quiet|hush)\b|@|https?:|www\.|\.com\b", re.I)
 _NEEDS_LIVE = re.compile(   # live or time-bound facts a local model would invent
-    r"\b(weather|news|forecast|traffic|today|tomorrow|tonight|yesterday|now|latest|current|currently|right now|"
+    r"\b(weather|news|forecast|traffic|today|last (?:night|week|month|year)|recent(?:ly)?|won|winner|ago|tomorrow|tonight|yesterday|now|latest|current|currently|right now|"
     r"this (week|month|year)|next (week|month)|price|stock|score|find|check|files?|docs?|create|schedule[ds]?)\b", re.I)
 _REWRITE = re.compile(r"^(?:please |can you |could you |jhacvis[, ]+)*(?:fix|correct|proofread|rewrite|reword|rephrase|paraphrase|translate|summari[sz]e|shorten|simplify|make (?:this|it|that))\b", re.I)
 
@@ -226,6 +226,18 @@ _PLAIN_TASK = re.compile(
     r"(?:hi|hello|hey|thanks|thank you|good (?:morning|afternoon|evening)|how are you|who are you|what can you do)\b)", re.I)
 
 
+_SIMPLE_Q = re.compile(   # a short general-knowledge question: who/what/when/where/which/how many... or a yes/no fact
+    r"^(?:please |can you tell me |could you tell me |jhacvis[, ]+)*(?:(?:who|whose|when|where|which) \w+|what(?:'s| is| are| was| were| did| does| do)\b|"
+    r"how (?:many|much|old|tall|far|long|big|fast|deep|high|heavy)\b|(?:is|are|was|were|does|do|did|can|could) (?:the |a |an )?\w+)", re.I)
+_PERSONAL = re.compile(r"\b(my|mine|our|ours|me|we|us|here|nearby|near|jhacvis's|your)\b", re.I)
+
+
+def simple_inquiry(text: str) -> bool:
+    """A one-line general question ("who wrote Hamlet?", "how many days in a leap year?") the small local model can answer."""
+    t = text.strip()
+    return len(t) <= 110 and len(t.split()) <= 18 and t.count("\n") == 0 and bool(_SIMPLE_Q.match(t)) and not _PERSONAL.search(t)
+
+
 def plain_chat(text: str) -> bool:
     """True for a clearly plain-language request that needs no tools or personal data. When unsure, False (Claude answers)."""
     t = re.sub(r"^\[\[\w+(?::\w+)?\]\]\s*", "", text.strip())
@@ -237,7 +249,7 @@ def plain_chat(text: str) -> bool:
         return False
     if not _REWRITE.match(first) and _NEEDS_LIVE.search(first):   # text to rewrite may mention "yesterday"; a question about it may not
         return False
-    return bool(_PLAIN_TASK.match(first))
+    return bool(_PLAIN_TASK.match(first)) or simple_inquiry(first)
 
 
 _ollama_started = [0.0]

@@ -177,7 +177,8 @@ nav button.on{border-color:var(--b2);background:rgba(79,216,255,.16);box-shadow:
 .sv .nm{flex:1}.sv .st{font:10px var(--mono);color:var(--mute)}.dot{width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 10px 22px -14px rgba(0,0,0,.65)}
 /* markdown */
 .md p{margin:0 0 .45em}.md p:last-child{margin:0}.md ul,.md ol{margin:.2em 0 .45em;padding-left:1.25em}.md li{margin:.12em 0}
-.md strong{color:var(--cy2);font-weight:600}.md code{font:11.5px var(--mono);background:rgba(120,215,255,.12);padding:1px 5px;border-radius:3px}
+.md strong{color:var(--cy2);font-weight:600}
+.kw.kd{color:var(--cy2)}.kw.kon{background:rgba(var(--acc),.4);color:#fff;border-radius:3px}.md code{font:11.5px var(--mono);background:rgba(120,215,255,.12);padding:1px 5px;border-radius:3px}
 .md h4{margin:.65em 0 .25em;font:700 12px var(--mono);letter-spacing:.16em;color:var(--cy);text-transform:uppercase}.md h4:first-child{margin-top:0}
 .brief .md{font-size:12.3px;color:var(--text)}.brief h2{font:700 12px var(--mono);letter-spacing:.18em;color:var(--mute);text-transform:uppercase;margin:10px 0 5px}.brief h2:first-child{margin-top:0}
 /* alerts */
@@ -1083,6 +1084,12 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
   #mid>.panel:nth-child(1)>#ctabs button>span:not(.ico){display:none}
   #mid>.panel:nth-child(1)>.ph small{display:none}
 }
+/* Console too narrow for the tabs' names beside the title: the tabs shrink to icons (the open one keeps its name), so the console keeps its full height */
+@container (max-width:880px){
+  html:not(.mob) #mid>.panel:nth-child(1)>#ctabs button{padding:0 9px}
+  html:not(.mob) #mid>.panel:nth-child(1)>#ctabs button>span:not(.ico){display:none}
+  html:not(.mob) #mid>.panel:nth-child(1)>#ctabs button.on>span:not(.ico):not(.dot){display:inline}
+}
 /* iPhone: the chat tabs get their own row under the title (six icons do not fit beside it) */
 html.mob #mid>.panel:nth-child(1){grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
 html.mob #mid>.panel:nth-child(1)>#ctabs{grid-row:2;grid-column:1/3;justify-self:stretch;overflow-x:auto;padding:6px 10px 6px;border-bottom:1px solid var(--line);justify-content:space-between}
@@ -1604,6 +1611,7 @@ function connect(){const es=new EventSource('/api/events');
     else if(ev.type==='caption')caption(ev.text);
     else if(ev.type==='hush'){vMuted=true;vStop()}
     else if(ev.type==='speaking'){macSpeaking=!!ev.on}
+    else if(ev.type==='say'){if(!meRemote){macClip=ev.text;const t0=Date.now(),d=ev.dur||Math.max(1,ev.text.length/14);kBegin(ev.text,()=>(Date.now()-t0)/1000/d)}}   /* the Mac's own voice: highlight what it is saying */
     else if(ev.type==='mic_blocked'){serverMic=false;caption('');if((SR||canRecord())&&!rec&&!convo){add('e','macOS is blocking the Mac microphone for the background server, so I am using this browser\'s microphone instead. Allow the microphone for this page if it asks.');micTalk()}else add('e','macOS is blocking the Mac microphone for the background server. Open System Settings > Privacy & Security > Microphone and allow ffmpeg and python, or use Chrome or Safari for the browser microphone.')}
     else if(ev.type==='assistant'){removeLive();add('a',ev.text,ev.via,ev.by,ev.ask);if(mine)vAssistant(ev.text)}
     else if(ev.type==='error')add('e',ev.text);
@@ -1620,7 +1628,7 @@ function send(t,force){t=t.trim();
   {const m=BMCMD.exec(t);if(m){if(!lastAsk){add('a','Ask me something first, then say \u201cbookmark this as \u2026\u201d and I will keep it as a shortcut.','local');return}
     const label=(m[1]||'').trim()||bmGuess(lastAsk);bmSave(label,lastAsk).then(ok=>{if(ok)add('a','Bookmarked \u201c'+label+'\u201d. It is now a shortcut next to Brief me; tap it any time.','local')});return}}const fl=atts.filter(a=>a.id);if((!t&&!fl.length)||(busy&&!force)||atts.some(a=>!a.id&&!a.err))return;
   if(!pv.hidden&&/^(?:jhacvis[, ]+)?(?:please )?(?:close|hide|dismiss|remove|stop|exit)(?: the)?(?: youtube)? (?:video|player|preview|screen|picture|image)(?: please)?[.!]?$/i.test(t)){pvClose();return}   /* instant, no model needed */
-  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}lastAsk=t;post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,files:fl.map(a=>a.id),names:fl.map(a=>({id:a.id,name:a.name})),cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')});if(fl.length){atts=[];drawAtts()}}
+  if(meRemote&&/^(?:jhacvis[, ]+)?(?:please )?(?:stop talking|stop speaking|be quiet|quiet|shush|hush|enough|that's enough|shut up)(?: please)?[.!]?$/i.test(t)){quiet();return}if(speakingNow())chatBarge();lastAsk=t;post('/api/ask',{text:scope==='all'?t:'[[scope:'+scope+']] '+t,files:fl.map(a=>a.id),names:fl.map(a=>({id:a.id,name:a.name})),cid:CID,convo:convo,speak:$('#speak').checked||convo}).then(r=>{if(!r.ok)add('e','Could not send that.')});if(fl.length){atts=[];drawAtts()}}
 /* ---- chat tabs: separate chats for Slack and Jira (add another entry here to add a tab) ---- */
 const ICO={
  all:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
@@ -1803,7 +1811,10 @@ function pickVoice(){try{if(voiceCache)return voiceCache;const v=(speechSynthesi
   const males=v.filter(x=>!FEMALE.test(x.name)&&(MALE.test(x.name)||!/\b(female|woman)\b/i.test(x.name)));
   const pool=males.filter(x=>MALE.test(x.name));
   voiceCache=(pool.length?pool:[]).sort((a,b)=>rank(a)-rank(b))[0]||null;return voiceCache}catch(e){return null}}
-function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else{u.lang='en-GB';u.pitch=.6}u.rate=1;u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
+function playDevice(t){return new Promise(ok=>{try{const u=new SpeechSynthesisUtterance(t),v=pickVoice();if(v){u.voice=v;u.lang=v.lang}else{u.lang='en-GB';u.pitch=.6}u.rate=1;
+  let seen=false,ch=0,t0=0;u.onstart=()=>{t0=Date.now()};u.onboundary=e=>{seen=true;ch=e.charIndex};   /* exact word position when the voice reports it, else an estimate from the clock */
+  kBegin(t,()=>seen?ch/t.length:t0?Math.min(.98,(Date.now()-t0)/1000*14/t.length):0);
+  u.onend=u.onerror=()=>ok();speechSynthesis.speak(u)}catch(e){ok()}})}
 function fetchBlob(t){return fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:t})}).then(r=>{if(!r.ok)throw new Error('tts');return r.blob()})}
 function playBlob(b){return new Promise((ok,no)=>{const u=URL.createObjectURL(b);audioEl=audioEl||new Audio();blobAbort=()=>{URL.revokeObjectURL(u);ok()};audioEl.onended=()=>{blobAbort=null;URL.revokeObjectURL(u);ok()};audioEl.onerror=()=>{blobAbort=null;URL.revokeObjectURL(u);no(new Error('play'))};audioEl.src=u;const p=audioEl.play();if(p&&p.catch)p.catch(no)})}
 let fishDownUntil=0;   /* one voice at a time: if Fish really fails, the device voice speaks EVERYTHING for 5 minutes, then Fish is tried again; no flipping between the two */
@@ -1815,11 +1826,46 @@ async function aNext(){aBusy=true;spDuck();const g=aGen;let cur=null;
   while(aQueue.length||cur){if(g!==aGen)return;if(!cur)cur=mk(aQueue.shift());
     let nxt=null;if(aQueue.length)nxt=mk(aQueue.shift());                            // fetch the next sentence while this one plays
     curText=cur.t;nxtText=nxt?nxt.t:'';
-    try{if(cur.p)await playBlob(await cur.p);else await playDevice(cur.t)}catch(e){if(g!==aGen)return;if(cur.p)fishDownUntil=Date.now()+300000;try{await playDevice(cur.t)}catch(_){}}
+    try{if(cur.p){const b=await cur.p;kBegin(cur.t,kBlobFrac);await playBlob(b)}else await playDevice(cur.t);kDone()}catch(e){if(g!==aGen)return;if(cur.p)fishDownUntil=Date.now()+300000;try{await playDevice(cur.t)}catch(_){}}
     if(g!==aGen)return;
     cur=nxt}
   curText=nxtText='';aBusy=false;spBack()}
 function speakQ(t,fish){if(vMuted)return;t=cleanSpeech(t);if(!t)return;aQueue.push({t,fish:!!fish});if(!aBusy)aNext()}
+/* ---- karaoke: the word Jhacvis is saying is highlighted in the reply, like videoke. Words already said turn cyan.
+   Exact on a phone/iPad when the voice reports word positions (otherwise paced by the clock); on the Mac it follows each clip's length. ---- */
+const K={msg:null,w:[],pos:0,cur:-1,tok:null,tot:1,frac:null,map:null,raf:0,clr:0};
+const kNorm=s=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
+const kBlobFrac=()=>{const d=audioEl&&audioEl.duration;return d>0&&isFinite(d)?audioEl.currentTime/d:0};
+function kWrap(m){const md=m.querySelector('.md');if(!md)return[];
+  if(!m.dataset.kw){const ns=[],tw=document.createTreeWalker(md,NodeFilter.SHOW_TEXT);while(tw.nextNode())ns.push(tw.currentNode);
+    ns.forEach(n=>{const f=document.createDocumentFragment();n.nodeValue.split(/(\s+)/).forEach(p=>{if(!p)return;if(/^\s+$/.test(p)||!kNorm(p))f.append(p);else{const x=document.createElement('span');x.className='kw';x.textContent=p;f.append(x)}});n.replaceWith(f)});m.dataset.kw='1'}
+  return[...md.querySelectorAll('.kw')]}
+function kReset(){K.w.forEach(x=>x.className='kw');K.cur=-1}
+function kClear(){clearTimeout(K.clr);K.tok=null;K.map=null;kReset()}
+function kBegin(t,frac){clearTimeout(K.clr);const tk=[];for(const m of String(t).matchAll(/\S+/g))tk.push({s:m.index,n:kNorm(m[0])});
+  K.tok=tk.length?tk:null;K.tot=Math.max(1,String(t).length);K.frac=frac;K.map=null;if(K.tok&&!K.raf)K.raf=requestAnimationFrame(kTick)}
+function kBind(){const as=log.querySelectorAll('.m.a:not(.live)'),us=log.querySelectorAll('.m.u'),a=as[as.length-1],u=us[us.length-1];
+  if(!a||(u&&(a.compareDocumentPosition(u)&4)))return false;      /* the reply is still streaming in: no finished message to highlight yet */
+  if(a!==K.msg){kReset();K.msg=a;K.w=kWrap(a);K.pos=0}
+  const w=K.w,tk=K.tok,nw=i=>w[i]?kNorm(w[i].textContent):null,want=tk.filter(x=>x.n),key=want.slice(0,3).map(x=>x.n);
+  const find=from=>{for(let i=from;i<w.length;i++)if(key.every((n,d)=>nw(i+d)===n))return i;return-1};
+  let s=find(K.pos);if(s<0)s=find(0);if(s<0){K.map='none';return true}
+  let p=s,hit=0;K.map=tk.map(x=>{if(!x.n)return-1;for(let i=p;i<Math.min(w.length,p+40);i++)if(nw(i)===x.n){p=i+1;hit++;return i}return-1});
+  if(hit<want.length*.5)K.map='none';else K.pos=p;return true}
+function kShow(i){if(i<0||i===K.cur)return;const w=K.w;
+  if(i<K.cur)kReset();
+  for(let k=Math.max(0,K.cur);k<i;k++){w[k].classList.remove('kon');w[k].classList.add('kd')}
+  w[i].classList.add('kon');K.cur=i;
+  if(log.scrollHeight>log.clientHeight+4){const lr=log.getBoundingClientRect(),r=w[i].getBoundingClientRect();if(r.bottom>lr.bottom-10||r.top<lr.top+10)log.scrollTop+=r.top-lr.top-lr.height/3}}   /* only the console scrolls, in one step: scrolling the page or animating it made the text twitch */
+function kTick(){K.raf=0;const tk=K.tok;if(!tk)return;
+  if(!K.map&&!kBind()){K.raf=requestAnimationFrame(kTick);return}
+  if(K.map==='none'){K.tok=null;return}
+  const f=Math.max(0,Math.min(1,K.frac()||0)),at=f*K.tot;let j=0;while(j<tk.length-1&&tk[j+1].s<=at)j++;
+  while(j>=0&&K.map[j]<0)j--;if(j>=0)kShow(K.map[j]);
+  if(f>=.999)return kDone();
+  K.raf=requestAnimationFrame(kTick)}
+function kDone(){if(K.tok&&K.map&&K.map!=='none'){const e=Math.max(...K.map);if(e>=0){kShow(e);K.w[e].classList.replace('kon','kd')}}   /* the clip ended: everything in it counts as said */
+  K.tok=null;clearTimeout(K.clr);K.clr=setTimeout(kClear,1800)}
 let vMuted=false,micStarting=false;
 function quiet(){if(listening&&!meRemote&&!convo)post('/api/listen');if(rec){recCancel=true;try{rec.abort()}catch(e){}}vMuted=true;narrClear();vStop();spBack(true);if(!meRemote)post('/api/hush').catch(()=>{})}   /* a phone only quiets itself, never the Mac's voice */
 /* the bottom bar tags itself "narrow" when its column is too slim for four controls in one row (iPad and Mac side column): Talk gets its own row, the rest sit below as equal tiles */
@@ -1855,13 +1901,21 @@ function vSkip(){try{if(audioEl)audioEl.pause()}catch(e){}if(blobAbort){const f=
 {const nt=$('#nowt');if(nt){nt.classList.add('rd');nt.title='Tap to hear this again';nt.onclick=()=>{if(String(getSelection()).trim())return;reread(lastSay||nt.textContent)}}}
 $('#skip').onclick=()=>{vSkip();if(!meRemote)post('/api/skip').catch(()=>{})};   /* a phone only skips its own voice, never the Mac's */
 addEventListener('keydown',e=>{if(e.key==='Escape'&&!e.target.closest('#veil')){if(convo)convoStop();quiet()}});
-function vStop(){aGen++;aQueue.length=0;curText=nxtText='';aBusy=false;if(blobAbort){const f=blobAbort;blobAbort=null;f()}try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function vStop(){kClear();aGen++;aQueue.length=0;curText=nxtText='';aBusy=false;if(blobAbort){const f=blobAbort;blobAbort=null;f()}try{if(audioEl)audioEl.pause()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 /* ---- barge-in: talk over Jhacvis and he stops, answers the new question, then picks his earlier narrative back up ---- */
 let narr=[],hold=false,awaitQ=0;
 const say2=t=>{if(hold){const c=cleanSpeech(t);if(c)narr.push(c)}else speakQ(t,true)};
 function bargeIn(){
-  const rest=[curText,nxtText,...aQueue.map(i=>i.t)].filter(Boolean);if(vbuf.trim()){rest.push(cleanSpeech(vbuf));vspoken+=vbuf.length;vbuf=''}
+  const rest=unsaid();if(vbuf.trim()){rest.push(cleanSpeech(vbuf));vspoken+=vbuf.length;vbuf=''}
   narr.push(...rest.filter(Boolean));hold=busy;awaitQ=Date.now();vStop();caption('Listening\u2026')}
+/* You typed (or tapped a shortcut) while he was talking: he drops what he was saying, answers this first, then carries on where he stopped (narrTick) */
+let macClip='';
+function unsaid(){   /* what he had not yet said: this page's queue on a phone/iPad; on the Mac (server voice) the rest of the reply from the clip that was playing */
+  if(meRemote)return[curText,nxtText,...aQueue.map(i=>i.t)].filter(Boolean);
+  const full=cleanSpeech(lastSay||''),k=macClip?full.indexOf(macClip.slice(0,40)):-1;return[k>=0?full.slice(k):macClip].filter(Boolean)}
+function chatBarge(){
+  const rest=unsaid();if(vbuf.trim()){rest.push(cleanSpeech(vbuf));vspoken+=vbuf.length;vbuf=''}
+  narr.push(...rest);hold=busy;if(!meRemote)post('/api/hush').catch(()=>{});vStop()}
 function narrClear(){narr=[];hold=false;awaitQ=0}
 function narrTick(){if(!narr.length||!convo){if(!convo&&narr.length)narrClear();return}
   if(awaitQ&&Date.now()-awaitQ>25000)awaitQ=0;      /* you said nothing usable: carry on with the narrative */
@@ -1908,7 +1962,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden||!convo)ret
 setInterval(()=>{if(convo&&!document.hidden){if(cCtx&&cCtx.state==='suspended')cCtx.resume().catch(()=>{});if(!micLive(cStream))reviveMic()}},2000);
 /* Turn-taking, in one place so it is easy to tune: END_MS = how long you may pause before your turn counts as finished; the SUSTAIN level keeps soft
    trailing words from counting as silence; BARGE_* = how readily your voice over his stops him. */
-const VAD={END_MS:1500,START:.025,SUSTAIN:.012,BARGE_MIN:.035,BARGE_MS:200,LEARN_MS:400};
+const VAD={END_MS:2300,START:.025,SUSTAIN:.012,BARGE_MIN:.035,BARGE_MS:200,LEARN_MS:400};
 let convo=false,cStream=null,cCtx=null,cAn=null,cRec=null,cCancel=null,macSpeaking=false,cEmpty=0;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 async function until(fn,max){const t=Date.now();while(!fn()&&Date.now()-t<max)await sleep(120)}
@@ -1976,7 +2030,7 @@ function convoTurn(seed){return new Promise(resolve=>{
     if(!talking&&lvl>Math.max(VAD.START,floor*2.5)||heard&&lvl>Math.max(VAD.SUSTAIN,floor*1.7)){heard=true;lastLoud=now;loudMs+=100}   /* starting needs a clear voice; once you are talking, softer words still count */
     if(heard&&now-lastLoud>VAD.END_MS){try{r.stop()}catch(e){}}      /* a pause that long ends your turn */
     else if(!heard&&now-t0>9000){try{r.stop()}catch(e){}}
-    else if(now-t0>30000){try{r.stop()}catch(e){}}},100);
+    else if(now-t0>60000){try{r.stop()}catch(e){}}},100);
   if(seed){heard=true;loudMs=300;lastLoud=Date.now()}      /* resumed right after a barge-in: your sentence is already under way */
   r.start()})}
 let recCancel=false;

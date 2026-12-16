@@ -176,7 +176,7 @@ class VoiceTests(unittest.TestCase):
         return [e for e in map(ep.feed, fs) if e]
 
     def test_utterance(self):
-        self.assertEqual(self.events(self.frames(30, 40) + self.frames(20, 3000) + self.frames(40, 40)), ["start", "end"])
+        self.assertEqual(self.events(self.frames(30, 40) + self.frames(20, 3000) + self.frames(70, 40)), ["start", "end"])
 
     def test_click_and_silence_ignored(self):
         self.assertEqual(self.events(self.frames(30, 40) + self.frames(2, 3000) + self.frames(40, 40)), [])
@@ -662,8 +662,8 @@ class RealtimeVoiceTests(unittest.TestCase):
         self.assertTrue(starts(1.0))
         self.assertFalse(starts(3.0))                                       # an echo-level sound does not trigger it
 
-    def test_pause_detection_is_faster_than_before(self):
-        self.assertLessEqual(voice.HANG, 0.7)
+    def test_a_short_pause_does_not_end_your_turn(self):
+        self.assertGreaterEqual(voice.HANG, 1.2)   # 0.6 s cut people off mid-sentence
 
     def test_speech_pipeline_keeps_order_and_hush_drops_the_rest(self):
         import time

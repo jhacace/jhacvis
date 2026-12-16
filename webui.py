@@ -678,6 +678,9 @@ async def _speech_watch() -> None:
     while True:
         await asyncio.sleep(0.25)
         v = sys.modules.get("voice")
+        if v and v.on_play is None:   # word-by-word highlight: tell the Mac page what each clip says and how long it lasts
+            loop = asyncio.get_running_loop()
+            v.on_play = lambda e: loop.call_soon_threadsafe(hub.emit, {"type": "say", **e})
         now = bool(v and v._speaking())
         if now != last:
             last = now
