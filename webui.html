@@ -1219,7 +1219,25 @@ html.tab:not(.pt) #app:not([data-p=home]):not([data-p=chat])>#bot{grid-area:2/1/
 .opc{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 10px 12px;border-radius:12px;border:1px solid var(--b);background:rgba(4,16,28,.7);color:var(--text);cursor:pointer;text-align:center;font:inherit;transition:transform .15s,border-color .2s,box-shadow .2s}
 .opc:hover{transform:translateY(-2px);border-color:rgba(var(--acc),.8);box-shadow:0 12px 30px -14px rgba(var(--acc),.6)}.opc.on{border-color:var(--cy2);box-shadow:0 0 0 1px var(--cy2),0 0 24px -6px rgba(var(--acc),.7)}
 .opc .opt{width:100%;aspect-ratio:1;max-width:170px;border-radius:10px;background:radial-gradient(circle at 50% 45%,rgba(var(--acc),.12),transparent 70%)}.opc b{font:700 12.5px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#fff;margin-top:4px}.opc small{color:var(--mute);font-size:12px;line-height:1.3}
+/* splash: plays once per launch, pure CSS, sized in vmin so desktop/iPad/iPhone match */
+#splash{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(circle at 50% 50%,#06182a,#010610 70%);animation:spOut .6s ease 2.5s forwards;pointer-events:none}
+#splash .sp{position:relative;width:min(56vmin,340px);aspect-ratio:1;display:grid;place-items:center}
+#splash .r{position:absolute;inset:0;border-radius:50%;border:2px solid transparent;border-top-color:var(--cy2);border-bottom-color:rgba(var(--acc),.35);filter:drop-shadow(0 0 8px rgba(var(--acc),.7));opacity:0;animation:spIn .6s ease forwards,spSpin 2.4s linear infinite}
+#splash .r2{inset:12%;animation-duration:.6s,1.7s;animation-direction:normal,reverse;animation-delay:.15s,0s;border-top-color:rgba(var(--acc),.8)}
+#splash .r3{inset:26%;animation-delay:.3s,0s;animation-duration:.6s,1.1s;border-style:dashed;border-color:rgba(var(--acc),.5)}
+#splash .core{width:22%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff,rgb(var(--acc)) 45%,transparent 72%);box-shadow:0 0 50px 10px rgba(var(--acc),.55);animation:spPulse 1.1s ease-in-out infinite}
+#splash h1{position:absolute;top:calc(100% + 5vmin);margin:0;white-space:nowrap;font:700 clamp(15px,3.6vmin,26px) var(--mono);color:#fff;letter-spacing:.9em;padding-left:.9em;opacity:0;text-shadow:0 0 14px rgba(var(--acc),.8);animation:spTitle 1.3s ease .5s forwards}
+#splash .bar{position:absolute;top:calc(100% + 13vmin);width:min(40vmin,220px);height:2px;background:rgba(var(--acc),.18);overflow:hidden}
+#splash .bar i{display:block;height:100%;background:rgb(var(--acc));box-shadow:0 0 10px rgb(var(--acc));transform:translateX(-100%);animation:spBar 1.9s cubic-bezier(.5,0,.2,1) .3s forwards}
+@keyframes spIn{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
+@keyframes spSpin{to{rotate:360deg}}
+@keyframes spPulse{50%{transform:scale(1.18);opacity:.8}}
+@keyframes spTitle{from{opacity:0;letter-spacing:1.3em}to{opacity:1;letter-spacing:.9em}}
+@keyframes spBar{to{transform:none}}
+@keyframes spOut{to{opacity:0;transform:scale(1.06);visibility:hidden}}
+@media(prefers-reduced-motion:reduce){#splash{animation:spOut .3s ease .6s forwards}#splash *{animation:none!important;opacity:1!important;transform:none!important}}
 </style></head><body>
+<div id="splash" aria-hidden="true"><div class="sp"><i class="r"></i><i class="r r2"></i><i class="r r3"></i><i class="core"></i><h1>J.H.A.C.V.I.S</h1><div class="bar"><i></i></div></div></div>
 <div id="app" data-t="chat" data-p="home">
   <header id="top">
     <div class="logo"><div class="mk">J</div><div><b>J.H.A.C.V.I.S</b><span>Command center</span></div></div>
@@ -1313,6 +1331,7 @@ html.tab:not(.pt) #app:not([data-p=home]):not([data-p=chat])>#bot{grid-area:2/1/
 <div id="veil"></div>
 
 <script>
+{const sp=document.getElementById('splash');sp.addEventListener('animationend',e=>{if(e.animationName==='spOut')sp.remove()})}
 const $=s=>document.querySelector(s),log=$('#log');
 /* keep the newest message in view when the log's height changes (header ticker appearing, rotation, keyboard) */
 (function(){let near=true;log.addEventListener('scroll',()=>{near=log.scrollHeight-log.scrollTop-log.clientHeight<80},{passive:true});
@@ -1388,12 +1407,12 @@ const tickToday=()=>tickLoop($('#brief'));
 /* build a looping panel: fill(container) appends the content; it is called again for the second copy of the loop */
 function loopOf(B,fill){B._fill=fill;B.classList.add('lp');B.classList.remove('tick');B.style.removeProperty('--tkh');B.replaceChildren();
   const trk=el('div','trk'),tk=el('div','tk');trk.append(tk);B.append(trk);fill(tk);requestAnimationFrame(()=>requestAnimationFrame(()=>tickLoop(B)))}
-(function(){let t;['#brief','#alerts','#mtgs'].forEach(q=>{const B=$(q);if(!B)return;
+(function(){let t;['#brief','#alerts','#mtgs','#qab','#prodb'].forEach(q=>{const B=$(q);if(!B)return;
   if(window.ResizeObserver){let rt;new ResizeObserver(()=>{clearTimeout(rt);rt=setTimeout(()=>{if(B.offsetParent&&B.clientHeight>40&&Math.abs(B.clientHeight-(B._cap||0))>6&&B.querySelector('.trk'))tickLoop(B)},200)}).observe(B)}   /* page switch / panel resize */
 
   if(window.IntersectionObserver)new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)&&!B.classList.contains('tick')&&B.querySelector('.trk'))setTimeout(()=>tickLoop(B),320)}).observe(B);
   ['touchstart','touchmove'].forEach(ev=>B.addEventListener(ev,()=>{B.classList.add('hold');clearTimeout(B._h);B._h=setTimeout(()=>B.classList.remove('hold'),6000)},{passive:true}))});
-  const all=()=>{tickLoop($('#brief'));tickLoop($('#alerts'));tickLoop($('#mtgs'))};
+  const all=()=>{tickLoop($('#brief'));tickLoop($('#alerts'));tickLoop($('#mtgs'));tickLoop($('#qab'));tickLoop($('#prodb'))};
   addEventListener('resize',()=>{clearTimeout(t);t=setTimeout(all,250)});
   const app=$('#app');if(app&&window.MutationObserver)new MutationObserver(()=>{clearTimeout(t);t=setTimeout(all,380)}).observe(app,{attributes:true,attributeFilter:['data-p']})})();   /* each tab gives the panels a different height */
 
@@ -1625,6 +1644,8 @@ const SCOPES={all:{label:'All',icon:'all',ph:'> Enter command or speak\u2026'},
   chips:[['at','My mentions','Show my unanswered Slack mentions and DMs from the last 2 days.'],['mail','DMs','Summarise my Slack DMs from today.'],['hash','Channels','Give me a digest of what happened in my busiest Slack channels today.']]},
  discord:{label:'Discord',icon:'discord',ph:'> Ask about Discord\u2026',empty:'No Discord chats yet. Ask below or tap a shortcut.',
   chips:[['at','My mentions','Show where I was mentioned or replied to on Discord in the last 2 days.'],['clock','Recent','Give me a short digest of what happened on Discord in the last day, channel by channel.'],['hash','Servers','Which Discord servers and channels can you see?']]},
+ email:{label:'Email',icon:'mail',ph:'> Ask about your email\u2026',empty:'No email chats yet. Ask below or tap a shortcut.',
+  chips:[['mail','Unread','Show my unread emails from the last 2 days: sender, subject and one line each.'],['urgent','Needs reply','Which recent emails are waiting for my reply? Newest first.'],['clock','Today','Summarise the emails I received today.']]},
  jira:{label:'Jira',icon:'diamond',ph:'> Ask about Jira\u2026',empty:'No Jira chats yet. Ask below or tap a shortcut.',
   chips:[['diamond','My QA tickets','List the GD2 tickets in QA where I am the tester.'],['urgent','Blocked','Show Jira issues assigned to me that are blocked or flagged.'],['clock','Due soon','Show Jira issues assigned to me that are due within 7 days.']]}};
 let scope='all';try{scope=localStorage.getItem('jhacvis_scope')||'all'}catch(e){}if(!SCOPES[scope])scope='all';
@@ -1745,7 +1766,10 @@ function bestFix(ms=9000,target=80){return new Promise(ok=>{if(!navigator.geoloc
 const posQuality=c=>!c?'none':(c.approx||c.acc>1000)?'approx':c.acc>150?'fair':'good';
 const accText=c=>!c?'':c.approx?'approximate, from the internet connection (can be several km off)':c.acc>1000?'rough position, \u00b1'+(c.acc/1000).toFixed(1)+' km':'GPS \u00b1'+c.acc+' m';
 function setFix(c){lastPos=c;try{if(!c.approx)localStorage.setItem('jhacvis_wxpos',JSON.stringify({lat:c.lat,lon:c.lon,t:Date.now()}))}catch(e){}post('/api/location',{cid:CID,tz:(Intl.DateTimeFormat().resolvedOptions().timeZone||''),lat:c.lat,lon:c.lon,acc:c.acc||5000}).then(r=>{if(r&&r.ok){placeName=r.place||'';showPlace();loadWeather()}}).catch(()=>{})}
-function locPing(){if(window.__DEMO)return;if(!navigator.geolocation){loadWeather();return}
+let locWait=false;
+function locPing(){if(window.__DEMO)return;
+  if($('#splash')){if(!locWait){locWait=true;setTimeout(()=>{locWait=false;locPing()},400)}return} /* the permission prompt must not cover the splash */
+  if(!navigator.geolocation){loadWeather();return}
   navigator.geolocation.getCurrentPosition(p=>setFix({lat:p.coords.latitude,lon:p.coords.longitude,acc:Math.round(p.coords.accuracy||9999),t:Date.now()}),
     e=>{lastGeoErr=e;loadWeather()},{enableHighAccuracy:true,timeout:15000,maximumAge:30000})}
 function showPlace(){const s=$('#navsm');if(s&&!rt)s.textContent=placeName?'\u{1F4CD} '+placeName.split(',').slice(0,2).join(','):'turn by turn'}
@@ -1972,7 +1996,7 @@ function pg(p){const a=$('#app');a.dataset.p=p;document.querySelectorAll('#dock 
   if(p==='media')loadTrips();
   if(p==='today')setTimeout(loadQA,200);
   if(typeof placeMeetings==='function')placeMeetings();
-  setTimeout(()=>['#brief','#alerts','#mtgs'].forEach(q=>tickLoop($(q))),60);
+  setTimeout(()=>['#brief','#alerts','#mtgs','#qab','#prodb'].forEach(q=>tickLoop($(q))),60);
   if(p==='chat'||(p==='home'&&document.documentElement.classList.contains('tab')))setTimeout(()=>{log.scrollTop=log.scrollHeight},30);
   try{navigator.vibrate&&navigator.vibrate(8)}catch(e){}}
 document.querySelectorAll('#dock button').forEach(b=>b.onclick=()=>pg(b.dataset.p));
@@ -2125,19 +2149,21 @@ function liveRows(){if(!calData||!calData.updated)return null;const now=Date.now
 let qaData=null;
 function qaAgo(t){if(!t)return'not loaded yet';const m=Math.round((Date.now()/1000-t)/60);return m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' h ago'}
 const qaFilter={qa:null,prod:null};
-function renderQAList(B,C,all,none,key){if(!B)return;const d=qaData;B.replaceChildren();
+function renderQAList(B,C,all,none,key){if(!B)return;const d=qaData;
   const NT='No tester',names=t=>t.testers.length?t.testers:[NT];
   let sel=qaFilter[key];if(sel&&!all.some(t=>names(t).includes(sel)))sel=qaFilter[key]=null;   /* a filter that matches nothing any more falls back to All */
   const items=sel?all.filter(t=>names(t).includes(sel)):all;
   C.textContent=d&&d.updated?(sel?items.length+' of '+all.length:all.length)+(all.length===1?' ticket':' tickets'):'';
-  if(!d||!d.updated){B.append(el('div','mute','This list appears here after the first refresh. Tap Refresh.'));return}
-  if(!all.length){B.append(el('div','mute',none),el('div','qage','Updated '+qaAgo(d.updated)));return}
+  const sig=JSON.stringify([d&&d.updated,all,sel]);if(B.dataset.sig===sig)return;B.dataset.sig=sig;   /* rebuild (and restart the loop) only when the list or filter changes */
   const pick=n=>{qaFilter[key]=(qaFilter[key]===n?null:n);renderQA()};
-  if(sel){const f=el('div','qfil');f.append(el('span','','Showing '),el('b','',sel));const x=el('button','qclr','Show all');x.type='button';x.onclick=()=>{qaFilter[key]=null;renderQA()};f.append(x);B.append(f)}   /* only while a filter is on: nothing takes room otherwise */
-  items.forEach(t=>{const r=el('div','qrow'),a=el(t.link?'a':'b','qk',t.key);if(t.link){a.href=t.link;a.target='_blank';a.rel='noopener'}
-    const sm=el('div','qs',t.summary),tt=el('div','qt');names(t).forEach((n,k)=>{if(k)tt.append(el('i','qsep','\u00b7'));const c=el('button','qlink'+(n===NT?' none':'')+(sel===n?' on':''),n);c.type='button';c.title='Show only '+n;c.onclick=()=>pick(n);tt.append(c)});
-    const top=el('div','qtop');top.append(a,sm);r.append(top,tt);B.append(r)});
-  B.append(el('div','qage','Updated '+qaAgo(d.updated)))}
+  loopOf(B,tk=>{
+    if(!d||!d.updated){tk.append(el('div','mute','This list appears here after the first refresh. Tap Refresh.'));return}
+    if(!all.length){tk.append(el('div','mute',none),el('div','qage','Updated '+qaAgo(d.updated)));return}
+    if(sel){const f=el('div','qfil');f.append(el('span','','Showing '),el('b','',sel));const x=el('button','qclr','Show all');x.type='button';x.onclick=()=>{qaFilter[key]=null;renderQA()};f.append(x);tk.append(f)}   /* only while a filter is on: nothing takes room otherwise */
+    items.forEach(t=>{const r=el('div','qrow'),a=el(t.link?'a':'b','qk',t.key);if(t.link){a.href=t.link;a.target='_blank';a.rel='noopener'}
+      const sm=el('div','qs',t.summary),tt=el('div','qt');names(t).forEach((n,k)=>{if(k)tt.append(el('i','qsep','\u00b7'));const c=el('button','qlink'+(n===NT?' none':'')+(sel===n?' on':''),n);c.type='button';c.title='Show only '+n;c.onclick=()=>pick(n);tt.append(c)});
+      const top=el('div','qtop');top.append(a,sm);r.append(top,tt);tk.append(r)});
+    tk.append(el('div','qage','Updated '+qaAgo(d.updated)))})}
 function renderQA(){const d=qaData||{};renderQAList($('#qab'),$('#qac'),d.qa||d.items||[],'Nothing in QA right now.','qa');renderQAList($('#prodb'),$('#prodc'),d.prod||[],'Nothing in Prod waiting for testing.','prod')}
 async function loadQA(quiet){if(window.__DEMO)return;try{const r=await fetch('/api/qa');if(r.ok){qaData=await r.json();renderQA()}}catch(e){}if(!quiet)qaAuto()}
 /* The In QA / In Prod lists are refreshed ONLY when someone is looking: the Today page is showing, the screen was touched in the last hour, and the data is over
@@ -2145,8 +2171,11 @@ async function loadQA(quiet){if(window.__DEMO)return;try{const r=await fetch('/a
 let qaBusy=false,qaAutoT=0,lastTouch=Date.now();
 ['pointerdown','keydown','touchstart','wheel'].forEach(ev=>addEventListener(ev,()=>{lastTouch=Date.now()},{passive:true,capture:true}));
 async function qaRefresh(){if(qaBusy)return;qaBusy=true;const all=[...document.querySelectorAll('.qrf')],was=qaData&&qaData.updated||0;all.forEach(x=>{x.disabled=true;x.textContent='Refreshing\u2026'});
-  try{await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(e){}
-  for(let i=0;i<24;i++){await new Promise(r=>setTimeout(r,5000));await loadQA(true);if(qaData&&qaData.updated>was)break}all.forEach(x=>{x.disabled=false;x.textContent='Refresh'});qaBusy=false}
+  let ok=false,started=true;   /* the server runs one refresh per 2 min: started:false means one just ran, so reload instead of waiting for a new one */
+  try{const r=await fetch('/api/qa',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});started=!r.ok?false:(await r.json()).started!==false}catch(e){started=false}
+  if(!started){await loadQA(true);ok=true}
+  else for(let i=0;i<36;i++){await new Promise(r=>setTimeout(r,3000));await loadQA(true);if(qaData&&qaData.updated>was){ok=true;break}}
+  all.forEach(x=>{x.disabled=false;x.textContent=ok?'Refresh':'Retry'});qaBusy=false}
 function qaAuto(){if(window.__DEMO||qaBusy||document.visibilityState!=='visible')return;const p=$('#qap');if(!p||!p.offsetParent)return;   /* the Today page is not showing */
   if(Date.now()-lastTouch>36e5)return;                                                                    /* untouched for an hour: idle, spend nothing */
   const age=qaData&&qaData.updated?Date.now()/1000-qaData.updated:1e9;if(age<1800||Date.now()-qaAutoT<6e5)return;qaAutoT=Date.now();qaRefresh()}

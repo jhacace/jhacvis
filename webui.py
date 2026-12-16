@@ -1648,7 +1648,7 @@ async def bookmarks_endpoint(request):
         if b.get("action") == "add":
             label = " ".join(str(b.get("label", "")).split())[:28]
             text = str(b.get("text", "")).strip()[:1200]
-            scope = b.get("scope") if b.get("scope") in ("all", "slack", "jira") else "all"
+            scope = b.get("scope") if b.get("scope") in ("all", "slack", "jira", "email") else "all"
             if not label or not text:
                 return JSONResponse({"ok": False, "error": "give it a name and some text"}, status_code=400)
             same = next((i for i in items if i["text"] == text and i.get("scope") == scope), None)
