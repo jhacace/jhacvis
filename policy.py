@@ -64,6 +64,8 @@ def classify(tool_name: str) -> str:
         return "READ"             # a forecast for a place: only its rounded coordinates go to Open-Meteo
     if tool_name.startswith("mcp__discord__"):
         return "READ" if sl.startswith("get_") else "UNKNOWN"     # read-only by construction: the bot has no post permission either
+    if tool_name.startswith("mcp__pmail__"):
+        return "READ" if sl.startswith("get_") else "UNKNOWN"     # read-only IMAP, mailbox opened readonly
     if tool_name.startswith("mcp__media__"):
         if sl.startswith("get_"):
             return "READ"
