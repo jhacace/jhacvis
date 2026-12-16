@@ -1083,6 +1083,14 @@ html.tab:not(.pt) #app[data-p=home]>#mid>.panel:nth-child(1) .ph,html.tab:not(.p
   #mid>.panel:nth-child(1)>#ctabs button>span:not(.ico){display:none}
   #mid>.panel:nth-child(1)>.ph small{display:none}
 }
+/* iPhone: the chat tabs get their own row under the title (six icons do not fit beside it) */
+html.mob #mid>.panel:nth-child(1){grid-template-rows:auto auto minmax(0,1fr) auto auto auto}
+html.mob #mid>.panel:nth-child(1)>#ctabs{grid-row:2;grid-column:1/3;justify-self:stretch;overflow-x:auto;padding:6px 10px 6px;border-bottom:1px solid var(--line);justify-content:space-between}
+html.mob #mid>.panel:nth-child(1)>#ctabs button{height:34px;min-height:34px}
+html.mob #mid>.panel:nth-child(1)>#log,html.mob #mid>.panel:nth-child(1)>#qa{grid-row:3}
+html.mob #mid>.panel:nth-child(1)>#caption{grid-row:4}
+html.mob #mid>.panel:nth-child(1)>#atts{grid-row:5}
+html.mob #mid>.panel:nth-child(1)>#cmd{grid-row:6}
 /* chat text size: smaller by default, A- / A+ in the console header (remembered) */
 #log .m{font-size:var(--cfs,14px)!important}
 #ctabs .fsz{display:inline-flex;gap:4px;margin-left:6px;flex:none}
@@ -1624,6 +1632,8 @@ const ICO={
  prep:'<rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
  wrap:'<path d="M20 14.5A8 8 0 1 1 9.5 4 6.5 6.5 0 0 0 20 14.5z"/>',
  at:'<circle cx="12" cy="12" r="4"/><path d="M16 8v5a2.5 2.5 0 0 0 5 0v-1a9 9 0 1 0-3.5 7.1"/>',
+ work:'<rect x="3.5" y="7.5" width="17" height="12" rx="2.5"/><path d="M9 7.5V6a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 6v1.5M3.5 13h17"/>',
+ user:'<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>',
  mail:'<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4 8l8 5.5L20 8"/>',
  hash:'<path d="M9 4L7 20M17 4l-2 16M4.5 9h16M3.5 15h16"/>',
  diamond:'<path d="M12 3l8 9-8 9-8-9z"/>',
@@ -1644,9 +1654,9 @@ const SCOPES={all:{label:'All',icon:'all',ph:'> Enter command or speak\u2026'},
   chips:[['at','My mentions','Show my unanswered Slack mentions and DMs from the last 2 days.'],['mail','DMs','Summarise my Slack DMs from today.'],['hash','Channels','Give me a digest of what happened in my busiest Slack channels today.']]},
  discord:{label:'Discord',icon:'discord',ph:'> Ask about Discord\u2026',empty:'No Discord chats yet. Ask below or tap a shortcut.',
   chips:[['at','My mentions','Show where I was mentioned or replied to on Discord in the last 2 days.'],['clock','Recent','Give me a short digest of what happened on Discord in the last day, channel by channel.'],['hash','Servers','Which Discord servers and channels can you see?']]},
- email:{label:'Work',icon:'mail',ph:'> Ask about your work email\u2026',empty:'No work email chats yet. Ask below or tap a shortcut.',
+ email:{label:'Work',icon:'work',ph:'> Ask about your work email\u2026',empty:'No work email chats yet. Ask below or tap a shortcut.',
   chips:[['mail','Unread','Show my unread emails from the last 2 days: sender, subject and one line each.'],['urgent','Needs reply','Which recent emails are waiting for my reply? Newest first.'],['clock','Today','Summarise the emails I received today.']]},
- pmail:{label:'Personal',icon:'mail',ph:'> Ask about your personal email\u2026',empty:'No personal email chats yet. Ask below or tap a shortcut.',
+ pmail:{label:'Personal',icon:'user',ph:'> Ask about your personal email\u2026',empty:'No personal email chats yet. Ask below or tap a shortcut.',
   chips:[['mail','Unread','Show my unread emails from the last 2 days: sender, subject and one line each.'],['urgent','Needs reply','Which recent emails are waiting for my reply? Newest first.'],['clock','Today','Summarise the emails I received today.']]},
  jira:{label:'Jira',icon:'diamond',ph:'> Ask about Jira\u2026',empty:'No Jira chats yet. Ask below or tap a shortcut.',
   chips:[['diamond','My QA tickets','List the GD2 tickets in QA where I am the tester.'],['urgent','Blocked','Show Jira issues assigned to me that are blocked or flagged.'],['clock','Due soon','Show Jira issues assigned to me that are due within 7 days.']]}};
