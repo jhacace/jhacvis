@@ -264,6 +264,12 @@ body.rszing{user-select:none;cursor:nwse-resize}body.rszing iframe{pointer-event
 html.drv.scroll #center #core,html.drv.scroll #center #now{display:none!important}
 html.drv.tab.pt #app[data-p]>#center{display:flex!important;flex-direction:column}
 html.drv.scroll #app #center #stage{flex:none!important;height:clamp(320px,calc(100dvh - 330px),900px)!important;min-height:0!important}
+/* iPhone landscape (car mount): only ~180px is free between header and bars, so the map fills what is there instead of a fixed 320px that ran under the bars */
+/* iPhone portrait, any preview open (e.g. Pick where to drive): tall panel, orb and last reply step aside instead of crowding the content */
+html.pvon.mob.pt #center #core,html.pvon.mob.pt #center #now{display:none!important}
+html.pvon.mob.pt #app #center #stage{flex:none!important;height:clamp(320px,calc(100dvh - 330px),900px)!important;min-height:0!important}
+html.drv.mob:not(.pt) #app #center #stage{flex:1 1 auto!important;height:auto!important;min-height:0!important}
+html.drv.mob:not(.pt) #app[data-p=home]>#center{display:flex;flex-direction:column;overflow:hidden}
 html.drv.tab.pt #center #stage{grid-column:auto;grid-row:auto}
 /* iPad portrait on any other page: the Jhacvis band grows into the map while driving, the page stays underneath */
 html.drv.tab.pt #app:not([data-p=home]){grid-template-rows:auto clamp(340px,56dvh,700px) minmax(0,1fr) auto auto!important}
@@ -1943,13 +1949,15 @@ function micMsg(e){const n=e&&e.name;
    for a few minutes after a conversation ends (a quick re-tap needs no new permission prompt), and re-open it if iOS
    muted or ended it (screen lock, a phone call, switching apps). */
 let micStream=null,micTimer=null;
+const audioMode=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}};   /* iOS: 'ambient' cannot record, so the mic needs 'play-and-record' */
 const micLive=s=>!!s&&s.getAudioTracks().some(t=>t.readyState==='live'&&!t.muted);
 async function getMic(){clearTimeout(micTimer);
   if(micLive(micStream))return micStream;
   if(micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}
+  audioMode('play-and-record');
   micStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
   micStream.getAudioTracks().forEach(t=>{t.onended=()=>{if(convo)reviveMic()}});return micStream}
-function releaseMicSoon(){clearTimeout(micTimer);micTimer=setTimeout(()=>{if(!convo&&micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null}},180000)}
+function releaseMicSoon(){clearTimeout(micTimer);micTimer=setTimeout(()=>{if(!convo&&micStream){micStream.getTracks().forEach(t=>t.stop());micStream=null;audioMode('ambient')}},180000)}
 let reviving=false;
 async function reviveMic(){if(!convo||reviving)return;reviving=true;
   try{const st=await getMic();if(!convo)return;cStream=st;
@@ -2954,6 +2962,7 @@ async function spLoad(force){if(document.hidden&&!force)return;let s;try{s=await
   if(sig===spSig&&pb&&$('#spfill')){const f=$('#spfill'),c=$('#sptc');f.style.width=(pb.duration_ms?Math.min(100,pb.progress_ms/pb.duration_ms*100):0)+'%';if(c)c.textContent=mmss(pb.progress_ms);return}
   spSig=sig;spRender(s)}
 let spSig='';
+new MutationObserver(()=>document.documentElement.classList.toggle('pvon',!pv.hidden)).observe(pv,{attributes:true,attributeFilter:['hidden']});
 /* On a phone or iPad iOS pauses the Spotify app while this page speaks and never resumes it. Remember what was playing when Jhacvis starts to
    speak, and press play on that same device once he has finished (or the conversation or Quiet ends it). */
 let spNowAt=0,spResume=null;
