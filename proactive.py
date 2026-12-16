@@ -294,7 +294,7 @@ async def wrap() -> None:
 SLACK_SEEN = HOME / "state" / "slack_ai_seen.json"
 ALERTS_FILE = HOME / "state" / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI
 # Channels where EVERY new message (not written by me) raises an alert, besides DMs and @mentions: (name, channel id).
-WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]
+WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1"), ("eng-gd-qa", "C089YS2GDGC")]
 SLACK_MODEL = "claude-haiku-5-5"  # cheapest model: this job runs every minute from 08:00 to 21:00, else every 5
 
 

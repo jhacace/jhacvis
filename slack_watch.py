@@ -30,7 +30,7 @@ KEEP_SEEN = 400
 REMIND_AFTER = 300  # seconds before an undismissed DM alert is repeated once
 OK_FILE = STATE / "slack_watch_ok"  # touched after every successful run: proof the direct watcher is working
 ALERTS = STATE / "jhacvis_alerts.json"  # in-app alert inbox read by the web UI (same file proactive.py writes)
-WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1")]  # every new message here alerts, like DMs/mentions
+WATCH_CHANNELS = [("triage-greendot-product-bugs", "C06MUCLE0H1"), ("eng-gd-qa", "C089YS2GDGC")]  # every new message here alerts, like DMs/mentions
 
 
 def load_token() -> str:
