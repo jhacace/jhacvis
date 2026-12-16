@@ -2957,8 +2957,11 @@ let spSig='';
 /* On a phone or iPad iOS pauses the Spotify app while this page speaks and never resumes it. Remember what was playing when Jhacvis starts to
    speak, and press play on that same device once he has finished (or the conversation or Quiet ends it). */
 let spNowAt=0,spResume=null;
-function spDuck(){if(spResume||!spNow||!spNow.playing||!spNow.device||!spNow.device.id||Date.now()-spNowAt>7000)return;spResume={id:spNow.device.id,uri:spNow.uri}}
+try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}   /* iOS: mix with other apps' audio instead of interrupting it */
+function spDuck(){if(spResume||!spNow||!spNow.playing||!spNow.device||!spNow.device.id||Date.now()-spNowAt>7000)return;const d=spNow.device;spResume={id:d.id,uri:spNow.uri};
+  if(d.supports_volume!==false&&d.volume>8){spResume.vol=d.volume;post('/api/spotify/control',{action:'volume',value:Math.round(d.volume*.25),device_id:d.id}).catch(()=>{})}}   /* lower Spotify under the voice instead of pausing it */
 function spBack(force){if(!spResume||(convo&&!force))return;const r=spResume;spResume=null;
+  if(r.vol)post('/api/spotify/control',{action:'volume',value:r.vol,device_id:r.id}).catch(()=>{});
   const go=async n=>{if(aBusy){spResume=r;return}try{const s=await fetch('/api/spotify',{cache:'no-store'}).then(x=>x.json()),p=s&&s.playback;
     if(!p||p.playing||(r.uri&&p.uri&&p.uri!==r.uri))return;await post('/api/spotify/control',{action:'play',device_id:r.id});if(n<2)setTimeout(()=>go(n+1),2500)}catch(e){}};
   setTimeout(()=>go(0),700)}
