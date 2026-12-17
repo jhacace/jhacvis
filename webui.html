@@ -282,8 +282,8 @@ html.drv.tab.pt #app #center #stage{flex:1 1 auto!important;height:auto!importan
 html.drv.scroll #pvc .pvs,html.drv.scroll #pvc .pvsug,html.drv.scroll .pvst.turn .nlist,html.drv.scroll #pvo,html.drv.scroll #pve{display:none!important}
 html.drv.scroll .pvst.turn{max-height:none}
 @media(pointer:coarse){.gmrc,.gmmute{min-height:44px;padding:0 18px}.gmrc{bottom:84px}.gmspd b{font-size:32px}}
-html.drv.tab:not(.pt) #center #core,html.drv.tab:not(.pt) #center #now{display:none}
-html.drv.tab:not(.pt) #app #center #stage{height:auto!important;flex:1 1 auto!important;min-height:0!important}
+html.drv.tab:not(.pt) #center #core,html.drv.tab:not(.pt) #center #now,html.pvon.tab:not(.pt) #center #core,html.pvon.tab:not(.pt) #center #now{display:none}   /* any open preview (not only a live drive) gets the roomy layout */
+html.drv.tab:not(.pt) #app #center #stage,html.pvon.tab:not(.pt) #app #center #stage{height:auto!important;flex:1 1 auto!important;min-height:0!important}
 /* video: widescreen 16:9 player, rounded, centered, filling the stage (cinema mode) */
 #pvc.vid{align-items:center;justify-content:center;padding:clamp(10px,3vw,32px);background:radial-gradient(ellipse at 50% 40%,rgba(18,44,70,.55),#01050c 70%)}
 .vplay{width:100%;max-width:min(100%,calc((100vh - 150px)*16/9));max-width:min(100%,calc((100dvh - 150px)*16/9));aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;
@@ -1228,6 +1228,8 @@ html.tab:not(.pt) #app>#dock button{min-height:0;padding-top:0;padding-bottom:0}
 html.tab:not(.pt) #app:not([data-p=home]):not([data-p=chat])>#bot{grid-area:2/1/4/2}
 @media(min-width:1100px){html.tab #app>#bot{grid-area:2/1/4/2!important}}
 @media(pointer:coarse){html.tab:not(.pt) #app[data-p=home]>#bot,html.tab:not(.pt) #app[data-p=chat]>#bot{grid-area:4/1/6/2!important}}
+/* touch iPad landscape: Today, Go and More put the orb column 6px lower at the top and 6px higher at the bottom than Chat; match Chat */
+@media(pointer:coarse){html.tab:not(.pt) #app:not([data-p=home]):not([data-p=chat])>#center{margin-top:-6px;margin-bottom:calc(var(--botx,0px) - 6px)}}
 #orbsel,#sksel,#psel{position:absolute;top:8px;right:8px;z-index:4;width:34px;height:34px;padding:0;border-radius:8px;border:1px solid var(--b);background:rgba(6,20,34,.62);color:var(--cy2);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.5;transition:opacity .2s,box-shadow .2s}
 #orbsel svg,#sksel svg,#psel svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}#orbsel:hover,#orbsel:focus-visible,#stage:hover #orbsel,#sksel:hover,#sksel:focus-visible,#stage:hover #sksel,#psel:hover,#psel:focus-visible,#stage:hover #psel{opacity:1}#orbsel:hover,#sksel:hover,#psel:hover{box-shadow:0 0 14px rgba(var(--acc),.5)}
 @media(pointer:coarse){#orbsel,#sksel,#psel{width:40px;height:40px;opacity:.75}}#stage.pv #orbsel{display:none}
