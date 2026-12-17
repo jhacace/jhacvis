@@ -277,6 +277,7 @@ html.drv.tab.pt #app:not([data-p=home])>#center{display:flex!important;flex-dire
 html.drv.tab.pt #app:not([data-p=home])>#center #stage{display:flex!important;flex:1 1 auto!important;height:auto!important;min-height:0!important}
 html.drv.tab.pt #app[data-p=home]>#mid{display:none!important}
 html.drv.tab.pt #app[data-p=home]{grid-template-rows:auto minmax(0,1fr) 0 auto auto!important}
+html.drv.tab.pt #app[data-p=home]>#bot{margin-top:-12px}   /* the hidden chat row still adds one grid gap: pull the Talk bar back up to the normal spacing */
 html.drv.tab.pt #app #center #stage{flex:1 1 auto!important;height:auto!important}
 html.drv.scroll #pvc .pvs,html.drv.scroll #pvc .pvsug,html.drv.scroll .pvst.turn .nlist,html.drv.scroll #pvo,html.drv.scroll #pve{display:none!important}
 html.drv.scroll .pvst.turn{max-height:none}
@@ -2789,7 +2790,7 @@ async function getRoute(to,opt){
   lastFail=null;rtFrom=!!from;
   rt=r;rtStep=1;rtPos=null;navShow(true);renderRoute();if(!from)startFollow();renderBanner();loadTrips();
   if(!from)guideStart();                                   /* only when following your position: a typed start point is just a preview */
-  if(!from&&innerWidth>=700)showDriveMap()}   /* wide screens (Mac, iPad): the map opens on the Jhacvis screen; phones use the Map button */
+  if(!from)showDriveMap()}   /* the live map opens on the Jhacvis screen on every device (the iPhone switches to its Core page) */
 let rtPos=null;
 function remain(){const n=rt.steps.length,i=Math.min(rtStep,n-1);let m=0;for(let k=i;k<n;k++)m+=rt.steps[k].distance_m||0;
   const st=rt.steps[i];const lead=rtPos&&st.lat!=null?hav(rtPos[0],rtPos[1],st.lat,st.lon):(rtStep<=1?(rt.steps[0].distance_m||0):0);return m+lead}
@@ -2968,8 +2969,12 @@ new MutationObserver(()=>document.documentElement.classList.toggle('pvon',!pv.hi
 let spNowAt=0,spResume=null;
 try{if(navigator.audioSession)navigator.audioSession.type='ambient'}catch(e){}   /* iOS: mix with other apps' audio instead of interrupting it */
 function spDuck(){if(spResume||!spNow||!spNow.playing||!spNow.device||!spNow.device.id||Date.now()-spNowAt>7000)return;const d=spNow.device;spResume={id:d.id,uri:spNow.uri};
+  if(spPlayer&&spWebId){   /* keep the music inside this page: same audio session as the voice, so iOS mixes it instead of pausing it; then just lower its volume */
+    if(d.id!==spWebId){post('/api/spotify/control',{action:'transfer',value:spWebId}).catch(()=>{});spResume.id=spWebId}
+    try{spPlayer.setVolume(.2)}catch(e){}spResume.web=1;return}
   if(d.supports_volume!==false&&d.volume>8){spResume.vol=d.volume;post('/api/spotify/control',{action:'volume',value:Math.round(d.volume*.25),device_id:d.id}).catch(()=>{})}}   /* lower Spotify under the voice instead of pausing it */
 function spBack(force){if(!spResume||(convo&&!force))return;const r=spResume;spResume=null;
+  if(r.web){try{spPlayer.setVolume(.7)}catch(e){}}
   if(r.vol)post('/api/spotify/control',{action:'volume',value:r.vol,device_id:r.id}).catch(()=>{});
   const go=async n=>{if(aBusy){spResume=r;return}try{const s=await fetch('/api/spotify',{cache:'no-store'}).then(x=>x.json()),p=s&&s.playback;
     if(!p||p.playing||(r.uri&&p.uri&&p.uri!==r.uri))return;await post('/api/spotify/control',{action:'play',device_id:r.id});if(n<2)setTimeout(()=>go(n+1),2500)}catch(e){}};
