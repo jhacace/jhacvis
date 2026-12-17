@@ -1880,7 +1880,7 @@ try{new ResizeObserver(es=>{for(const e of es)e.target.classList.toggle('narrow'
 /* dock shares Mute/Skip/Speak's row: measure the bar's lower row and how far the raised Talk row rises above the dock */
 (function(){const b=$('#bot'),d=$('#dock'),a=$('#app');if(!b||!d||!a)return;
   const fit=()=>{if(getComputedStyle(d).display==='none')return;const hb=b.offsetHeight,sk=$('#skip'),low=sk&&b.classList.contains('narrow')?sk.offsetHeight+14+2:hb;
-    a.style.setProperty('--botb',low+'px');a.style.setProperty('--botx',(b.classList.contains('narrow')?Math.max(0,hb-low)+16:0)+'px')};
+    a.style.setProperty('--botb',low+'px');a.style.setProperty('--botx',(b.classList.contains('narrow')?Math.max(0,hb-low)-2:0)+'px')};   /* -2 keeps about a 12-16px gap above the raised Talk row (was +16: a 34px gap) */
   try{new ResizeObserver(fit).observe(b)}catch(e){}addEventListener('resize',fit);setTimeout(fit,300)})();
 $('#orbsel').onclick=orbPicker;
 function skShow(on){const b=$('#sksel');b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);const t='Plugin skills: '+(on?'on (more capable, more tokens)':'off (saves tokens)');b.title=t;b.setAttribute('aria-label',t)}
